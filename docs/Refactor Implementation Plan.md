@@ -1845,13 +1845,13 @@ Tick a task only when its "Done when" is met. Tick a phase only when its exit ch
 
 ### Phase 1.4 — An app that cannot go blank
 
-- [ ] **T1.4.1** Error screens instead of blank pages · Fix
-- [ ] **T1.4.2** Home never waits for the network · Fix
-- [ ] **T1.4.3** Working Back button and links · Fix
-- [ ] **T1.4.4** Updates that never interrupt prayer · Change
-- [ ] **T1.4.5** Remove debug tools from the public app · Fix
-- [ ] **T1.4.6** First-run language choice · Fix
-- [ ] **Phase 1.4 exit check passed and confirmed by the owner**
+- [x] **T1.4.1** Error screens instead of blank pages · Fix
+- [x] **T1.4.2** Home never waits for the network · Fix
+- [x] **T1.4.3** Working Back button and links · Fix
+- [x] **T1.4.4** Updates that never interrupt prayer · Change
+- [x] **T1.4.5** Remove debug tools from the public app · Fix
+- [x] **T1.4.6** First-run language choice · Fix
+- [x] **Phase 1.4 exit check passed and confirmed by the owner**
 
 ## Category 2 — The Rosary (main experience)
 
