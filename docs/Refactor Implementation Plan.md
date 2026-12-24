@@ -1803,7 +1803,7 @@ Tick a task only when its "Done when" is met. Tick a phase only when its exit ch
 
 ## Owner actions
 
-- [ ] **O-1** Export a backup from the live app on every device (before Phase 1.1)
+- [x] **O-1** Export a backup from the live app on every device (before Phase 1.1)
 - [ ] **O-2** Free Cloudflare account and Workers AI token (before Phase 5.1)
 - [ ] **O-3** Free Groq account and key (before Phase 5.1)
 - [ ] **O-4** Add the keys in Vercel (before Phase 5.1)
@@ -1816,13 +1816,13 @@ Tick a task only when its "Done when" is met. Tick a phase only when its exit ch
 
 ### Phase 1.1 — Safety net
 
-- [ ] **T1.1.1** Add type-check and test commands · Upgrade
-- [ ] **T1.1.2** Save realistic data fixtures · Upgrade
-- [ ] **T1.1.3** One registry for every storage key · Change
-- [ ] **T1.1.4** Automatic snapshots ("Time Machine") · Enhance
-- [ ] **T1.1.5** Safe read and write helpers · Change
-- [ ] **T1.1.6** End-to-end smoke tests for the Rosary gate · Upgrade
-- [ ] **Phase 1.1 exit check passed and confirmed by the owner**
+- [x] **T1.1.1** Add type-check and test commands · Upgrade
+- [x] **T1.1.2** Save realistic data fixtures · Upgrade
+- [x] **T1.1.3** One registry for every storage key · Change
+- [x] **T1.1.4** Automatic snapshots ("Time Machine") · Enhance
+- [x] **T1.1.5** Safe read and write helpers · Change
+- [x] **T1.1.6** End-to-end smoke tests for the Rosary gate · Upgrade
+- [x] **Phase 1.1 exit check passed and confirmed by the owner**
 
 ### Phase 1.2 — Dates and progress that never lose your place
 

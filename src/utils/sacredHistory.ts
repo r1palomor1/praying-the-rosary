@@ -1,3 +1,5 @@
+import { readJson, writeJson } from '../data-safety/safeStorage';
+
 export interface SacredPrayerCompletion {
     date: string; // ISO date format "2025-12-05"
 }
@@ -24,13 +26,7 @@ function getLocalDateString(date: Date = new Date()): string {
  * Get all sacred prayer completions from storage
  */
 export function getSacredPrayerHistory(): SacredPrayerCompletion[] {
-    try {
-        const data = localStorage.getItem(STORAGE_KEY);
-        return data ? JSON.parse(data) : [];
-    } catch (error) {
-        console.error('Error loading sacred prayer history:', error);
-        return [];
-    }
+    return readJson<SacredPrayerCompletion[]>(STORAGE_KEY, []);
 }
 
 /**
@@ -50,7 +46,7 @@ export function saveSacredCompletion(): void {
             history.push({
                 date: today
             });
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(history));
+            writeJson(STORAGE_KEY, history);
         }
     } catch (error) {
         console.error('Error saving sacred prayer completion:', error);

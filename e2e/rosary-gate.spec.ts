@@ -1,0 +1,194 @@
+/**
+ * The Rosary gate from docs/Refactor Implementation Plan.md: what must work after every phase.
+ * R1, R6, R9, R11, R12 and R13 are checked by hand.
+ *
+ * `test.fail()` marks a known bug. It stands right before the one check that fails today,
+ * so anything else that breaks is still reported. When the bug is fixed, Playwright says
+ * "Expected to fail, but passed": then remove that line.
+ */
+import type { Page } from '@playwright/test';
+import {
+    MORNING, TODAY, expect, heavyUser, nextButton, openRosaryHome, progressAt, settingsWindow, startPraying, startWithData, stepOnScreen, stored, test,
+} from './app';
+
+const PROGRESS = 'rosary_prayer_progress_glorious';
+const HISTORY = 'rosary_prayer_history';
+const STEPS = 92;
+
+test.describe('R2: the mystery of the day', () => {
+    for (const [day, date, mystery] of [
+        ['Sunday', '2026-12-20', 'The Glorious Mysteries'],
+        ['Monday', '2026-12-21', 'The Joyful Mysteries'],
+        ['Tuesday', '2026-12-22', 'The Sorrowful Mysteries'],
+        ['Wednesday', '2026-12-23', 'The Glorious Mysteries'],
+        ['Thursday', '2026-12-24', 'The Luminous Mysteries'],
+        ['Friday', '2026-12-25', 'The Sorrowful Mysteries'],
+        ['Saturday', '2026-12-26', 'The Joyful Mysteries'],
+    ]) {
+        test(`${day}: ${mystery}, morning and late evening`, async ({ page, context }) => {
+            for (const time of ['06:00', '22:30']) {
+                await context.clock.setSystemTime(`${date}T${time}:00-06:00`);
+                await openRosaryHome(page);
+                await expect(page.locator('.mystery-card-title')).toHaveText(mystery);
+                await expect(page.locator('.mystery-card-subtitle')).toContainText(day);
+            }
+        });
+    }
+});
+
+test(`R3: Next goes through all ${STEPS} steps to the completion screen`, async ({ page }) => {
+    await startPraying(page);
+    for (let step = 0; step < STEPS - 1; step++) {
+        await expect.poll(() => stored(page, PROGRESS), { intervals: [10, 20, 50] }).toMatchObject({ currentStepIndex: step });
+        await expect.poll(async () => (await stepOnScreen(page)).title.trim(), { message: `title of step ${step}`, intervals: [10, 20, 50] }).not.toBe('');
+        await expect.poll(async () => (await stepOnScreen(page)).text.trim(), { message: `text of step ${step}`, intervals: [10, 20, 50] }).not.toBe('');
+        await nextButton(page).click();
+    }
+    await expect(page.locator('.completion-title')).toHaveText('Rosary Completed: The Glorious Mysteries');
+    expect(await stored(page, PROGRESS)).toMatchObject({ currentStepIndex: STEPS - 1 });
+});
+
+/** Prays to step 40, closes the tab at `leaveAt`, opens a new one at `returnAt`. */
+async function leaveAndReturn(page: Page, leaveAt: string, returnAt: string) {
+    const context = page.context();
+    await context.clock.setSystemTime(leaveAt);
+    await startPraying(page);
+    for (let step = 1; step <= 40; step++) await nextButton(page).click();
+    await expect.poll(() => stored(page, PROGRESS)).toMatchObject({ currentStepIndex: 40 });
+    const before = await stepOnScreen(page);
+    await page.close();
+
+    await context.clock.setSystemTime(returnAt);
+    const reopened = await context.newPage();
+    await startPraying(reopened);
+    return { before, reopened };
+}
+
+test('R4: leave at step 40, close the tab, reopen: resumes at step 40', async ({ page }) => {
+    const { before, reopened } = await leaveAndReturn(page, MORNING, `${TODAY}T10:45:00-06:00`);
+    expect(before.text).not.toBe('');
+    await expect.poll(() => stepOnScreen(reopened)).toEqual(before);
+    expect(await stored(reopened, PROGRESS)).toMatchObject({ currentStepIndex: 40 });
+});
+
+test('R5: leave at 5:50 PM, return at 7:10 PM US Central: still at step 40', async ({ page }) => {
+    const { before, reopened } = await leaveAndReturn(page, `${TODAY}T17:50:00-06:00`, `${TODAY}T19:10:00-06:00`);
+    test.fail(true, 'B-01: dates are saved in UTC, so 6 PM Central counts as tomorrow. Fixed in Phase 1.2.');
+    expect(await stepOnScreen(reopened)).toEqual(before);
+});
+
+test('R7: quick play from start to finish records the Rosary', async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Play Rosary' }).click();
+    await expect(page.getByRole('button', { name: 'Stop Rosary' })).toBeVisible();
+    // The app waits half a second between prayers; the clock skips those waits.
+    await expect(async () => {
+        await page.clock.runFor(3_000);
+        expect(await page.evaluate(() => localStorage.getItem('rosary_last_completed'))).toBe(TODAY);
+    }).toPass({ intervals: [0], timeout: 45_000 });
+    expect(await stored(page, PROGRESS)).toMatchObject({ currentStepIndex: STEPS - 1 });
+    await expect(page.getByRole('button', { name: 'Play Rosary' })).toBeVisible();
+
+    test.fail(true, 'B-02: quick play never adds the Rosary to the history. Fixed in Phase 2.1.');
+    expect(await stored(page, HISTORY)).toEqual([{ date: TODAY, mysteryType: 'glorious' }]);
+});
+
+test('R8: finishing on screen records exactly one history entry', async ({ page, context }) => {
+    await startWithData(context, { ...heavyUser, ...progressAt(STEPS - 3) });
+    const before = JSON.parse(heavyUser[HISTORY]);
+    const after = [...before, { date: TODAY, mysteryType: 'glorious' }];
+
+    await startPraying(page);
+    await nextButton(page).click();
+    expect(await stored(page, HISTORY)).toEqual(before);
+    await nextButton(page).click();
+    await expect(page.locator('.completion-title')).toBeVisible();
+    await expect.poll(() => stored(page, HISTORY)).toEqual(after);
+
+    // Seeing the completion screen again, also after reopening the app, adds nothing.
+    await page.getByRole('button', { name: 'Return Home' }).click();
+    await page.getByRole('button', { name: 'Pray', exact: true }).click();
+    await expect(page.locator('.completion-title')).toBeVisible();
+    await openRosaryHome(page);
+    await page.getByRole('button', { name: 'Pray', exact: true }).click();
+    await expect(page.locator('.completion-title')).toBeVisible();
+    expect(await stored(page, HISTORY)).toEqual(after);
+});
+
+test.describe('R10: text, image and beads show, and nothing is cut off at the bottom', () => {
+    for (const layout of ['cinematic', 'classic']) {
+        test(layout, async ({ page, context }) => {
+            await startWithData(context, progressAt(12)); // The fifth Hail Mary of the first decade
+            await startPraying(page);
+            if (layout === 'classic') await page.getByRole('button', { name: 'Switch to classic mode' }).click();
+
+            await expect(page.locator(`.${layout}-text`).first()).toBeInViewport();
+            await expect(page.locator(`.${layout}-text`).first()).toContainText('Hail Mary, full of grace');
+            await expect(page.locator('.bead')).toHaveCount(10);
+            await expect(page.locator('.bead-active')).toHaveCount(5);
+            await expect(page.locator('.bead').last()).toBeInViewport({ ratio: 1 });
+            const image = page.locator(`img.${layout}-image`);
+            await expect(image).toBeInViewport();
+            await expect.poll(() => image.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBeGreaterThan(0);
+
+            const buttons = page.locator('.mystery-nav-btn');
+            await expect(buttons).toHaveCount(5);
+            const bottoms = await buttons.evaluateAll((all) =>
+                all.map((button) => ({ name: button.getAttribute('aria-label'), bottom: Math.round(button.getBoundingClientRect().bottom) })),
+            );
+            const cutOff = bottoms.filter(({ bottom }) => bottom > page.viewportSize()!.height);
+
+            test.fail(true, 'B-06: Previous, Play and Next reach 9 px below the screen. Fixed in Phase 2.1.');
+            expect(cutOff).toEqual([]);
+        });
+    }
+});
+
+test('R14: export, clear the site data, import: history, streaks and start dates are identical', async ({ page, context, emptyPhone }, testInfo) => {
+    const openDataSettings = async (on: Page) => {
+        await on.goto('/');
+        await on.getByRole('button', { name: 'Settings', exact: true }).click();
+        await settingsWindow(on).getByRole('button', { name: 'Data Management' }).click();
+    };
+    const statsOnProgress = async (on: Page) => {
+        await openRosaryHome(on);
+        await on.getByRole('button', { name: 'Progress', exact: true }).click();
+        await expect(on.locator('.stat-value').first()).toBeVisible();
+        return on.locator('.enhanced-stats-container-v2').innerText();
+    };
+    const isPrayerData = (key: string) =>
+        /_history$|_start_date$|^rosary_last_completed$|^bible_completed_|^dailyReadings_completed_/.test(key) &&
+        !key.startsWith('bible_backup_') && key !== 'dailyReadings_history';
+    /** Import sorts lists of plain days and reading names as text. The app never looks at their order, so neither does this. */
+    const withoutListOrder = ([key, raw]: [string, string]) => {
+        const isPlainList = key === 'bible_completed_days' || key.startsWith('dailyReadings_completed_');
+        return [key, isPlainList ? JSON.stringify(JSON.parse(raw).sort()) : raw];
+    };
+    const prayerDataIn = (all: Record<string, string>) =>
+        Object.fromEntries(Object.entries(all).filter(([key]) => isPrayerData(key)).map(withoutListOrder));
+    const prayerData = async (on: Page) => prayerDataIn(await on.evaluate(() => ({ ...localStorage })));
+
+    await startWithData(context, heavyUser);
+    const statsBefore = await statsOnProgress(page);
+    const dataBefore = await prayerData(page);
+    expect(dataBefore).toEqual(prayerDataIn(heavyUser));
+    expect(Object.keys(dataBefore)).toEqual(expect.arrayContaining([HISTORY, 'sacred_prayer_history', 'rosary_start_date', 'sacred_start_date', 'bible_start_date']));
+
+    await openDataSettings(page);
+    const download = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Export Spiritual Data' }).click();
+    const file = testInfo.outputPath('backup.json');
+    await (await download).saveAs(file);
+
+    const phone = await emptyPhone();
+    await openDataSettings(phone);
+    expect(await stored(phone, HISTORY)).toBeNull();
+    await phone.getByRole('button', { name: 'Import Data Backup' }).click();
+    await phone.locator('input[type="file"]').setInputFiles(file);
+    await phone.getByRole('button', { name: 'Run Import' }).click();
+    await expect(phone.getByText('Import Successful!')).toBeVisible();
+
+    expect(await prayerData(phone)).toEqual(dataBefore);
+    expect(await statsOnProgress(phone)).toBe(statsBefore);
+    expect(statsBefore).toMatch(/longest streak/i);
+});

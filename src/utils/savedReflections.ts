@@ -3,6 +3,8 @@
 // Used by: AIChatWindow (Chat tab), future Spiritual Journal screen
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { readJson, writeJson } from '../data-safety/safeStorage';
+
 const STORAGE_KEY = 'ai_saved_reflections';
 
 export interface SavedReflection {
@@ -46,29 +48,24 @@ export function deriveCategory(question: string): { category: string; categoryIc
 
 // ─── CRUD ──────────────────────────────────────────────────────────────────
 export function loadReflections(): SavedReflection[] {
-    try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) return [];
-        const items: SavedReflection[] = JSON.parse(raw);
+    const items = readJson<SavedReflection[]>(STORAGE_KEY, []);
 
-        // Auto-cleanup temporary reflections older than 48 hours
-        const now = Date.now();
-        const fortyEightHours = 48 * 60 * 60 * 1000;
-        const validItems = items.filter(item => {
-            if (!item.isTemporary) return true; // Keep all permanent saves
-            const age = now - (item.timestamp || parseInt(item.id) || 0);
-            return age < fortyEightHours; // Keep recent temporary history
-        });
+    // Auto-cleanup temporary reflections older than 48 hours
+    const now = Date.now();
+    const fortyEightHours = 48 * 60 * 60 * 1000;
+    const validItems = items.filter(item => {
+        if (!item) return false; // An empty entry holds nothing to keep
+        if (!item.isTemporary) return true; // Keep all permanent saves
+        const age = now - (item.timestamp || parseInt(item.id) || 0);
+        return age < fortyEightHours; // Keep recent temporary history
+    });
 
-        // If we cleaned up, save the cleaned array back
-        if (validItems.length !== items.length) {
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(validItems));
-        }
-
-        return validItems;
-    } catch {
-        return [];
+    // If we cleaned up, save the cleaned array back
+    if (validItems.length !== items.length) {
+        writeJson(STORAGE_KEY, validItems);
     }
+
+    return validItems;
 }
 
 export function saveReflection(item: Omit<SavedReflection, 'id' | 'date'>): SavedReflection {
@@ -81,13 +78,13 @@ export function saveReflection(item: Omit<SavedReflection, 'id' | 'date'>): Save
         lang: item.lang || 'en',
     };
     reflections.unshift(newItem); // newest first
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(reflections));
+    writeJson(STORAGE_KEY, reflections);
     return newItem;
 }
 
 export function deleteReflection(id: string): void {
     const reflections = loadReflections().filter(r => r.id !== id);
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(reflections));
+    writeJson(STORAGE_KEY, reflections);
 }
 
 /** Cache Helsinki-NLP translations on an existing saved reflection */
@@ -95,7 +92,7 @@ export function updateReflectionTranslation(id: string, translations: { response
     const reflections = loadReflections().map(r =>
         r.id === id ? { ...r, ...translations } : r
     );
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(reflections));
+    writeJson(STORAGE_KEY, reflections);
 }
 
 export function updateReflectionFlags(id: string, flags: { isTemporary?: boolean, isFavorite?: boolean, timestamp?: number }): SavedReflection | undefined {
@@ -107,7 +104,7 @@ export function updateReflectionFlags(id: string, flags: { isTemporary?: boolean
         }
         return r;
     });
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(reflections));
+    writeJson(STORAGE_KEY, reflections);
     return updatedItem;
 }
 

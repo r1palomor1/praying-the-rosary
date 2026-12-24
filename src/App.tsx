@@ -41,10 +41,11 @@ function AppContent() {
   // Check if language has been selected before and cleanup contaminated history
   useEffect(() => {
     // Clean up any Sacred Prayer entries that were mistakenly saved to Rosary history
-    const cleanup = cleanupPrayerHistory();
-    if (cleanup.removed > 0) {
-      console.log(`Removed ${cleanup.removed} contaminated entries from Rosary history`);
-    }
+    cleanupPrayerHistory().then((cleanup) => {
+      if (cleanup.removed > 0) {
+        console.log(`Removed ${cleanup.removed} contaminated entries from Rosary history`);
+      }
+    });
 
     const savedSettings = localStorage.getItem('rosary_settings');
     if (savedSettings) {

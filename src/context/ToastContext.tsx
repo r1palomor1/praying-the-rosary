@@ -1,6 +1,8 @@
-import React, { createContext, useContext, useState, useCallback, type ReactNode, useRef } from 'react';
+import React, { createContext, useContext, useState, useCallback, useEffect, type ReactNode, useRef } from 'react';
 import '../components/Toast.css';
 import { Check, Info } from 'lucide-react';
+import { STORAGE_FULL_EVENT } from '../data-safety/safeStorage';
+import { useApp } from './AppContext';
 
 export type ToastType = 'success' | 'info';
 
@@ -12,7 +14,7 @@ interface Toast {
 }
 
 interface ToastContextType {
-    showToast: (message: string, type?: ToastType) => void;
+    showToast: (message: string, type?: ToastType, durationMs?: number) => void;
 }
 
 const ToastContext = createContext<ToastContextType | undefined>(undefined);
@@ -25,6 +27,25 @@ export const useToast = () => {
     return context;
 };
 
+/** Tells the person when something could not be saved because storage is full. Shows nothing otherwise. */
+function StorageFullWarning({ showToast }: ToastContextType) {
+    const { language } = useApp();
+
+    useEffect(() => {
+        const warn = () => showToast(
+            language === 'es'
+                ? 'El almacenamiento del teléfono para esta app está lleno. Exporta una copia de seguridad en Configuración.'
+                : "Your phone's storage for this app is full. Export a backup in Settings.",
+            'info',
+            10000
+        );
+        window.addEventListener(STORAGE_FULL_EVENT, warn);
+        return () => window.removeEventListener(STORAGE_FULL_EVENT, warn);
+    }, [language, showToast]);
+
+    return null;
+}
+
 export const ToastProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
     const [toasts, setToasts] = useState<Toast[]>([]);
     const toastIdCounter = useRef(0);
@@ -33,7 +54,7 @@ export const ToastProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         setToasts((prev) => prev.filter((toast) => toast.id !== id));
     }, []);
 
-    const showToast = useCallback((message: string, type: ToastType = 'info') => {
+    const showToast = useCallback((message: string, type: ToastType = 'info', durationMs: number = 2000) => {
         const id = toastIdCounter.current++;
         const newToast: Toast = { id, message, type };
 
@@ -48,12 +69,13 @@ export const ToastProvider: React.FC<{ children: ReactNode }> = ({ children }) =
             setTimeout(() => {
                 removeToast(id);
             }, 300); // Matches CSS animation duration
-        }, 2000); // Duration to show toast
+        }, durationMs); // Duration to show toast
     }, [removeToast]);
 
     return (
         <ToastContext.Provider value={{ showToast }}>
             {children}
+            <StorageFullWarning showToast={showToast} />
             <div className="toast-container">
                 {toasts.map((toast) => (
                     <div

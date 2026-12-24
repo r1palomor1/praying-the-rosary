@@ -1,0 +1,57 @@
+{
+  "timestamp": "2026-02-01T18:00:00.000Z",
+  "version": "1.0",
+  "deviceInfo": "Mozilla/5.0 (Linux; Android 16; Test Phone) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/160.0.0.0 Mobile Safari/537.36",
+  "data": {
+    "rosary_prayer_history": [
+      {
+        "date": "2025-10-23",
+        "mysteryType": "luminous"
+      },
+      {
+        "date": "2025-10-24",
+        "mysteryType": "sorrowful"
+      },
+      {
+        "date": "2025-10-25",
+        "mysteryType": "joyful"
+      },
+      {
+        "date": "2025-10-25",
+        "mysteryType": "glorious"
+      },
+      {
+        "date": "2025-10-26",
+        "mysteryType": "glorious"
+      },
+      {
+        "date": "2025-10-27",
+        "mysteryType": "joyful"
+      },
+      {
+        "date": "2025-10-28",
+        "mysteryType": "sorrowful"
+      },
+      {
+        "date": "2025-10-28",
+        "mysteryType": "joyful"
+      },
+      {
+        "date": "2025-10-29",
+        "mysteryType": "glorious"
+      },
+      {
+        "date": "2025-10-31",
+        "mysteryType": "sorrowful"
+      },
+      {
+        "date": "2025-11-01",
+        "mysteryType": "joyful"
+      },
+      {
+        "date": "2025-11-02",
+        "mysteryType": "glorious"
+      }
+    ]
+  }
+}

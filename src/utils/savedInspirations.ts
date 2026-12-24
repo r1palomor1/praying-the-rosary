@@ -3,6 +3,8 @@
 // Used by: InspirationAIScreen (Saved Tab)
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { readJson, writeJson } from '../data-safety/safeStorage';
+
 const STORAGE_KEY = 'sermonAI_saved_sermons';
 
 export interface SavedInspiration {
@@ -23,29 +25,24 @@ export interface SavedInspiration {
 
 // ─── CRUD ──────────────────────────────────────────────────────────────────
 export function loadSavedInspirations(): SavedInspiration[] {
-    try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) return [];
-        const items: SavedInspiration[] = JSON.parse(raw);
+    const items = readJson<SavedInspiration[]>(STORAGE_KEY, []);
 
-        // Auto-cleanup temporary inspirations older than 48 hours
-        const now = Date.now();
-        const fortyEightHours = 48 * 60 * 60 * 1000;
-        const validItems = items.filter(item => {
-            if (!item.isTemporary) return true; // Keep all permanent saves
-            const age = now - (item.timestamp || parseInt(item.id) || 0);
-            return age < fortyEightHours; // Keep recent temporary history
-        });
+    // Auto-cleanup temporary inspirations older than 48 hours
+    const now = Date.now();
+    const fortyEightHours = 48 * 60 * 60 * 1000;
+    const validItems = items.filter(item => {
+        if (!item) return false; // An empty entry holds nothing to keep
+        if (!item.isTemporary) return true; // Keep all permanent saves
+        const age = now - (item.timestamp || parseInt(item.id) || 0);
+        return age < fortyEightHours; // Keep recent temporary history
+    });
 
-        // If we cleaned up, save the cleaned array back
-        if (validItems.length !== items.length) {
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(validItems));
-        }
-
-        return validItems;
-    } catch {
-        return [];
+    // If we cleaned up, save the cleaned array back
+    if (validItems.length !== items.length) {
+        writeJson(STORAGE_KEY, validItems);
     }
+
+    return validItems;
 }
 
 export function saveInspiration(item: Omit<SavedInspiration, 'id' | 'date'>): SavedInspiration {
@@ -68,20 +65,20 @@ export function saveInspiration(item: Omit<SavedInspiration, 'id' | 'date'>): Sa
         lang: item.lang || 'en',
     };
     inspirations.unshift(newItem); // newest first
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(inspirations));
+    writeJson(STORAGE_KEY, inspirations);
     return newItem;
 }
 
 export function deleteSavedInspiration(id: string): void {
     const inspirations = loadSavedInspirations().filter(r => r.id !== id);
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(inspirations));
+    writeJson(STORAGE_KEY, inspirations);
 }
 
 export function updateSavedInspirationTranslation(id: string, response_translated: string): void {
     const inspirations = loadSavedInspirations().map(r =>
         r.id === id ? { ...r, response_translated } : r
     );
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(inspirations));
+    writeJson(STORAGE_KEY, inspirations);
 }
 
 export function updateSavedInspirationFlags(id: string, flags: { isTemporary?: boolean, isFavorite?: boolean, timestamp?: number }): SavedInspiration | undefined {
@@ -93,6 +90,6 @@ export function updateSavedInspirationFlags(id: string, flags: { isTemporary?: b
         }
         return r;
     });
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(inspirations));
+    writeJson(STORAGE_KEY, inspirations);
     return updatedItem;
 }

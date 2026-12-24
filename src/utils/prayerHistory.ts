@@ -1,4 +1,5 @@
 import type { MysterySetType } from '../types';
+import { readJson, writeJson } from '../data-safety/safeStorage';
 
 export interface PrayerCompletion {
     date: string; // ISO date format "2025-12-05"
@@ -33,13 +34,7 @@ function getLocalDateString(date: Date = new Date()): string {
  * Get all prayer completions from storage
  */
 export function getPrayerHistory(): PrayerCompletion[] {
-    try {
-        const data = localStorage.getItem(STORAGE_KEY);
-        return data ? JSON.parse(data) : [];
-    } catch (error) {
-        console.error('Error loading prayer history:', error);
-        return [];
-    }
+    return readJson<PrayerCompletion[]>(STORAGE_KEY, []);
 }
 
 /**
@@ -60,7 +55,7 @@ export function savePrayerCompletion(mysteryType: MysterySetType): void {
                 date: today,
                 mysteryType
             });
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(history));
+            writeJson(STORAGE_KEY, history);
         }
     } catch (error) {
         console.error('Error saving prayer completion:', error);

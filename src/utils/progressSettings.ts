@@ -2,6 +2,8 @@
  * Progress tracking settings - start dates for goal calculations
  */
 
+import { writeText } from '../data-safety/safeStorage';
+
 const ROSARY_START_DATE_KEY = 'rosary_start_date';
 const SACRED_START_DATE_KEY = 'sacred_start_date';
 const BIBLE_START_DATE_KEY = 'bible_start_date';
@@ -29,7 +31,7 @@ export function getRosaryStartDate(): string | null {
 export function setRosaryStartDate(date: string | null): void {
     try {
         if (date) {
-            localStorage.setItem(ROSARY_START_DATE_KEY, date);
+            writeText(ROSARY_START_DATE_KEY, date);
         } else {
             localStorage.removeItem(ROSARY_START_DATE_KEY);
         }
@@ -55,7 +57,7 @@ export function getSacredStartDate(): string | null {
 export function setSacredStartDate(date: string | null): void {
     try {
         if (date) {
-            localStorage.setItem(SACRED_START_DATE_KEY, date);
+            writeText(SACRED_START_DATE_KEY, date);
         } else {
             localStorage.removeItem(SACRED_START_DATE_KEY);
         }
@@ -81,7 +83,7 @@ export function getBibleStartDate(): string | null {
 export function setBibleStartDate(date: string | null): void {
     try {
         if (date) {
-            localStorage.setItem(BIBLE_START_DATE_KEY, date);
+            writeText(BIBLE_START_DATE_KEY, date);
         } else {
             localStorage.removeItem(BIBLE_START_DATE_KEY);
         }

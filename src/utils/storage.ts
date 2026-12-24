@@ -1,4 +1,6 @@
 import type { UserSession, AppSettings, Language } from '../types';
+import { UNREADABLE_MARK } from '../data-safety/keyRegistry';
+import { readJson, writeJson, writeText } from '../data-safety/safeStorage';
 
 const STORAGE_KEYS = {
     SESSION: 'rosary_session',
@@ -18,24 +20,14 @@ export interface PrayerProgress {
  * Save user session to localStorage
  */
 export function saveSession(session: UserSession): void {
-    try {
-        localStorage.setItem(STORAGE_KEYS.SESSION, JSON.stringify(session));
-    } catch (error) {
-        console.error('Failed to save session:', error);
-    }
+    writeJson(STORAGE_KEYS.SESSION, session);
 }
 
 /**
  * Load user session from localStorage
  */
 export function loadSession(): UserSession | null {
-    try {
-        const data = localStorage.getItem(STORAGE_KEYS.SESSION);
-        return data ? JSON.parse(data) : null;
-    } catch (error) {
-        console.error('Failed to load session:', error);
-        return null;
-    }
+    return readJson<UserSession | null>(STORAGE_KEYS.SESSION, null);
 }
 
 /**
@@ -64,24 +56,14 @@ export function hasActiveSession(): boolean {
  * Save app settings to localStorage
  */
 export function saveSettings(settings: AppSettings): void {
-    try {
-        localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(settings));
-    } catch (error) {
-        console.error('Failed to save settings:', error);
-    }
+    writeJson(STORAGE_KEYS.SETTINGS, settings);
 }
 
 /**
  * Load app settings from localStorage
  */
 export function loadSettings(): AppSettings | null {
-    try {
-        const data = localStorage.getItem(STORAGE_KEYS.SETTINGS);
-        return data ? JSON.parse(data) : null;
-    } catch (error) {
-        console.error('Failed to load settings:', error);
-        return null;
-    }
+    return readJson<AppSettings | null>(STORAGE_KEYS.SETTINGS, null);
 }
 
 /**
@@ -101,11 +83,7 @@ export function getDefaultSettings(): AppSettings {
  * Save language preference
  */
 export function saveLanguage(language: Language): void {
-    try {
-        localStorage.setItem(STORAGE_KEYS.LANGUAGE, language);
-    } catch (error) {
-        console.error('Failed to save language:', error);
-    }
+    writeText(STORAGE_KEYS.LANGUAGE, language);
 }
 
 /**
@@ -126,34 +104,22 @@ export function loadLanguage(): Language | null {
  * Now supports per-mystery storage
  */
 export function savePrayerProgress(progress: PrayerProgress): void {
-    try {
-        // Store progress with mystery type in the key for independent tracking
-        const key = `${STORAGE_KEYS.PRAYER_PROGRESS}_${progress.mysteryType}`;
-        localStorage.setItem(key, JSON.stringify(progress));
-    } catch (error) {
-        console.error('Failed to save prayer progress:', error);
-    }
+    // Store progress with mystery type in the key for independent tracking
+    const key = `${STORAGE_KEYS.PRAYER_PROGRESS}_${progress.mysteryType}`;
+    writeJson(key, progress);
 }
 
 /**
  * Load prayer progress for a specific mystery type
  */
 export function loadPrayerProgress(mysteryType?: string): PrayerProgress | null {
-    try {
-        if (mysteryType) {
-            // Load progress for specific mystery
-            const key = `${STORAGE_KEYS.PRAYER_PROGRESS}_${mysteryType}`;
-            const data = localStorage.getItem(key);
-            return data ? JSON.parse(data) : null;
-        } else {
-            // Legacy: try to load from old single-key storage
-            const data = localStorage.getItem(STORAGE_KEYS.PRAYER_PROGRESS);
-            return data ? JSON.parse(data) : null;
-        }
-    } catch (error) {
-        console.error('Failed to load prayer progress:', error);
-        return null;
+    if (mysteryType) {
+        // Load progress for specific mystery
+        const key = `${STORAGE_KEYS.PRAYER_PROGRESS}_${mysteryType}`;
+        return readJson<PrayerProgress | null>(key, null);
     }
+    // Legacy: try to load from old single-key storage
+    return readJson<PrayerProgress | null>(STORAGE_KEYS.PRAYER_PROGRESS, null);
 }
 
 /**
@@ -166,10 +132,10 @@ export function clearPrayerProgress(mysteryType?: string): void {
             const key = `${STORAGE_KEYS.PRAYER_PROGRESS}_${mysteryType}`;
             localStorage.removeItem(key);
         } else {
-            // Clear all prayer progress (all mystery types)
+            // Clear all prayer progress (all mystery types), but never a copy of data that could not be read
             const keys = Object.keys(localStorage);
             keys.forEach(key => {
-                if (key.startsWith(STORAGE_KEYS.PRAYER_PROGRESS)) {
+                if (key.startsWith(STORAGE_KEYS.PRAYER_PROGRESS) && !key.includes(UNREADABLE_MARK)) {
                     localStorage.removeItem(key);
                 }
             });
