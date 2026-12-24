@@ -1,0 +1,48 @@
+.backup-reminder {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 4px;
+    padding: 8px 8px 4px 16px;
+    border-top: 1px solid var(--settings-divider);
+    font-size: 0.85rem;
+    line-height: 1.4;
+    color: var(--settings-text-secondary);
+}
+
+.backup-reminder p {
+    flex: 1 1 100%;
+    margin: 0;
+    padding-top: 4px;
+}
+
+.backup-reminder button {
+    min-height: 44px;
+    padding: 0 12px;
+    background: none;
+    border: none;
+    font: inherit;
+    font-weight: 600;
+    color: var(--settings-secondary);
+    cursor: pointer;
+}
+
+/* The words line up with the text above. */
+.backup-reminder button:first-of-type {
+    margin-left: -12px;
+}
+
+.backup-reminder button:last-child {
+    color: var(--settings-text-secondary);
+}
+
+.backup-dot {
+    position: absolute;
+    top: 5px;
+    right: 5px;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background-color: #d4af37;
+    box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.55);
+}

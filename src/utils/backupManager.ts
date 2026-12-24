@@ -1,79 +1,99 @@
+import { backupKeys, findKeyEntry } from '../data-safety/keyRegistry';
+import { countData, isFields, type DataCounts } from '../data-safety/counts';
 import { localISODate } from './dates';
 
+/** A backup file. Versions of the app before Phase 1.3 wrote 1.0; they also import 2.0. */
 export interface BackupData {
     timestamp: string;
     version: string;
     deviceInfo?: string;
-    data: {
-        rosary_prayer_history?: any;
-        sacred_prayer_history?: any;
-        rosary_start_date?: string | null;
-        sacred_start_date?: string | null;
-        bible_completion_history?: any;
-        bible_start_date?: string | null;
-        bible_completed_days?: any;
-        bible_completed_chapters?: any;
-        settings?: any;
-        ai_saved_reflections?: any;
-        sermonAI_saved_sermons?: any;
-        [key: string]: any;
-    };
+    /** Lists and objects as such, everything else as text. This never changes, so older versions can read it. */
+    data: Record<string, unknown>;
+    /** Since 2.0: what is in the file, in numbers. */
+    counts?: DataCounts;
+    /** Since 2.0: SHA-256 of `JSON.stringify(data)`. Missing where the browser cannot compute it. */
+    checksum?: string;
+    /** Since 2.0: stored text that could not be read, as it was. */
+    unreadable?: Record<string, string>;
 }
 
-export const EXCLUDED_KEYS = ['_progress_', 'rosary_prayer_progress', 'SYSTEM_PRE_IMPORT_BACKUP'];
+const VERSION = '2.0';
+const READABLE_VERSIONS = ['1.0', VERSION];
+
+export type BackupFileProblem = 'not-a-backup' | 'newer-version';
+
+export class BackupFileError extends Error {
+    readonly problem: BackupFileProblem;
+
+    constructor(problem: BackupFileProblem) {
+        super(`The backup file cannot be used: ${problem}`);
+        this.problem = problem;
+    }
+}
+
+const looksLikeJson = (raw: string) => raw.startsWith('{') || raw.startsWith('[');
+
+async function checksumOf(data: Record<string, unknown>): Promise<string | undefined> {
+    if (!globalThis.crypto?.subtle) return undefined;
+    const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(data)));
+    return [...new Uint8Array(hash)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
+/** Everything the key registry marks for backup, in the shapes every version of the app understands. */
+function collectData(): Pick<BackupData, 'data' | 'unreadable' | 'counts'> {
+    const data: Record<string, unknown> = {};
+    const unreadable: Record<string, string> = {};
+    const stored: Record<string, string> = {};
+
+    for (const key of backupKeys()) {
+        const raw = localStorage.getItem(key);
+        if (!raw) continue;
+        stored[key] = raw;
+        // Plain text stays text, also when a person's own words begin with a bracket.
+        if (findKeyEntry(key)?.kind === 'text') {
+            data[key] = raw;
+            continue;
+        }
+        try {
+            const value: unknown = JSON.parse(raw);
+            data[key] = looksLikeJson(raw) ? value : raw;
+        } catch {
+            unreadable[key] = raw;
+        }
+    }
+    return { data, counts: countData(stored), ...(Object.keys(unreadable).length > 0 && { unreadable }) };
+}
+
+function readText(file: Blob): Promise<string> {
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result));
+        reader.onerror = () => reject(reader.error);
+        reader.readAsText(file);
+    });
+}
 
 export class BackupManager {
+    /** The text of a backup file with everything that is stored now. */
     static async exportData(): Promise<string> {
-        const data: Record<string, any> = {};
-        
-        // Loop through localStorage
-        for (let i = 0; i < localStorage.length; i++) {
-            const key = localStorage.key(i);
-            if (!key) continue;
-
-            // Exclude temporary progress keys
-            if (EXCLUDED_KEYS.some(excluded => key.includes(excluded))) {
-                continue;
-            }
-
-            // Only export relevant tracking data
-            if (
-                key === 'rosary_prayer_history' ||
-                key === 'sacred_prayer_history' ||
-                key === 'rosary_start_date' ||
-                key === 'sacred_start_date' ||
-                key === 'bible_completion_history' ||
-                key === 'bible_start_date' ||
-                key === 'bible_completed_days' ||
-                key === 'bible_completed_chapters' ||
-                key === 'rosary_settings' ||
-                key === 'rosary_language' ||
-                key === 'rosary_last_completed' ||
-                key.startsWith('dailyReadings_completed_') ||
-                key === 'ai_saved_reflections' ||
-                key === 'sermonAI_saved_sermons'
-            ) {
-                try {
-                    const value = localStorage.getItem(key);
-                    if (value) {
-                        data[key] = value.startsWith('{') || value.startsWith('[') 
-                            ? JSON.parse(value) 
-                            : value;
-                    }
-                } catch (e) {
-                    console.error(`Error parsing key ${key} for export`, e);
-                }
-            }
-        }
-
+        const { data, counts, unreadable } = collectData();
+        const checksum = await checksumOf(data);
         const backup: BackupData = {
             timestamp: new Date().toISOString(),
-            version: '1.0',
+            version: VERSION,
             deviceInfo: navigator.userAgent,
-            data
+            counts,
+            ...(checksum && { checksum }),
+            data,
+            ...(unreadable && { unreadable }),
         };
-
         return JSON.stringify(backup, null, 2);
+    }
+
+    /** The copy that lets an older version of the app undo an import. */
+    static preImportCopy(): string {
+        const { data } = collectData();
+        return JSON.stringify({ timestamp: new Date().toISOString(), version: VERSION, data } satisfies BackupData);
     }
 
     static downloadBackup(jsonString: string, filename: string = `holy_rosary_backup_${localISODate()}.json`) {
@@ -88,123 +108,36 @@ export class BackupManager {
         URL.revokeObjectURL(url);
     }
 
-    // --- IMPORT & MERGE ENGINE ---
-
-    /**
-     * Parse and validate an uploaded backup file
-     */
-    static async parseBackupFile(file: File): Promise<BackupData> {
-        return new Promise((resolve, reject) => {
-            const reader = new FileReader();
-            reader.onload = (e) => {
-                try {
-                    const result = e.target?.result as string;
-                    const parsed = JSON.parse(result);
-                    
-                    if (!parsed.data || !parsed.version) {
-                        throw new Error('Invalid backup file format');
-                    }
-                    resolve(parsed as BackupData);
-                } catch (err) {
-                    reject(new Error('Failed to parse backup file'));
-                }
-            };
-            reader.onerror = () => reject(new Error('Failed to read file'));
-            reader.readAsText(file);
-        });
+    /** Reads a backup file. Rejects with a `BackupFileError` when it is something else. */
+    static async parseBackupFile(file: Blob): Promise<BackupData> {
+        return BackupManager.parseBackup(await readText(file));
     }
 
-    /**
-     * Takes a snapshot of current data before applying an import (The "Glass Box")
-     */
-    static async createPreImportBackup(): Promise<void> {
-        const currentData = await this.exportData();
-        localStorage.setItem('SYSTEM_PRE_IMPORT_BACKUP', currentData);
-    }
-
-    /**
-     * Checks if a pre-import backup exists
-     */
-    static hasPreImportBackup(): boolean {
-        return !!localStorage.getItem('SYSTEM_PRE_IMPORT_BACKUP');
-    }
-
-    /**
-     * Restores the snapshot taken before the last import (Panic Button)
-     */
-    static restorePreImportBackup(): boolean {
-        const backupJson = localStorage.getItem('SYSTEM_PRE_IMPORT_BACKUP');
-        if (!backupJson) return false;
-
+    static parseBackup(text: string): BackupData {
+        let parsed: unknown;
         try {
-            const backup = JSON.parse(backupJson) as BackupData;
-            this.applyDataToStorage(backup.data);
-            return true;
-        } catch (e) {
-            console.error("Failed to restore pre-import backup", e);
-            return false;
+            parsed = JSON.parse(text);
+        } catch {
+            throw new BackupFileError('not-a-backup');
         }
+        if (!isFields(parsed) || !isFields(parsed.data) || typeof parsed.version !== 'string') throw new BackupFileError('not-a-backup');
+
+        const keys = Object.keys(parsed.data);
+        if (keys.length > 0 && !keys.some((key) => findKeyEntry(key)?.includeInBackup)) throw new BackupFileError('not-a-backup');
+        if (!READABLE_VERSIONS.includes(parsed.version)) {
+            throw new BackupFileError(parseFloat(parsed.version) > parseFloat(VERSION) ? 'newer-version' : 'not-a-backup');
+        }
+        return parsed as unknown as BackupData;
     }
 
-    /**
-     * Merge logic that applies a mathematical Set Union so no history elements are lost
-     */
-    static mergeHistories(localArray: any[], importedArray: any[]): any[] {
-        if (!Array.isArray(localArray)) localArray = [];
-        if (!Array.isArray(importedArray)) importedArray = [];
-
-        const combined = [...localArray, ...importedArray];
-        
-        // Handle deduplication differently depending on if it's an array of strings or objects.
-        // E.g., rosary history stores objects: { date: "2026-03-03", mysteryType: "glorious" }
-        // A pure Set() will not deduplicate two identical objects, causing the "double up" bug.
-        
-        if (combined.length > 0 && typeof combined[0] === 'object' && combined[0] !== null) {
-            // Deduplicate by stringified JSON representation to ensure deep uniqueness
-            const uniqueMap = new Map();
-            combined.forEach(item => {
-                uniqueMap.set(JSON.stringify(item), item);
-            });
-            return Array.from(uniqueMap.values());
-        }
-
-        // Standard primitive deduplication
-        const uniqueSet = new Set(combined);
-        return Array.from(uniqueSet).sort();
-    }
-
-    /**
-     * Specialized merge for Bible Chapters which are stored as Record<number, string[]>
-     */
-    static mergeBibleChapters(local: Record<number, string[]>, imported: Record<number, string[]>): Record<number, string[]> {
-        const result: Record<number, string[]> = { ...local };
-        
-        if (imported && typeof imported === 'object') {
-            for (const [day, chapters] of Object.entries(imported)) {
-                const dayNum = Number(day);
-                if (result[dayNum]) {
-                    // Combine and deduplicate chapter arrays
-                    const combined = [...result[dayNum], ...(Array.isArray(chapters) ? chapters : [])];
-                    result[dayNum] = Array.from(new Set(combined));
-                } else {
-                    result[dayNum] = Array.isArray(chapters) ? chapters : [];
-                }
-            }
-        }
-        return result;
-    }
-
-    /**
-     * Apply the data directly to localStorage based on user selections
-     */
-    static applyDataToStorage(dataToApply: Record<string, any>) {
-        for (const [key, value] of Object.entries(dataToApply)) {
-            if (typeof value === 'object' && value !== null) {
-                localStorage.setItem(key, JSON.stringify(value));
-            } else {
-                localStorage.setItem(key, String(value));
-            }
-        }
+    /** False when the file was changed or damaged after it was saved. True also when that cannot be known. */
+    static async isIntact(backup: BackupData): Promise<boolean> {
+        if (!backup.checksum) return true;
+        const actual = await checksumOf(backup.data);
+        return actual === undefined || actual === backup.checksum;
     }
 }
 
+/** The stored text for a value from a backup file: what the app itself would have stored. */
+export const toStoredText = (value: unknown): string =>
+    typeof value === 'object' && value !== null ? JSON.stringify(value) : String(value);

@@ -1,453 +1,207 @@
-import { useState, useRef } from 'react';
-import { Upload, X, AlertTriangle, CheckCircle2, History } from 'lucide-react';
-import { BackupManager, type BackupData } from '../../utils/backupManager';
-import './ImportBackupModal.css';
+import { useMemo, useRef, useState } from 'react';
+import { AlertTriangle, CheckCircle2, History, Upload } from 'lucide-react';
+import { SECTIONS, planImport, type ImportChoices, type ImportSummary } from '../../data-safety/mergeBackup';
+import { readEverything } from '../../data-safety/storeAll';
+import { copyFromOlderVersion, importBackup, lastImport, undoLastImport } from '../../services/importBackup';
+import { BackupFileError, BackupManager, type BackupData } from '../../utils/backupManager';
+import { DataWindow } from './DataWindow';
+import { ImportPreview } from './ImportPreview';
+import { PAST_JOURNEYS_PLACE, amount, journeyText, momentText, type Language } from './dataText';
 
 interface ImportBackupModalProps {
-    isOpen: boolean;
     onClose: () => void;
-    language: 'en' | 'es';
-    onImportSuccess: () => void;
+    language: Language;
 }
 
-export function ImportBackupModal({ isOpen, onClose, language, onImportSuccess }: ImportBackupModalProps) {
-    const fileInputRef = useRef<HTMLInputElement>(null);
-    const [step, setStep] = useState<'upload' | 'configure' | 'conflict' | 'bible-conflict' | 'success'>('upload');
-    const [parsedData, setParsedData] = useState<BackupData | null>(null);
-    const [error, setError] = useState<string>('');
-    const [bibleStats, setBibleStats] = useState<{localStart: string, localCount: number, importedStart: string, importedCount: number} | null>(null);
+type Problem = 'not-a-backup' | 'newer-version' | 'unreadable' | 'storage-full' | 'failed' | 'undo-failed';
+type Step = { at: 'choose' } | { at: 'preview'; backup: BackupData; intact: boolean } | { at: 'result'; summary: ImportSummary } | { at: 'undone' };
 
-    // Selections
-    const [importMode, setImportMode] = useState<'merge' | 'replace'>('merge');
-    const [selectRosary, setSelectRosary] = useState(true);
-    const [selectSacred, setSelectSacred] = useState(true);
-    const [selectBible, setSelectBible] = useState(true);
-    const [selectSettings, setSelectSettings] = useState(true);
+const START: ImportChoices = { mode: 'merge', sections: SECTIONS };
 
-    const t = {
-        title: language === 'es' ? 'Importar Datos' : 'Import Backup Data',
-        selectFile: language === 'es' ? 'Seleccionar Archivo .json' : 'Select .json file',
-        uploadDesc: language === 'es' ? 'Sube tu archivo de respaldo de Holy Rosary.' : 'Upload your Holy Rosary backup file.',
-        configure: language === 'es' ? 'Configurar Importación' : 'Configure Import',
-        selectVols: language === 'es' ? '¿Qué módulos quieres importar?' : 'Which modules do you want to import?',
-        mode: language === 'es' ? 'Modo de Importación' : 'Import Mode',
-        merge: language === 'es' ? 'Combinar (Recomendado)' : 'Merge Histories (Recommended)',
-        mergeDesc: language === 'es' ? 'Mantiene los datos de tu dispositivo actual y añade los del respaldo sin perder fechas.' : 'Keeps your current device data and safely adds the backup data without losing dates.',
-        replace: language === 'es' ? 'Reemplazar Completamente' : 'Replace Completely',
-        replaceDesc: language === 'es' ? 'Borra los datos del dispositivo seleccionado y usa SOLO lo que está en el archivo.' : 'Wipes selected device data and uses ONLY what is in the file.',
-        runImport: language === 'es' ? 'Ejecutar Importación' : 'Run Import',
-        success: language === 'es' ? '¡Importación Exitosa!' : 'Import Successful!',
-        undo: language === 'es' ? 'Deshacer Última Importación' : 'Undo Last Import',
-        undoSuccess: language === 'es' ? 'Importación Deshecha' : 'Import Undone',
-        close: language === 'es' ? 'Cerrar' : 'Close',
-        rosary: language === 'es' ? 'Historial del Rosario' : 'Rosary History',
-        sacred: language === 'es' ? 'Oraciones Sagradas' : 'Sacred Prayers',
-        bible: language === 'es' ? 'Biblia en un Año' : 'Bible in a Year',
-        settings: language === 'es' ? 'Configuración de la App' : 'App Settings',
-        conflictTitle: language === 'es' ? '¡Advertencia de Conflicto de Datos!' : 'Data Conflict Warning!',
-        conflictDesc: language === 'es' ? 'Su dispositivo local contiene un historial único que no está en este archivo de copia de seguridad. Si elige Reemplazar, perderá estos datos. ¿Borrar de todos modos o Combinar en su lugar?' : 'Your local device contains unique history not in this file. If you Replace, you will lose this local data. Erase anyway, or Merge instead?',
-        eraseAnyway: language === 'es' ? 'Borrar y Reemplazar' : 'Erase & Replace',
-        switchMerge: language === 'es' ? 'Cambiar a Combinar' : 'Switch to Merge',
-        bibleConflictTitle: language === 'es' ? 'Desajuste del Viaje Bíblico' : 'Bible Journey Mismatch',
-        bibleConflictDesc: language === 'es' 
-            ? 'No podemos combinar tus viajes bíblicos activos porque comenzaron en fechas diferentes. Por favor, elige qué viaje mantener en este dispositivo:' 
-            : 'We cannot combine your active Bible journeys because they began on different dates. Please choose which journey to keep for this device:',
-        keepDeviceData: language === 'es' ? 'Mantener Progreso del Dispositivo' : 'Keep Device Progress',
-        useBackupData: language === 'es' ? 'Usar Copia en su Lugar' : 'Use Backup Instead',
-        startedOn: language === 'es' ? 'Iniciado' : 'Started',
-        daysCompleted: language === 'es' ? 'días completos' : 'days complete',
+const text = {
+    en: {
+        title: 'Import Data Backup', chooseFile: 'Choose file',
+        intro: 'Choose a backup file you saved with this app. Nothing changes until you have seen what it would do.',
+        problems: {
+            'not-a-backup': 'This file is not a Praying the Rosary backup.',
+            'newer-version': 'This file was made by a newer version of the app. Close the app, open it again to update it, and try once more.',
+            unreadable: 'This file could not be opened.',
+            'storage-full': "There is not enough room in this app's storage. Nothing was imported and nothing was changed.",
+            failed: 'The import did not work. Nothing was changed.',
+            'undo-failed': 'The import could not be undone. Nothing was changed.',
+        },
+        lastImport: 'Your last import', undoText: 'Takes out what the import added. What you prayed, read or saved since stays.',
+        undo: 'Undo import', confirmUndo: 'Tap again to undo',
+        olderCopy: 'A copy from before an earlier import', openCopy: 'Look at this copy',
+        run: 'Import', running: 'Importing…', otherFile: 'Choose another file',
+        chooseJourney: 'Choose a Bible journey first.', nothingNew: 'Everything you ticked is already on this device.',
+        done: 'Import finished', added: 'Added', removed: 'Removed', settingsChanged: (count: number) => (count === 1 ? '1 setting changed' : `${count} settings changed`),
+        current: 'Your Bible journey now', others: `The other journey is in ${PAST_JOURNEYS_PLACE.en}.`, ready: 'Done',
+        noMore: 'Nothing new was added.',
+        undone: 'Import undone', undoneText: 'Everything is as it was before the import. What you prayed, read or saved since is still here.',
+    },
+    es: {
+        title: 'Importar Datos', chooseFile: 'Elegir archivo',
+        intro: 'Elige una copia de seguridad guardada con esta app. Nada cambia hasta que hayas visto lo que haría.',
+        problems: {
+            'not-a-backup': 'Este archivo no es una copia de seguridad de Praying the Rosary.',
+            'newer-version': 'Este archivo se creó con una versión más nueva de la app. Cierra la app, ábrela de nuevo para actualizarla e inténtalo otra vez.',
+            unreadable: 'No se pudo abrir este archivo.',
+            'storage-full': 'No hay suficiente espacio en el almacenamiento de esta app. No se importó ni se cambió nada.',
+            failed: 'La importación no funcionó. No se cambió nada.',
+            'undo-failed': 'No se pudo deshacer la importación. No se cambió nada.',
+        },
+        lastImport: 'Tu última importación', undoText: 'Quita lo que añadió la importación. Lo que has rezado, leído o guardado desde entonces se conserva.',
+        undo: 'Deshacer importación', confirmUndo: 'Toca otra vez para deshacer',
+        olderCopy: 'Una copia anterior a otra importación', openCopy: 'Ver esta copia',
+        run: 'Importar', running: 'Importando…', otherFile: 'Elegir otro archivo',
+        chooseJourney: 'Elige primero un recorrido bíblico.', nothingNew: 'Todo lo que marcaste ya está en este dispositivo.',
+        done: 'Importación terminada', added: 'Añadido', removed: 'Eliminado', settingsChanged: (count: number) => (count === 1 ? '1 ajuste cambiado' : `${count} ajustes cambiados`),
+        current: 'Tu recorrido bíblico ahora', others: `El otro recorrido está en ${PAST_JOURNEYS_PLACE.es}.`, ready: 'Listo',
+        noMore: 'No se añadió nada nuevo.',
+        undone: 'Importación deshecha', undoneText: 'Todo está como antes de la importación. Lo que has rezado, leído o guardado desde entonces sigue aquí.',
+    },
+};
+
+/** What was added and removed, from the same numbers the preview showed. */
+function ResultList({ summary, language }: { summary: ImportSummary; language: Language }) {
+    const t = text[language];
+    const counted = SECTIONS.filter((section) => section !== 'settings');
+    const added = counted.filter((section) => summary.sections[section].added > 0);
+    const removed = counted.filter((section) => summary.sections[section].lost > 0);
+    const settings = summary.sections.settings.added;
+    if (added.length + removed.length + settings === 0) return <p>{t.noMore}</p>;
+    return (
+        <ul className="import-result">
+            {added.map((section) => <li key={section}>{t.added}: {amount(section, summary.sections[section].added, language)}</li>)}
+            {removed.map((section) => <li key={`${section}-removed`}>{t.removed}: {amount(section, summary.sections[section].lost, language)}</li>)}
+            {settings > 0 && <li>{t.settingsChanged(settings)}</li>}
+        </ul>
+    );
+}
+
+export function ImportBackupModal({ onClose, language }: ImportBackupModalProps) {
+    const fileInput = useRef<HTMLInputElement>(null);
+    const [step, setStep] = useState<Step>({ at: 'choose' });
+    const [choices, setChoices] = useState<ImportChoices>(START);
+    const [problem, setProblem] = useState<Problem | null>(null);
+    const [busy, setBusy] = useState(false);
+    const [confirmUndo, setConfirmUndo] = useState(false);
+    const [previous] = useState(() => ({ record: lastImport(), copy: copyFromOlderVersion() }));
+
+    const t = text[language];
+    const backup = step.at === 'preview' ? step.backup : null;
+    const plan = useMemo(() => (backup ? planImport(readEverything(), backup, choices) : null), [backup, choices]);
+    const waitingForJourney = Boolean(plan?.summary.bible.needsChoice) && !choices.bible;
+    const nothingToDo = plan !== null && Object.keys(plan.writes).length + plan.removes.length === 0;
+
+    const show = async (opened: BackupData) => {
+        const intact = await BackupManager.isIntact(opened);
+        setProblem(null);
+        setChoices(START);
+        setStep({ at: 'preview', backup: opened, intact });
     };
 
-    const formatDisplayDate = (dateStr: string) => {
-        if (!dateStr || !dateStr.includes('-')) return dateStr;
-        const [y, m, d] = dateStr.split('-');
-        const date = new Date(Number(y), Number(m) - 1, Number(d));
-        return date.toLocaleDateString(language === 'es' ? 'es-ES' : 'en-US', { 
-            month: 'short', 
-            day: 'numeric', 
-            year: 'numeric' 
-        });
-    };
-
-    const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-        const file = e.target.files?.[0];
+    const openFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
+        const file = event.target.files?.[0];
+        // The same file can be chosen again.
+        event.target.value = '';
         if (!file) return;
-
-        setError('');
         try {
-            const data = await BackupManager.parseBackupFile(file);
-            setParsedData(data);
-            setStep('configure');
-        } catch (err: any) {
-            setError(err.message || 'Error parsing file');
+            await show(await BackupManager.parseBackupFile(file));
+        } catch (error) {
+            setStep({ at: 'choose' });
+            setProblem(error instanceof BackupFileError ? error.problem : 'unreadable');
         }
     };
 
-    const executeImport = async (forceReplace: boolean = false, overrideBible: 'device' | 'backup' | 'merge' | null = null) => {
-        try {
-            if (!parsedData) return;
+    /** The one way an import is run. It gets the file and the choices from the button, never from state that is about to change. */
+    const run = async (chosen: BackupData, withChoices: ImportChoices) => {
+        setBusy(true);
+        setProblem(null);
+        const result = await importBackup(chosen, withChoices);
+        setBusy(false);
+        if (result.ok) setStep({ at: 'result', summary: result.summary });
+        else setProblem(result.reason);
+    };
 
-            // SMART BIBLE MERGE CHECK
-            let bibleAction = overrideBible;
-            if (selectBible && importMode === 'merge' && bibleAction === null) {
-                const localStart = localStorage.getItem('bible_start_date');
-                const importedStart = parsedData.data['bible_start_date'];
-                
-                // Only conflict if BOTH exist and are DIFFERENT
-                if (localStart && importedStart && localStart !== importedStart) {
-                    let localCount = 0;
-                    let importedCount = 0;
-                    try { localCount = JSON.parse(localStorage.getItem('bible_completed_days') || '[]').length; } catch(e){}
-                    try { importedCount = (parsedData.data['bible_completed_days'] || []).length; } catch(e){}
-                    
-                    setBibleStats({ localStart, localCount, importedStart, importedCount });
-                    setStep('bible-conflict');
-                    return; // halt and wait for user explicitly
-                } else if (!localStart || !importedStart || localStart === importedStart) {
-                    // Safe to merge
-                    bibleAction = 'merge';
-                }
-            } else if (selectBible && importMode === 'replace') {
-                bibleAction = 'backup'; // Standard replace
-            }
-
-            // Optional: check for smart conflicts before proceeding if in replace mode
-            if (!forceReplace) {
-                let hasConflict = false;
-
-                const checkConflict = (isSelected: boolean, keys: string[], isMergeable: boolean) => {
-                    if (!isSelected) return;
-                    
-                    // If we are in merge mode and the field supports merging, there's no data loss conflict here.
-                    if (importMode === 'merge' && isMergeable) return;
-
-                    for (const key of keys) {
-                        const local = localStorage.getItem(key);
-                        if (!local) continue;
-
-                        try {
-                            const localArr = JSON.parse(local);
-                            const importedArr = parsedData.data[key] || [];
-
-                            if (Array.isArray(localArr) && Array.isArray(importedArr)) {
-                                // Check if local has items NOT in imported
-                                const importedStrSet = new Set(importedArr.map(item => 
-                                    typeof item === 'object' ? JSON.stringify(item) : String(item)
-                                ));
-
-                                for (const item of localArr) {
-                                    const strItem = typeof item === 'object' ? JSON.stringify(item) : String(item);
-                                    if (!importedStrSet.has(strItem)) {
-                                        hasConflict = true;
-                                        break;
-                                    }
-                                }
-                            }
-                        } catch (e) {
-                            // ignore parse errors for simple strings
-                        }
-                    }
-                };
-
-                checkConflict(selectRosary, ['rosary_prayer_history'], true);
-                checkConflict(selectSacred, ['sacred_prayer_history'], true);
-                checkConflict(selectBible, ['bible_completion_history'], true);
-                // Active Bible tracking cannot merge due to start_date sync issues. So we check it even in 'merge' mode.
-                checkConflict(selectBible, ['bible_completed_days'], false); 
-
-                if (hasConflict) {
-                    setStep('conflict');
-                    return; // Stop the flow, wait for user decision
-                }
-            }
-
-            // 1. Take safety snapshot
-            await BackupManager.createPreImportBackup();
-
-            // 2. Build final data object based on permissions
-            const dataToApply: Record<string, any> = {};
-
-            const processModule = (
-                isSelected: boolean, 
-                keys: string[], 
-                isHistory: boolean = true
-            ) => {
-                if (!isSelected) return;
-
-                keys.forEach(key => {
-                    if (parsedData.data[key] !== undefined) {
-                        if (isHistory && importMode === 'merge') {
-                            // MERGE Mode
-                            const local = localStorage.getItem(key);
-                            // Protect against trying to JSON.parse simple strings
-                            let localArr = [];
-                            try {
-                                localArr = local ? JSON.parse(local) : [];
-                            } catch (e) {
-                                // Fallback for bad data or single items
-                            }
-                            const importedArr = parsedData.data[key];
-                            dataToApply[key] = BackupManager.mergeHistories(localArr, importedArr);
-                        } else {
-                            // REPLACE Mode (or not a history array, e.g. Settings)
-                            dataToApply[key] = parsedData.data[key];
-                        }
-                    }
-                });
-            };
-
-            // Process sections
-            processModule(selectRosary, ['rosary_prayer_history'], true);
-            processModule(selectRosary, ['rosary_last_completed', 'rosary_start_date'], false); // Not an array!
-
-            processModule(selectSacred, ['sacred_prayer_history'], true);
-            processModule(selectSacred, ['sacred_start_date'], false);
-
-            // Dynamically import Daily Readings if user imports general prayer data
-            if (selectRosary || selectSacred) {
-                Object.keys(parsedData.data).forEach(k => {
-                    if (k.startsWith('dailyReadings_completed_')) {
-                        processModule(true, [k], true); // Merge the string arrays
-                    }
-                });
-            }
-
-            // Bible handling
-            if (selectBible) {
-                // Completed Historic Vault always merges in merge mode, or replaces in replace mode
-                processModule(true, ['bible_completion_history'], true);
-                
-                if (bibleAction === 'merge') {
-                    // Safe active merge (start dates matched or one was empty)
-                    if (parsedData.data['bible_start_date'] !== undefined) {
-                        dataToApply['bible_start_date'] = parsedData.data['bible_start_date'];
-                    }
-                    
-                    let localDays = [];
-                    try { localDays = JSON.parse(localStorage.getItem('bible_completed_days') || '[]'); } catch(e){}
-                    dataToApply['bible_completed_days'] = BackupManager.mergeHistories(localDays, parsedData.data['bible_completed_days'] || []);
-                    
-                    let localChapters = {};
-                    try { localChapters = JSON.parse(localStorage.getItem('bible_completed_chapters') || '{}'); } catch(e){}
-                    dataToApply['bible_completed_chapters'] = BackupManager.mergeBibleChapters(localChapters, parsedData.data['bible_completed_chapters'] || {});
-                    
-                } else if (bibleAction === 'backup') {
-                    // Force complete overwrite (Replace mode, or user chose "Overwrite with Backup")
-                    ['bible_start_date', 'bible_completed_days', 'bible_completed_chapters'].forEach(k => {
-                        if (parsedData.data[k] !== undefined) dataToApply[k] = parsedData.data[k];
-                    });
-                } else if (bibleAction === 'device') {
-                    // Do nothing for active keys, honoring "Keep Device Data"
-                }
-            }
-
-            // Handle read-only logic settings
-            if (selectSettings) {
-                const settingKeys = ['rosary_settings', 'rosary_language', 'announce_fruit_in_decades'];
-                settingKeys.forEach(key => {
-                    if (parsedData.data[key] !== undefined) dataToApply[key] = parsedData.data[key];
-                });
-            }
-
-            // 3. Apply to localStorage
-            BackupManager.applyDataToStorage(dataToApply);
-
-            // 4. Clean up hidden Bible safety backup if we're importing new Bible data
-            if (selectBible) {
-                const keysToWipe = ['bible_backup_days', 'bible_backup_chapters', 'bible_backup_start_date', 'bible_backup_timestamp'];
-                keysToWipe.forEach(k => localStorage.removeItem(k));
-            }
-
-            // 5. Conclude
-            setStep('success');
-            onImportSuccess();
-        } catch (e: any) {
-            console.error("Import failed:", e);
-            setError("Import failed: " + (e.message || "Unknown error"));
+    const undo = () => {
+        setConfirmUndo(false);
+        if (undoLastImport()) {
+            setProblem(null);
+            setStep({ at: 'undone' });
+        } else {
+            setProblem('undo-failed');
         }
     };
 
-    const handleUndo = () => {
-        if (BackupManager.restorePreImportBackup()) {
-            alert(t.undoSuccess);
-            onImportSuccess();
-            onClose();
-        }
-    };
-
-    if (!isOpen) return null;
+    const bibleAfter = step.at === 'result' && step.summary.bible.needsChoice
+        ? step.summary.bible[choices.bible === 'backup' ? 'file' : 'device']
+        : null;
 
     return (
-        <div className="import-modal-overlay">
-            <div className="import-modal">
-                <header className="import-modal-header">
-                    <h2>{t.title}</h2>
-                    <button onClick={onClose}><X size={24} /></button>
-                </header>
+        <DataWindow title={t.title} onClose={onClose} language={language} busy={busy} step={step.at}>
+            {problem && (
+                <p className="import-notice danger" role="alert"><AlertTriangle size={18} aria-hidden="true" /><span>{t.problems[problem]}</span></p>
+            )}
+            <input type="file" accept=".json,.txt,application/json,text/plain" ref={fileInput} hidden onChange={openFile} />
 
-                <div className="import-modal-body">
-                    {/* Error display */}
-                    {error && (
-                        <div className="import-error">
-                            <AlertTriangle size={18} />
-                            <span>{error}</span>
-                        </div>
-                    )}
+            {step.at === 'choose' && (
+                <div className="import-step">
+                    <Upload size={48} className="import-icon" aria-hidden="true" />
+                    <p>{t.intro}</p>
+                    <button className="import-btn-primary" onClick={() => fileInput.current?.click()}>{t.chooseFile}</button>
 
-                    {/* Step 1: Upload */}
-                    {step === 'upload' && (
-                        <div className="import-step-upload">
-                            <Upload size={48} className="upload-icon" />
-                            <p>{t.uploadDesc}</p>
-                            <input 
-                                type="file" 
-                                accept=".json" 
-                                ref={fileInputRef}
-                                style={{ display: 'none' }}
-                                onChange={handleFileUpload}
-                            />
-                            <button className="import-btn-primary" onClick={() => fileInputRef.current?.click()}>
-                                {t.selectFile}
+                    {previous.record && (
+                        <section className="import-previous">
+                            <h3><History size={18} aria-hidden="true" />{t.lastImport}: {momentText(previous.record.createdAt, language)}</h3>
+                            <p>{t.undoText}</p>
+                            <button className="import-btn-secondary" onClick={() => (confirmUndo ? undo() : setConfirmUndo(true))}>
+                                {confirmUndo ? t.confirmUndo : t.undo}
                             </button>
-
-                            {BackupManager.hasPreImportBackup() && (
-                                <button className="import-btn-secondary" onClick={handleUndo} style={{ marginTop: '24px' }}>
-                                    <History size={16} style={{marginRight: '8px'}}/>
-                                    {t.undo}
-                                </button>
-                            )}
-                        </div>
+                        </section>
                     )}
-
-                    {/* Step 2: Configure */}
-                    {step === 'configure' && parsedData && (
-                        <div className="import-step-configure">
-                            <h3>{t.configure}</h3>
-                            
-                            <div className="config-section">
-                                <h4>{t.selectVols}</h4>
-                                <label className="check-label">
-                                    <input type="checkbox" checked={selectRosary} onChange={(e) => setSelectRosary(e.target.checked)} />
-                                    {t.rosary}
-                                </label>
-                                <label className="check-label">
-                                    <input type="checkbox" checked={selectSacred} onChange={(e) => setSelectSacred(e.target.checked)} />
-                                    {t.sacred}
-                                </label>
-                                <label className="check-label">
-                                    <input type="checkbox" checked={selectBible} onChange={(e) => setSelectBible(e.target.checked)} />
-                                    {t.bible}
-                                </label>
-                                <label className="check-label">
-                                    <input type="checkbox" checked={selectSettings} onChange={(e) => setSelectSettings(e.target.checked)} />
-                                    {t.settings}
-                                </label>
-                            </div>
-
-                            <div className="config-section">
-                                <h4>{t.mode}</h4>
-                                <div 
-                                    className={`radio-card ${importMode === 'merge' ? 'active' : ''}`}
-                                    onClick={() => setImportMode('merge')}
-                                >
-                                    <strong>{t.merge}</strong>
-                                    <p>{t.mergeDesc}</p>
-                                </div>
-                                <div 
-                                    className={`radio-card replace ${importMode === 'replace' ? 'active' : ''}`}
-                                    onClick={() => setImportMode('replace')}
-                                >
-                                    <strong>{t.replace}</strong>
-                                    <p>{t.replaceDesc}</p>
-                                </div>
-                            </div>
-
-                            <div className="import-modal-footer">
-                                <button className="import-btn-primary" onClick={() => executeImport(false)}>
-                                    {t.runImport}
-                                </button>
-                            </div>
-                        </div>
-                    )}
-
-                    {/* Step 2.5: Conflict Warning */}
-                    {step === 'conflict' && (
-                        <div className="import-step-conflict" style={{ textAlign: 'center', padding: '24px 0' }}>
-                            <AlertTriangle size={64} style={{ color: '#ef4444', marginBottom: '16px' }} />
-                            <h3 style={{ color: '#ef4444', marginTop: 0 }}>{t.conflictTitle}</h3>
-                            <p style={{ lineHeight: 1.5, marginBottom: '24px' }}>{t.conflictDesc}</p>
-                            
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                                {importMode === 'replace' && (
-                                    <button 
-                                        className="import-btn-primary" 
-                                        style={{ backgroundColor: '#D4AF37' }}
-                                        onClick={() => {
-                                            setImportMode('merge');
-                                            // Slight delay so state updates before executing
-                                            setTimeout(() => executeImport(false), 0);
-                                        }}
-                                    >
-                                        {t.switchMerge}
-                                    </button>
-                                )}
-                                <button 
-                                    className="import-btn-secondary" 
-                                    style={{ borderColor: '#ef4444', color: '#ef4444' }}
-                                    onClick={() => executeImport(true)} // force replace
-                                >
-                                    {t.eraseAnyway}
-                                </button>
-                            </div>
-                        </div>
-                    )}
-
-                    {/* Step 2.6: Smart Bible Merge Conflict */}
-                    {step === 'bible-conflict' && bibleStats && (
-                        <div className="import-step-conflict" style={{ textAlign: 'center', padding: '24px 0' }}>
-                            <AlertTriangle size={64} style={{ color: '#D4AF37', marginBottom: '16px' }} />
-                            <h3 style={{ marginTop: 0 }}>{t.bibleConflictTitle}</h3>
-                            <p style={{ lineHeight: 1.5, marginBottom: '24px' }}>{t.bibleConflictDesc}</p>
-                            
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                                <button 
-                                    className="import-btn-primary" 
-                                    style={{ backgroundColor: '#cda240', border: 'none', display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '16px' }}
-                                    onClick={() => executeImport(false, 'device')}
-                                >
-                                    <strong style={{ fontSize: '1.05rem', color: '#fff' }}>{t.keepDeviceData}</strong>
-                                    <div style={{ fontSize: '0.9rem', color: '#f8f9fa', marginTop: '6px', fontWeight: 'normal' }}>
-                                        {t.startedOn} {formatDisplayDate(bibleStats.localStart)} • {bibleStats.localCount} {t.daysCompleted}
-                                    </div>
-                                </button>
-                                <button 
-                                    className="import-btn-text" 
-                                    style={{ color: '#cda240', display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '12px', background: 'transparent', border: 'none' }}
-                                    onClick={() => executeImport(false, 'backup')}
-                                >
-                                    <strong style={{ fontSize: '1.05rem' }}>{t.useBackupData}</strong>
-                                    <div style={{ fontSize: '0.9rem', color: 'var(--settings-text-secondary)', marginTop: '6px', fontWeight: 'normal' }}>
-                                        {t.startedOn} {formatDisplayDate(bibleStats.importedStart)} • {bibleStats.importedCount} {t.daysCompleted}
-                                    </div>
-                                </button>
-                            </div>
-                        </div>
-                    )}
-
-                    {/* Step 3: Success */}
-                    {step === 'success' && (
-                        <div className="import-step-success">
-                            <CheckCircle2 size={64} className="success-icon" />
-                            <h3>{t.success}</h3>
-                            <button className="import-btn-primary" onClick={onClose}>{t.close}</button>
-                            
-                            <button className="import-btn-text" onClick={handleUndo} style={{ marginTop: '16px' }}>
-                                {t.undo}
-                            </button>
-                        </div>
+                    {!previous.record && previous.copy && (
+                        <section className="import-previous">
+                            <h3><History size={18} aria-hidden="true" />{t.olderCopy}: {momentText(previous.copy.timestamp, language)}</h3>
+                            <button className="import-btn-secondary" onClick={() => previous.copy && show(previous.copy)}>{t.openCopy}</button>
+                        </section>
                     )}
                 </div>
-            </div>
-        </div>
+            )}
+
+            {step.at === 'preview' && plan && (
+                <>
+                    <ImportPreview backup={step.backup} intact={step.intact} plan={plan} choices={choices} onChange={setChoices} language={language} />
+                    <footer className="import-actions">
+                        {(waitingForJourney || nothingToDo) && <p className="import-hint" role="status">{waitingForJourney ? t.chooseJourney : t.nothingNew}</p>}
+                        <button className="import-btn-primary" disabled={busy || waitingForJourney || nothingToDo} onClick={() => run(step.backup, choices)}>
+                            {busy ? t.running : t.run}
+                        </button>
+                        <button className="import-btn-secondary" disabled={busy} onClick={() => fileInput.current?.click()}>{t.otherFile}</button>
+                    </footer>
+                </>
+            )}
+
+            {step.at === 'result' && (
+                <div className="import-step">
+                    <CheckCircle2 size={56} className="import-icon success" aria-hidden="true" />
+                    <div role="status"><h3>{t.done}</h3></div>
+                    <ResultList summary={step.summary} language={language} />
+                    {bibleAfter && <p>{t.current}: {journeyText(bibleAfter, language)}. {t.others}</p>}
+                    <button className="import-btn-primary" onClick={onClose}>{t.ready}</button>
+                    <button className="import-btn-secondary" onClick={undo}>{t.undo}</button>
+                </div>
+            )}
+
+            {step.at === 'undone' && (
+                <div className="import-step">
+                    <CheckCircle2 size={56} className="import-icon success" aria-hidden="true" />
+                    <div role="status"><h3>{t.undone}</h3></div>
+                    <p>{t.undoneText}</p>
+                    <button className="import-btn-primary" onClick={onClose}>{t.ready}</button>
+                </div>
+            )}
+        </DataWindow>
     );
 }

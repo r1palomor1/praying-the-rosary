@@ -6,9 +6,11 @@
  * opening: callers at start-up go through `scheduleStartupSnapshots`.
  */
 import { getVersionInfo } from '../utils/version';
+import { countData, type DataCounts } from './counts';
 import { findKeyEntry } from './keyRegistry';
+import { readEverything, storeAll } from './storeAll';
 
-export type SnapshotReason = 'daily' | 'before-update' | 'before-import' | 'before-reset' | 'manual';
+export type SnapshotReason = 'daily' | 'before-update' | 'before-import' | 'before-reset' | 'before-restore' | 'manual';
 
 export interface SnapshotInfo {
     /** Counts up, so a higher id is always a later snapshot, even if the clock was changed. */
@@ -22,6 +24,11 @@ export interface SnapshotInfo {
 export interface Snapshot extends SnapshotInfo {
     /** The raw text of every key in `localStorage`, including keys this version does not know. */
     entries: Record<string, string>;
+}
+
+/** A snapshot as the person sees it in Settings. */
+export interface RestorePoint extends SnapshotInfo {
+    counts: DataCounts;
 }
 
 const DATABASE = 'rosary-safety';
@@ -139,15 +146,6 @@ export function snapshotsDueAtStart(existing: SnapshotInfo[], appVersion: string
 
 // ─── Taking snapshots ──────────────────────────────────────────────────────
 
-function readLocalStorage(): Record<string, string> {
-    const entries: Record<string, string> = {};
-    for (const key of Object.keys(localStorage)) {
-        const value = localStorage.getItem(key);
-        if (value !== null) entries[key] = value;
-    }
-    return entries;
-}
-
 async function getAppVersion(): Promise<string> {
     const tooSlow = new Promise<null>((resolve) => setTimeout(() => resolve(null), 3000));
     const version = await Promise.race([getVersionInfo(), tooSlow]);
@@ -168,7 +166,7 @@ async function addAndPrune(store: IDBObjectStore, snapshot: Omit<Snapshot, 'id'>
  * the caller may change `localStorage` afterwards. Rejects if it was not saved.
  */
 export async function takeSnapshot(reason: SnapshotReason, neverDelete?: number): Promise<number> {
-    const entries = readLocalStorage();
+    const entries = readEverything();
     const createdAt = Date.now();
     const appVersion = await getAppVersion();
     return withStore('readwrite', (store) => addAndPrune(store, { createdAt, reason, appVersion, entries }, neverDelete));
@@ -181,7 +179,7 @@ export async function takeStartupSnapshots(): Promise<SnapshotReason[]> {
         // Deciding and saving share one transaction, so two open tabs cannot both save.
         const createdAt = Date.now();
         const due = snapshotsDueAtStart(await readInfo(store), appVersion, createdAt);
-        const entries = readLocalStorage();
+        const entries = readEverything();
         for (const reason of due) await addAndPrune(store, { createdAt, reason, appVersion, entries });
         return due;
     });
@@ -214,6 +212,26 @@ export function listSnapshots(): Promise<SnapshotInfo[]> {
     return withStore('readonly', readInfo);
 }
 
+/** Every snapshot with how much is in it, newest first. Reads them one at a time, because together they can be large. */
+export function listRestorePoints(): Promise<RestorePoint[]> {
+    return withStore(
+        'readonly',
+        (store) =>
+            new Promise((resolve, reject) => {
+                const list: RestorePoint[] = [];
+                const request = store.openCursor(null, 'prev');
+                request.onerror = () => reject(request.error);
+                request.onsuccess = () => {
+                    const cursor = request.result;
+                    if (!cursor) return resolve(list);
+                    const { entries, ...info } = cursor.value as Snapshot;
+                    list.push({ ...info, counts: countData(entries, info.createdAt) });
+                    cursor.continue();
+                };
+            }),
+    );
+}
+
 /** The newest snapshot that passes `test`, or `undefined`. */
 export function findNewestSnapshot(test: (snapshot: Snapshot) => boolean): Promise<Snapshot | undefined> {
     return withStore(
@@ -231,6 +249,24 @@ export function findNewestSnapshot(test: (snapshot: Snapshot) => boolean): Promi
     );
 }
 
+/** One snapshot with its data, or `undefined` when it no longer exists. */
+export function readSnapshot(id: number): Promise<Snapshot | undefined> {
+    return withStore('readonly', (store) => result<Snapshot | undefined>(store.get(id)));
+}
+
+/** What restoring a snapshot changes. `null` means: remove the key. */
+export function restoreChanges(current: Record<string, string>, entries: Record<string, string>): Record<string, string | null> {
+    const isSafetyCopy = (key: string) => findKeyEntry(key)?.group === 'safety';
+    const changes: Record<string, string | null> = {};
+    for (const key of Object.keys(current)) {
+        if (!(key in entries) && findKeyEntry(key) && !isSafetyCopy(key)) changes[key] = null;
+    }
+    for (const [key, value] of Object.entries(entries)) {
+        if (current[key] !== value && !(key in current && isSafetyCopy(key))) changes[key] = value;
+    }
+    return changes;
+}
+
 /**
  * Makes `localStorage` match a snapshot again, and returns the id of the
  * snapshot taken just before, which undoes the restore.
@@ -241,28 +277,10 @@ export function findNewestSnapshot(test: (snapshot: Snapshot) => boolean): Promi
  *   never destroy the last copy of something.
  */
 export async function restoreSnapshot(id: number): Promise<number> {
-    const snapshot = await withStore('readonly', (store) => result<Snapshot | undefined>(store.get(id)));
+    const snapshot = await readSnapshot(id);
     if (!snapshot) throw new Error(`There is no snapshot ${id}`);
 
-    const undoId = await takeSnapshot('before-import', id);
-
-    const before = readLocalStorage();
-    const isSafetyCopy = (key: string) => findKeyEntry(key)?.group === 'safety';
-    const toRemove = Object.keys(before).filter((key) => !(key in snapshot.entries) && findKeyEntry(key) && !isSafetyCopy(key));
-    const toWrite = Object.entries(snapshot.entries).filter(
-        ([key, value]) => before[key] !== value && !(key in before && isSafetyCopy(key)),
-    );
-
-    try {
-        toRemove.forEach((key) => localStorage.removeItem(key));
-        toWrite.forEach(([key, value]) => localStorage.setItem(key, value));
-    } catch (error) {
-        // Storage was full. Put everything back exactly as it was.
-        toWrite.forEach(([key]) => localStorage.removeItem(key));
-        [...toRemove, ...toWrite.map(([key]) => key)].forEach((key) => {
-            if (key in before) localStorage.setItem(key, before[key]);
-        });
-        throw error;
-    }
+    const undoId = await takeSnapshot('before-restore', id);
+    storeAll(restoreChanges(readEverything(), snapshot.entries));
     return undoId;
 }

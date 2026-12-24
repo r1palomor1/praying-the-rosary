@@ -5,11 +5,16 @@
  * The groups are those of the key registry. `progress` means that prayers in
  * progress were cleared or brought back: a prayer being said must stop and
  * start from what is stored now. Ordinary saving is not announced.
+ *
+ * `audio` is not stored data: it means that whatever is playing must stop,
+ * because the data it would write to is about to change.
  */
 import { useSyncExternalStore } from 'react';
 import type { KeyGroup } from './keyRegistry';
 
-const versions = new Map<KeyGroup, number>();
+export type DataTopic = KeyGroup | 'audio';
+
+const versions = new Map<DataTopic, number>();
 const listeners = new Set<() => void>();
 
 function subscribeToAll(listener: () => void): () => void {
@@ -18,18 +23,24 @@ function subscribeToAll(listener: () => void): () => void {
 }
 
 /** A number that changes each time one of these groups was changed. */
-export function dataVersion(groups: readonly KeyGroup[]): number {
+export function dataVersion(groups: readonly DataTopic[]): number {
     return groups.reduce((sum, group) => sum + (versions.get(group) ?? 0), 0);
 }
 
-/** Call after storage has been changed. */
-export function notifyDataChanged(groups: readonly KeyGroup[]): void {
+/** Call after storage has been changed. Never throws: one screen that fails does not keep the news from the others. */
+export function notifyDataChanged(groups: readonly DataTopic[]): void {
     for (const group of new Set(groups)) versions.set(group, (versions.get(group) ?? 0) + 1);
-    [...listeners].forEach((listener) => listener());
+    for (const listener of [...listeners]) {
+        try {
+            listener();
+        } catch (error) {
+            console.error('A screen could not be refreshed:', error);
+        }
+    }
 }
 
 /** Calls `listener` whenever one of these groups was changed. Returns how to stop. */
-export function subscribeToData(groups: readonly KeyGroup[], listener: () => void): () => void {
+export function subscribeToData(groups: readonly DataTopic[], listener: () => void): () => void {
     let seen = dataVersion(groups);
     return subscribeToAll(() => {
         const version = dataVersion(groups);
@@ -40,6 +51,6 @@ export function subscribeToData(groups: readonly KeyGroup[], listener: () => voi
 }
 
 /** Renders the component again whenever one of these groups was changed. */
-export function useDataVersion(groups: readonly KeyGroup[]): number {
+export function useDataVersion(groups: readonly DataTopic[]): number {
     return useSyncExternalStore(subscribeToAll, () => dataVersion(groups));
 }

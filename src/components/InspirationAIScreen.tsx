@@ -20,6 +20,7 @@ import {
   X
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { subscribeToData } from '../data-safety/dataEvents';
 import { ttsManager } from '../utils/ttsManager';
 import { sanitizeAIResponseForSpeech } from '../utils/textSanitizer';
 import { saveInspiration, updateSavedInspirationTranslation, updateSavedInspirationFlags, loadSavedInspirations, deleteSavedInspiration, type SavedInspiration } from '../utils/savedInspirations';
@@ -218,6 +219,35 @@ export default function InspirationAIScreen({ onBack, initialDate }: { onBack: (
     }
     prevDeps.current = currentDeps;
   }, [inputMode, readingsDate, selectedReadingIdx, selectedStarterId, customText, inspirationMode, inspirationLength, inspirationTone]);
+
+  // After an import, its undo or a restore: show what is stored now. The draft is not cleared, because nobody changed a choice here.
+  useEffect(() => subscribeToData(['ai', 'progress'], () => {
+    const read = (key: string, otherwise = '') => localStorage.getItem(key) || otherwise;
+    const mode = read('sermonAI_inputMode', 'readings') as InputMode;
+    const readingIdx = Number(read('sermonAI_selectedReadingIdx')) || 0;
+    const starterId = read('sermonAI_selectedStarterId') || null;
+    const style = read('sermonAI_sermonMode', 'standard') as InspirationMode;
+    const length = read('sermonAI_sermonLength', 'medium') as InspirationLen;
+    const tone = read('sermonAI_sermonTone', 'pastoral') as InspirationTone;
+    prevDeps.current = [mode, readingsDate.toISOString(), readingIdx, starterId, read('sermonAI_customText'), style, length, tone];
+    setInputMode(mode);
+    setSelectedReadingIdx(readingIdx);
+    setSelectedStarterId(starterId);
+    setCustomText(read('sermonAI_customText'));
+    setInspirationMode(style);
+    setInspirationLength(length);
+    setInspirationTone(tone);
+    setOutput(read('sermonAI_lastOutput'));
+    setTranslatedOutput(read('sermonAI_lastOutput_translated'));
+    setOriginLang(read('sermonAI_lastOutput_originLang', language));
+    setActiveInspirationId(read('sermonAI_lastOutput_id') || null);
+    setSavedItems(loadSavedInspirations());
+  }), [readingsDate, language]);
+
+  useEffect(() => subscribeToData(['audio'], () => {
+    setIsPlaying(false);
+    setPlayingSavedId(null);
+  }), []);
 
   // Caveman simple: whenever the language toggles, re-read the background translation from memory!
   useEffect(() => {

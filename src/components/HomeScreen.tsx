@@ -4,6 +4,8 @@ import { useApp } from '../context/AppContext';
 import { mysterySets } from '../data/mysteries';
 import { hasActiveSession, loadPrayerProgress, hasValidPrayerProgress } from '../utils/storage';
 import { PrayerFlowEngine, type MysteryType } from '../utils/prayerFlowEngine';
+import { useBackupReminder } from '../services/backupReminder';
+import { BackupDot } from './settings/BackupReminder';
 import { SettingsModalV2 as SettingsModal } from './settings/SettingsModalV2';
 import { BottomNav } from './BottomNav';
 import { ResumeCard } from './ResumeCard';
@@ -33,8 +35,9 @@ export function HomeScreen({ onStartPrayer, onStartPrayerWithContinuous, onConti
     const [showLearnMore, setShowLearnMore] = useState(false);
 
 
-    // Shows the page again after a reset or its Undo
-    useDataVersion(['progress']);
+    // Shows the page again after a reset or its Undo, and after an import or a restore
+    useDataVersion(['progress', 'rosary']);
+    const isBackupDue = useBackupReminder();
 
     const hasSession = hasActiveSession();
     const mysterySet = mysterySets.find(m => m.type === currentMysterySet);
@@ -233,8 +236,11 @@ export function HomeScreen({ onStartPrayer, onStartPrayerWithContinuous, onConti
                                 className="icon-btn"
                                 onClick={() => setShowSettings(true)}
                                 aria-label={t.settings}
+                                aria-describedby={isBackupDue ? 'backup-dot' : undefined}
+                                style={{ position: 'relative' }}
                             >
                                 <SettingsIcon size={21} />
+                                <BackupDot isDue={isBackupDue} language={language} />
                             </button>
                         </div>
                     </div>

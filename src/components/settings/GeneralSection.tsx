@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { Languages, Database, ChevronRight, ChevronDown, Download, RefreshCw, BookOpen, Trash2 } from 'lucide-react';
+import { Languages, Database, ChevronRight, ChevronDown, Download, RefreshCw, BookOpen, Trash2, History, Archive, FileDown } from 'lucide-react';
 import { getBibleBackupDate } from '../../hooks/useBibleProgress';
+import { BackupReminder } from './BackupReminder';
 
 interface GeneralSectionProps {
     language: 'en' | 'es';
@@ -10,9 +11,16 @@ interface GeneralSectionProps {
     onResetBibleClick: () => void;
     showConfirmBibleReset: boolean;
     hasBibleBackupFlag: boolean;
+    bibleRestoreFailed: boolean;
+    bibleResetFailed: boolean;
     onRestoreBibleClick: () => void;
     onExportDataClick: () => void;
+    /** Only where Export opens the share sheet. */
+    onSaveFileClick?: () => void;
+    exportFailed: boolean;
     onImportDataClick: () => void;
+    onRestorePointsClick: () => void;
+    onPastJourneysClick: () => void;
     translations: {
         general: string;
         language: string;
@@ -30,9 +38,15 @@ export function GeneralSection({
     onResetBibleClick,
     showConfirmBibleReset,
     hasBibleBackupFlag,
+    bibleRestoreFailed,
+    bibleResetFailed,
     onRestoreBibleClick,
     onExportDataClick,
+    onSaveFileClick,
+    exportFailed,
     onImportDataClick,
+    onRestorePointsClick,
+    onPastJourneysClick,
     translations,
     currentLanguage
 }: GeneralSectionProps) {
@@ -89,6 +103,8 @@ export function GeneralSection({
                     </div>
                 </button>
 
+                <BackupReminder onExport={onExportDataClick} language={language} />
+
                 {/* Accordion Content */}
                 {isExpanded && (
                     <div style={{ backgroundColor: 'var(--settings-bg)', borderBottomLeftRadius: '12px', borderBottomRightRadius: '12px' }}>
@@ -115,7 +131,9 @@ export function GeneralSection({
                                             {isEs ? 'Exportar Datos Espirituales' : 'Export Spiritual Data'}
                                         </span>
                                         <span style={{ fontSize: '0.8rem', color: 'var(--settings-text-secondary)', textAlign: 'left', lineHeight: '1.2' }}>
-                                            {isEs ? 'Guarda tu progreso en un archivo seguro' : 'Save your app progress to a secure file'}
+                                            {exportFailed
+                                                ? (isEs ? 'No se pudo guardar la copia. Inténtalo otra vez.' : 'The backup could not be saved. Please try again.')
+                                                : isEs ? 'Guarda tu progreso en un archivo seguro' : 'Save your app progress to a secure file'}
                                         </span>
                                     </div>
                                 </div>
@@ -123,6 +141,32 @@ export function GeneralSection({
                                     <ChevronRight className="settings-chevron" size={18} />
                                 </div>
                             </button>
+
+                            {/* Save as a file, where Export opens the share sheet */}
+                            {onSaveFileClick && (
+                                <button
+                                    className="settings-list-item"
+                                    onClick={onSaveFileClick}
+                                    style={{ alignItems: 'flex-start', padding: '1rem', borderTop: '1px solid var(--settings-border)', borderBottom: 'none' }}
+                                >
+                                    <div className="settings-item-left" style={{ gap: '16px' }}>
+                                        <div style={{ backgroundColor: 'rgba(212, 175, 55, 0.1)', padding: '10px', borderRadius: '50%', color: '#D4AF37' }}>
+                                            <FileDown size={20} />
+                                        </div>
+                                        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '4px' }}>
+                                            <span className="settings-item-label" style={{ fontWeight: 600 }}>
+                                                {isEs ? 'Guardar como archivo' : 'Save as a file'}
+                                            </span>
+                                            <span style={{ fontSize: '0.8rem', color: 'var(--settings-text-secondary)', textAlign: 'left', lineHeight: '1.2' }}>
+                                                {isEs ? 'Guarda la copia en las descargas de este dispositivo' : 'Puts the backup in the downloads of this device'}
+                                            </span>
+                                        </div>
+                                    </div>
+                                    <div className="settings-item-right" style={{ height: '100%', display: 'flex', alignItems: 'center' }}>
+                                        <ChevronRight className="settings-chevron" size={18} />
+                                    </div>
+                                </button>
+                            )}
 
                             {/* Import Data */}
                             <button
@@ -148,6 +192,54 @@ export function GeneralSection({
                                 </div>
                             </button>
 
+                            {/* Restore points */}
+                            <button
+                                className="settings-list-item"
+                                onClick={onRestorePointsClick}
+                                style={{ alignItems: 'flex-start', padding: '1rem', borderTop: '1px solid var(--settings-border)', borderBottom: 'none' }}
+                            >
+                                <div className="settings-item-left" style={{ gap: '16px' }}>
+                                    <div style={{ backgroundColor: 'rgba(212, 175, 55, 0.1)', padding: '10px', borderRadius: '50%', color: '#D4AF37' }}>
+                                        <History size={20} />
+                                    </div>
+                                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '4px' }}>
+                                        <span className="settings-item-label" style={{ fontWeight: 600 }}>
+                                            {isEs ? 'Puntos de restauración' : 'Restore points'}
+                                        </span>
+                                        <span style={{ fontSize: '0.8rem', color: 'var(--settings-text-secondary)', textAlign: 'left', lineHeight: '1.2' }}>
+                                            {isEs ? 'Vuelve a una copia anterior de todo lo que hay en este dispositivo' : 'Go back to an earlier copy of everything on this device'}
+                                        </span>
+                                    </div>
+                                </div>
+                                <div className="settings-item-right" style={{ height: '100%', display: 'flex', alignItems: 'center' }}>
+                                    <ChevronRight className="settings-chevron" size={18} />
+                                </div>
+                            </button>
+
+                            {/* Past Bible journeys */}
+                            <button
+                                className="settings-list-item"
+                                onClick={onPastJourneysClick}
+                                style={{ alignItems: 'flex-start', padding: '1rem', borderTop: '1px solid var(--settings-border)', borderBottom: 'none' }}
+                            >
+                                <div className="settings-item-left" style={{ gap: '16px' }}>
+                                    <div style={{ backgroundColor: 'rgba(212, 175, 55, 0.1)', padding: '10px', borderRadius: '50%', color: '#D4AF37' }}>
+                                        <Archive size={20} />
+                                    </div>
+                                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '4px' }}>
+                                        <span className="settings-item-label" style={{ fontWeight: 600 }}>
+                                            {isEs ? 'Recorridos anteriores' : 'Past journeys'}
+                                        </span>
+                                        <span style={{ fontSize: '0.8rem', color: 'var(--settings-text-secondary)', textAlign: 'left', lineHeight: '1.2' }}>
+                                            {isEs ? 'Recorridos de la Biblia en un Año que puedes continuar' : 'Bible in a Year journeys you can continue'}
+                                        </span>
+                                    </div>
+                                </div>
+                                <div className="settings-item-right" style={{ height: '100%', display: 'flex', alignItems: 'center' }}>
+                                    <ChevronRight className="settings-chevron" size={18} />
+                                </div>
+                            </button>
+
                             {/* Restore Bible Backup (Only if active) */}
                             {hasBibleBackupFlag && (
                                 <button
@@ -164,7 +256,9 @@ export function GeneralSection({
                                                 {isEs ? 'Restaurar Progreso Bíblico' : 'Restore Bible Progress'}
                                             </span>
                                             <span style={{ fontSize: '0.8rem', color: 'var(--settings-text-secondary)', textAlign: 'left', lineHeight: '1.2' }}>
-                                                {isEs ? `Deshaz tu último reinicio y restaura días activos ${backupDateText}` : `Undo your last Bible reset and restore your active days ${backupDateText}`}
+                                                {bibleRestoreFailed
+                                                    ? (isEs ? 'No hay suficiente espacio. No se cambió nada.' : 'There is not enough room. Nothing was changed.')
+                                                    : isEs ? `Recupera los días de antes de tu último reinicio ${backupDateText}. Tus días actuales se conservan en Recorridos anteriores.` : `Brings back the days from before your last Bible reset ${backupDateText}. Your current days are kept in Past journeys.`}
                                             </span>
                                         </div>
                                     </div>
@@ -227,7 +321,9 @@ export function GeneralSection({
                                             {translations.resetBible}
                                         </span>
                                         <span style={{ fontSize: '0.8rem', color: 'var(--settings-text-secondary)', textAlign: 'left', fontStyle: 'italic', lineHeight: '1.2' }}>
-                                            {isEs ? 'Borra el registro bíblico. Se creará un backup automático.' : 'Clears all Bible logs. An automatic backup will be created.'}
+                                            {bibleResetFailed
+                                                ? (isEs ? 'No hay suficiente espacio. No se cambió nada.' : 'There is not enough room. Nothing was changed.')
+                                                : isEs ? 'Borra el registro bíblico. Se creará un backup automático.' : 'Clears all Bible logs. An automatic backup will be created.'}
                                         </span>
                                     </div>
                                 </div>

@@ -9,6 +9,9 @@ interface UseRosaryPlaybackOptions {
     autoStart?: boolean;
 }
 
+/** Prayers in progress were reset, or stored data is about to change. */
+const STOP_ON = ['progress', 'audio'] as const;
+
 /** Where today's Rosary was left. One from an earlier day does not count, also when it was finished. */
 const todaysStep = (mysteryType: MysteryType) =>
     hasValidPrayerProgress(mysteryType) ? loadPrayerProgress(mysteryType)?.currentStepIndex ?? 0 : 0;
@@ -107,8 +110,8 @@ export function useRosaryPlayback(mysteryType: MysteryType, options: UseRosaryPl
     // Recursive playback function
     const playSequence = useCallback((stepIndex: number) => {
         if (!isPlayingRef.current) return;
-        // Also stops after a reset when this screen is no longer open
-        if (startedVersionRef.current !== dataVersion(['progress'])) return;
+        // Also stops when this screen is no longer open
+        if (startedVersionRef.current !== dataVersion(STOP_ON)) return;
 
         const currentPlaybackId = playbackIdRef.current;
         const engine = engineRef.current;
@@ -181,7 +184,7 @@ export function useRosaryPlayback(mysteryType: MysteryType, options: UseRosaryPl
         // The app may have been open since yesterday, so look again
         const startStepIndex = todaysStep(mysteryType);
         setCurrentStepIndex(startStepIndex);
-        startedVersionRef.current = dataVersion(['progress']);
+        startedVersionRef.current = dataVersion(STOP_ON);
 
         const engine = engineRef.current;
         engine.jumpToStep(startStepIndex);
@@ -220,8 +223,8 @@ export function useRosaryPlayback(mysteryType: MysteryType, options: UseRosaryPl
         stopAudio();
     }, [stopAudio, saveProgress, currentStepIndex]);
 
-    // After a reset or its Undo: stop, without saving, and show what is stored now
-    useEffect(() => subscribeToData(['progress'], () => {
+    // After a reset, or before stored data is changed: stop, without saving, and show what is stored now
+    useEffect(() => subscribeToData(STOP_ON, () => {
         setIsPlaying(false);
         isPlayingRef.current = false;
         playbackIdRef.current++;

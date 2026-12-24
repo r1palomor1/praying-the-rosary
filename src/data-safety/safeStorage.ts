@@ -7,6 +7,7 @@
  * and the last good version is brought back from a snapshot.
  */
 import { UNREADABLE_MARK, findKeyEntry, type MergeRule } from './keyRegistry';
+import { itemIdentity } from './listItems';
 import { findNewestSnapshot } from './snapshots';
 
 /** Sent on `window` when the phone's storage for this app is full. */
@@ -16,7 +17,7 @@ export const STORAGE_FULL_EVENT = 'rosary:storage-full';
 const damagedKeys = new Set<string>();
 let lastFullWarning = Number.NEGATIVE_INFINITY;
 
-const isFullError = (error: unknown) =>
+export const isFullError = (error: unknown) =>
     error instanceof DOMException && (error.name === 'QuotaExceededError' || error.name === 'NS_ERROR_DOM_QUOTA_REACHED');
 
 /** At most one warning a minute: progress is saved at every bead. */
@@ -102,23 +103,12 @@ export function writeJson(key: string, value: unknown): boolean {
 
 // ─── Recovery ──────────────────────────────────────────────────────────────
 
-type Item = Record<string, unknown> | null;
-
-/** What makes two list items the same item. */
-function identity(item: unknown, rule: MergeRule): string {
-    const fields = item as Item;
-    if (rule === 'union-date-mystery') return `${fields?.date}|${fields?.mysteryType}`;
-    if (rule === 'union-date') return `${fields?.date}`;
-    if (rule === 'union-id') return `${fields?.id}`;
-    return JSON.stringify(item);
-}
-
 /** Every item of both lists, once. Saved AI items are stored newest first, histories oldest first. */
 function mergeLists(saved: unknown[], current: unknown[], rule: MergeRule): unknown[] {
     const all = rule === 'union-id' ? [...current, ...saved] : [...saved, ...current];
     const unique = new Map<string, unknown>();
     for (const item of all) {
-        const id = identity(item, rule);
+        const id = itemIdentity(item, rule);
         if (!unique.has(id)) unique.set(id, item);
     }
     return [...unique.values()];

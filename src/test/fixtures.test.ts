@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { BackupManager } from '../utils/backupManager';
 import { getPrayerHistory } from '../utils/prayerHistory';
 import { backups, loadIntoStorage, storageDumps } from './fixtures';
+import { BackupManager as OldBackupManager } from './legacy/backupManager-34c862c';
 
 const readFixture = (name: string) => readFileSync(`src/test/fixtures/${name}`, 'utf8');
 
@@ -23,7 +24,7 @@ describe('fixtures', () => {
         async (name) => {
             const parsed = await BackupManager.parseBackupFile(new File([readFixture(name)], name));
             expect(parsed.version).toBe('1.0');
-            expect(parsed.data.rosary_prayer_history.length).toBeGreaterThan(0);
+            expect(parsed.data.rosary_prayer_history).not.toHaveLength(0);
         },
     );
 
@@ -37,9 +38,10 @@ describe('fixtures', () => {
         expect(data.sermonAI_saved_sermons).toHaveLength(5);
     });
 
-    it('the full backup holds every key today\'s export writes, and no others', async () => {
+    it('the full backup is exactly what the app of commit 34c862c exports for the heavy user', async () => {
         loadIntoStorage(storageDumps.heavyUser);
-        const exported = JSON.parse(await BackupManager.exportData());
+        const exported = JSON.parse(await OldBackupManager.exportData());
+        expect(exported.version).toBe('1.0');
         expect(exported.data).toEqual(backups.full.data);
     });
 

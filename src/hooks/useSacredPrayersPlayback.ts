@@ -11,6 +11,9 @@ interface UseSacredPrayersPlaybackOptions {
 
 const SACRED_MYSTERY_KEY = 'sacred_prayers';
 
+/** Prayers in progress were reset, or stored data is about to change. */
+const STOP_ON = ['progress', 'audio'] as const;
+
 export function useSacredPrayersPlayback(options: UseSacredPrayersPlaybackOptions = {}) {
     const { language, playAudio, stopAudio } = useApp();
     const { onComplete, autoStart = false } = options;
@@ -118,8 +121,8 @@ export function useSacredPrayersPlayback(options: UseSacredPrayersPlaybackOption
     // Recursive playback function
     const playSequence = useCallback((stepIndex: number) => {
         if (!isPlayingRef.current) return;
-        // Also stops after a reset when this screen is no longer open
-        if (startedVersionRef.current !== dataVersion(['progress'])) return;
+        // Also stops when this screen is no longer open
+        if (startedVersionRef.current !== dataVersion(STOP_ON)) return;
 
         const currentPlaybackId = playbackIdRef.current;
         const engine = engineRef.current;
@@ -188,7 +191,7 @@ export function useSacredPrayersPlayback(options: UseSacredPrayersPlaybackOption
         const saved = loadPrayerProgress(SACRED_MYSTERY_KEY);
         const latestStepIndex = (saved && hasValidPrayerProgress(SACRED_MYSTERY_KEY)) ? saved.currentStepIndex : 0;
         setCurrentStepIndex(latestStepIndex);
-        startedVersionRef.current = dataVersion(['progress']);
+        startedVersionRef.current = dataVersion(STOP_ON);
 
         const engine = engineRef.current;
         engine.jumpToStep(latestStepIndex);
@@ -219,8 +222,8 @@ export function useSacredPrayersPlayback(options: UseSacredPrayersPlaybackOption
         stopAudio();
     }, [stopAudio, saveProgress, currentStepIndex]);
 
-    // After a reset or its Undo: stop, without saving, and show what is stored now
-    useEffect(() => subscribeToData(['progress'], () => {
+    // After a reset, or before stored data is changed: stop, without saving, and show what is stored now
+    useEffect(() => subscribeToData(STOP_ON, () => {
         setIsPlaying(false);
         isPlayingRef.current = false;
         playbackIdRef.current++;

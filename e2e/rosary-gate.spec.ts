@@ -6,6 +6,7 @@
  * so anything else that breaks is still reported. When the bug is fixed, Playwright says
  * "Expected to fail, but passed": then remove that line.
  */
+import { readFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
 import {
     MORNING, TODAY, expect, heavyUser, nextButton, openRosaryHome, progressAt, settingsWindow, startPraying, startWithData, stepOnScreen, stored, test,
@@ -146,51 +147,55 @@ test.describe('R10: text, image and beads show, and nothing is cut off at the bo
     }
 });
 
-test('R14: export, clear the site data, import: history, streaks and start dates are identical', async ({ page, context, emptyPhone }, testInfo) => {
-    const openDataSettings = async (on: Page) => {
-        await on.goto('/');
-        await on.getByRole('button', { name: 'Settings', exact: true }).click();
-        await settingsWindow(on).getByRole('button', { name: 'Data Management' }).click();
-    };
-    const statsOnProgress = async (on: Page) => {
-        await openRosaryHome(on);
-        await on.getByRole('button', { name: 'Progress', exact: true }).click();
-        await expect(on.locator('.stat-value').first()).toBeVisible();
-        return on.locator('.enhanced-stats-container-v2').innerText();
-    };
-    const isPrayerData = (key: string) =>
-        /_history$|_start_date$|^rosary_last_completed$|^bible_completed_|^dailyReadings_completed_/.test(key) &&
-        !key.startsWith('bible_backup_') && key !== 'dailyReadings_history';
-    /** Import sorts lists of plain days and reading names as text. The app never looks at their order, so neither does this. */
-    const withoutListOrder = ([key, raw]: [string, string]) => {
-        const isPlainList = key === 'bible_completed_days' || key.startsWith('dailyReadings_completed_');
-        return [key, isPlainList ? JSON.stringify(JSON.parse(raw).sort()) : raw];
-    };
-    const prayerDataIn = (all: Record<string, string>) =>
-        Object.fromEntries(Object.entries(all).filter(([key]) => isPrayerData(key)).map(withoutListOrder));
-    const prayerData = async (on: Page) => prayerDataIn(await on.evaluate(() => ({ ...localStorage })));
+/** R14 with a file of this version, and with one of the version before Phase 1.3. */
+for (const version of ['2.0', '1.0'] as const) {
+    test(`R14: export, clear the site data, import a v${version} file: history, streaks and start dates are identical`, async ({ page, context, emptyPhone }, testInfo) => {
+        const openDataSettings = async (on: Page) => {
+            await on.goto('/');
+            await on.getByRole('button', { name: 'Settings', exact: true }).click();
+            await settingsWindow(on).getByRole('button', { name: 'Data Management' }).click();
+        };
+        const statsOnProgress = async (on: Page) => {
+            await openRosaryHome(on);
+            await on.getByRole('button', { name: 'Progress', exact: true }).click();
+            await expect(on.locator('.stat-value').first()).toBeVisible();
+            return on.locator('.enhanced-stats-container-v2').innerText();
+        };
+        /** The exact stored text: also the order of every list must be the same. */
+        const prayerDataIn = (all: Record<string, string>) =>
+            Object.fromEntries(Object.entries(all).filter(([key]) =>
+                /_history$|_start_date$|_last_completed$|^bible_completed_|^dailyReadings_completed_|^ai_saved_|_saved_sermons$/.test(key) &&
+                (version === '2.0' || (!key.startsWith('bible_backup_') && key !== 'dailyReadings_history' && key !== 'sacred_last_completed'))));
+        const prayerData = async (on: Page) => prayerDataIn(await on.evaluate(() => ({ ...localStorage })));
 
-    await startWithData(context, heavyUser);
-    const statsBefore = await statsOnProgress(page);
-    const dataBefore = await prayerData(page);
-    expect(dataBefore).toEqual(prayerDataIn(heavyUser));
-    expect(Object.keys(dataBefore)).toEqual(expect.arrayContaining([HISTORY, 'sacred_prayer_history', 'rosary_start_date', 'sacred_start_date', 'bible_start_date']));
+        await startWithData(context, heavyUser);
+        const statsBefore = await statsOnProgress(page);
+        const dataBefore = await prayerData(page);
+        expect(dataBefore).toEqual(prayerDataIn(heavyUser));
+        expect(Object.keys(dataBefore)).toEqual(expect.arrayContaining([
+            HISTORY, 'sacred_prayer_history', 'rosary_start_date', 'sacred_start_date', 'bible_start_date', 'ai_saved_reflections', 'sermonAI_saved_sermons']));
 
-    await openDataSettings(page);
-    const download = page.waitForEvent('download');
-    await page.getByRole('button', { name: 'Export Spiritual Data' }).click();
-    const file = testInfo.outputPath('backup.json');
-    await (await download).saveAs(file);
+        let file = 'src/test/fixtures/backup-v1-full.json';
+        if (version === '2.0') {
+            await openDataSettings(page);
+            const download = page.waitForEvent('download');
+            await page.getByRole('button', { name: 'Export Spiritual Data' }).click();
+            expect((await download).suggestedFilename()).toBe(`holy_rosary_backup_${TODAY}.json`);
+            file = testInfo.outputPath('backup.json');
+            await (await download).saveAs(file);
+        }
+        expect(JSON.parse(readFileSync(file, 'utf8')).version).toBe(version);
 
-    const phone = await emptyPhone();
-    await openDataSettings(phone);
-    expect(await stored(phone, HISTORY)).toBeNull();
-    await phone.getByRole('button', { name: 'Import Data Backup' }).click();
-    await phone.locator('input[type="file"]').setInputFiles(file);
-    await phone.getByRole('button', { name: 'Run Import' }).click();
-    await expect(phone.getByText('Import Successful!')).toBeVisible();
+        const phone = await emptyPhone();
+        await openDataSettings(phone);
+        expect(await stored(phone, HISTORY)).toBeNull();
+        await phone.getByRole('button', { name: 'Import Data Backup' }).click();
+        await phone.locator('input[type="file"]').setInputFiles(file);
+        await phone.getByRole('button', { name: 'Import', exact: true }).click();
+        await expect(phone.getByText('Import finished')).toBeVisible();
 
-    expect(await prayerData(phone)).toEqual(dataBefore);
-    expect(await statsOnProgress(phone)).toBe(statsBefore);
-    expect(statsBefore).toMatch(/longest streak/i);
-});
+        expect(await prayerData(phone)).toEqual(dataBefore);
+        expect(await statsOnProgress(phone)).toBe(statsBefore);
+        expect(statsBefore).toMatch(/longest streak/i);
+    });
+}

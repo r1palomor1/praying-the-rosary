@@ -3,6 +3,8 @@ import { Settings as SettingsIcon, ChevronRight, Loader2, Square, Sparkles } fro
 
 import { useApp } from '../context/AppContext';
 import { useAI } from '../context/AIContext';
+import { useBackupReminder } from '../services/backupReminder';
+import { BackupDot } from './settings/BackupReminder';
 import { SettingsModalV2 as SettingsModal } from './settings/SettingsModalV2';
 import { AIModal } from './AIModal';
 import { getVersionInfo, type VersionInfo } from '../utils/version';
@@ -10,7 +12,7 @@ import { LiturgicalCard } from './LiturgicalCard';
 import { fetchLiturgicalDay, type LiturgicalDay, getLiturgicalColorHex } from '../utils/liturgicalCalendar';
 import './PrayerSelectionScreen.css';
 import { hasCompletionOnDate } from '../utils/prayerHistory';
-import { subscribeToData } from '../data-safety/dataEvents';
+import { subscribeToData, useDataVersion } from '../data-safety/dataEvents';
 import { useBibleProgress } from '../hooks/useBibleProgress';
 import { useRosaryPlayback } from '../hooks/useRosaryPlayback';
 import { useDailyReadingsPlayback } from '../hooks/useDailyReadingsPlayback';
@@ -143,8 +145,8 @@ export function PrayerSelectionScreen({ onSelectRosary, onStartRosaryWithContinu
         isSacredQuickPlayActiveRef.current = isSacredQuickPlayActive;
     }, [isSacredQuickPlayActive]);
 
-    // A reset, or its Undo, also ends the quick play of the Rosary and Sacred Prayers
-    useEffect(() => subscribeToData(['progress'], () => {
+    // A reset, its Undo, or an import also ends the quick play of the Rosary and Sacred Prayers
+    useEffect(() => subscribeToData(['progress', 'audio'], () => {
         setIsQuickPlayActive(false);
         setRosaryIntroSubtitle(null);
         setIsSacredQuickPlayActive(false);
@@ -159,6 +161,10 @@ export function PrayerSelectionScreen({ onSelectRosary, onStartRosaryWithContinu
         setShowChurchHint(false);
         sessionStorage.setItem('church_hint_dismissed', 'true');
     };
+
+    // Changes after an import, its undo or a restore, so what is stored is read again
+    const storedVersion = useDataVersion(['rosary', 'sacred', 'settings']);
+    const isBackupDue = useBackupReminder();
 
     useEffect(() => {
         const initScreen = async () => {
@@ -224,7 +230,7 @@ export function PrayerSelectionScreen({ onSelectRosary, onStartRosaryWithContinu
             window.removeEventListener('focus', checkCompletion);
             document.removeEventListener('visibilitychange', handleVisibilityChange);
         };
-    }, [language, showSettings]);
+    }, [language, showSettings, storedVersion]);
 
     // Calculate liturgical color hex for Rosary card styling
     const rosaryColorHex = liturgicalData?.celebrations?.[0]?.colour
@@ -469,7 +475,9 @@ export function PrayerSelectionScreen({ onSelectRosary, onStartRosaryWithContinu
                     className="settings-button"
                     onClick={() => setShowSettings(true)}
                     aria-label={t.settings}
+                    aria-describedby={isBackupDue ? 'backup-dot' : undefined}
                     style={{
+                        position: 'relative',
                         color: 'rgba(255, 255, 255, 0.9)',
                         background: 'transparent',
                         border: 'none',
@@ -478,6 +486,7 @@ export function PrayerSelectionScreen({ onSelectRosary, onStartRosaryWithContinu
                     }}
                 >
                     <SettingsIcon size={24} strokeWidth={2.5} />
+                    <BackupDot isDue={isBackupDue} language={language} />
                 </button>
             </div>
 

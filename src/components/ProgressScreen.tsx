@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { useDataVersion } from '../data-safety/dataEvents';
 import { getMysteryForDate } from '../utils/prayerHistory';
 import { localISODate } from '../utils/dates';
 import { getAvailableYears, getEnhancedYTDStats, isYearEndArchiveView } from '../utils/yearlyHistory';
@@ -19,6 +20,8 @@ interface ProgressScreenProps {
 
 export function ProgressScreen({ onNavigateHome, onNavigateToMysteries, onNavigateToPrayers, onStartPrayer }: ProgressScreenProps) {
     const { language } = useApp();
+    // The numbers below are read from storage each time the page is shown; after an import or its undo, that is now
+    useDataVersion(['rosary']);
     const [currentDate, setCurrentDate] = useState(new Date());
     const [selectedYear, setSelectedYear] = useState<number | null>(null);
 

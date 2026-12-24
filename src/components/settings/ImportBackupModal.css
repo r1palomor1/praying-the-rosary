@@ -1,9 +1,8 @@
+/* Windows for stored data: import, restore points and past journeys. */
+
 .import-modal-overlay {
     position: fixed;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
+    inset: 0;
     background-color: rgba(0, 0, 0, 0.7);
     display: flex;
     justify-content: center;
@@ -13,170 +12,342 @@
 }
 
 .import-modal {
-    background-color: var(--settings-bg);
+    background-color: var(--settings-bg-dark);
+    color: var(--settings-text-primary);
+    border: 1px solid rgba(212, 175, 55, 0.25);
     border-radius: 16px;
-    width: 90%;
-    max-width: 500px;
-    max-height: 90vh;
+    width: calc(100% - 24px);
+    max-width: 520px;
+    max-height: calc(100dvh - 24px);
     overflow-y: auto;
     box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
-    border: 1px solid var(--settings-border);
-    display: flex;
-    flex-direction: column;
 }
 
 .import-modal-header {
+    position: sticky;
+    top: 0;
+    z-index: 1;
     display: flex;
     justify-content: space-between;
     align-items: center;
-    padding: 20px;
-    border-bottom: 1px solid var(--settings-border);
+    gap: 12px;
+    padding: 8px 8px 8px 20px;
+    background-color: var(--settings-bg-dark);
+    border-bottom: 1px solid var(--settings-divider);
 }
 
 .import-modal-header h2 {
     margin: 0;
-    font-size: 1.2rem;
+    font-size: 1.15rem;
     color: var(--settings-text-primary);
 }
 
 .import-modal-header button {
+    flex: none;
+    width: 44px;
+    height: 44px;
+    display: grid;
+    place-items: center;
     background: none;
     border: none;
     color: var(--settings-text-secondary);
     cursor: pointer;
-    display: flex;
-    align-items: center;
-    justify-content: center;
 }
 
 .import-modal-body {
-    padding: 24px;
+    padding: 16px;
+    font-size: 0.95rem;
+    line-height: 1.45;
 }
 
-.import-step-upload,
-.import-step-success {
+.import-modal-body p {
+    margin: 0;
+}
+
+.import-step {
     display: flex;
     flex-direction: column;
     align-items: center;
+    gap: 14px;
+    padding: 12px 0;
     text-align: center;
-    padding: 32px 0;
 }
 
-.upload-icon {
-    color: #D4AF37;
-    margin-bottom: 16px;
+.import-step h3 {
+    margin: 0;
+    font-size: 1.15rem;
+    color: var(--settings-text-primary);
 }
 
-.success-icon {
-    color: #10B981;
-    margin-bottom: 16px;
+.import-icon {
+    color: var(--settings-secondary);
+}
+
+.import-icon.success {
+    color: #10b981;
+}
+
+/* Buttons */
+.import-btn-primary,
+.import-btn-secondary {
+    width: 100%;
+    min-height: 48px;
+    padding: 10px 20px;
+    border-radius: 10px;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
 }
 
 .import-btn-primary {
-    background-color: #D4AF37;
-    color: #000;
+    background-color: var(--settings-secondary);
     border: none;
-    border-radius: 8px;
-    padding: 12px 24px;
-    font-size: 1rem;
-    font-weight: 600;
-    cursor: pointer;
-    margin-top: 16px;
-    width: 100%;
+    color: #1a1408;
 }
 
 .import-btn-secondary {
     background-color: transparent;
+    border: 1px solid rgba(212, 175, 55, 0.45);
     color: var(--settings-text-primary);
-    border: 1px solid var(--settings-border);
-    border-radius: 8px;
-    padding: 10px 20px;
-    font-size: 0.9rem;
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    justify-content: center;
 }
 
-.import-btn-text {
-    background: none;
-    border: none;
+.import-btn-primary:disabled,
+.import-btn-secondary:disabled {
+    opacity: 0.45;
+    cursor: default;
+}
+
+.import-modal :is(button, input):focus-visible,
+.import-card:has(input:focus-visible) {
+    outline: 2px solid var(--settings-secondary);
+    outline-offset: 2px;
+}
+
+/* An earlier import that can be undone */
+.import-previous {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 8px;
+    padding: 14px;
+    border: 1px solid var(--settings-divider);
+    border-radius: 12px;
+    text-align: left;
+}
+
+.import-previous h3 {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.95rem;
+}
+
+.import-previous h3 svg {
+    flex: none;
+}
+
+.import-previous p,
+.import-hint {
+    font-size: 0.85rem;
     color: var(--settings-text-secondary);
-    text-decoration: underline;
-    cursor: pointer;
 }
 
-/* Configure Step */
-.config-section {
-    margin-bottom: 24px;
+/* The numbers */
+.import-file-date {
+    padding-bottom: 12px;
+    color: var(--settings-text-secondary);
 }
 
-.config-section h4 {
-    margin-top: 0;
-    margin-bottom: 12px;
+.import-file-date strong {
     color: var(--settings-text-primary);
-    font-size: 1rem;
 }
 
-.check-label {
+.import-table {
+    width: 100%;
+    margin-bottom: 20px;
+    border-collapse: collapse;
+}
+
+.import-table :is(th, td) {
+    padding: 6px 4px;
+    border-bottom: 1px solid var(--settings-divider);
+    text-align: center;
+    vertical-align: middle;
+    font-variant-numeric: tabular-nums;
+}
+
+.import-table thead th {
+    font-size: 0.72rem;
+    font-weight: 600;
+    line-height: 1.2;
+    color: var(--settings-text-secondary);
+}
+
+.import-table tr > :first-child {
+    width: 46%;
+    padding-left: 0;
+    text-align: left;
+}
+
+.import-table label {
     display: flex;
     align-items: center;
-    margin-bottom: 12px;
+    gap: 10px;
+    min-height: 44px;
+    font-weight: 500;
+    line-height: 1.25;
+    cursor: pointer;
+}
+
+.import-table small {
+    display: block;
+    font-size: 0.75rem;
+    font-weight: 400;
+    color: var(--settings-text-secondary);
+}
+
+.import-table small.more {
+    color: #34d399;
+}
+
+.import-table small.less {
+    color: #f87171;
+}
+
+.import-table .off :is(td, span) {
+    opacity: 0.5;
+}
+
+.import-modal input:is([type='checkbox'], [type='radio']) {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    margin: 0;
+    accent-color: var(--settings-secondary);
+}
+
+/* Choices */
+.import-choice {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin: 0 0 20px;
+    padding: 0;
+    border: none;
+    min-width: 0;
+}
+
+.import-choice legend {
+    padding: 0 0 10px;
+    font-weight: 600;
+}
+
+.import-card {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 48px;
+    padding: 12px;
+    border: 1px solid rgba(148, 163, 184, 0.25);
+    border-radius: 10px;
+    font-size: 0.85rem;
+    color: var(--settings-text-secondary);
+    cursor: pointer;
+}
+
+.import-card strong {
+    display: block;
+    font-size: 0.95rem;
     color: var(--settings-text-primary);
-    cursor: pointer;
 }
 
-.check-label input {
-    margin-right: 12px;
-    width: 18px;
-    height: 18px;
-    accent-color: #D4AF37;
-}
-
-.radio-card {
-    border: 1px solid var(--settings-border);
-    border-radius: 8px;
-    padding: 16px;
-    margin-bottom: 12px;
-    cursor: pointer;
-    transition: all 0.2s ease;
-}
-
-.radio-card.active {
-    border-color: #D4AF37;
+.import-card.active {
+    border-color: var(--settings-secondary);
     background-color: rgba(212, 175, 55, 0.1);
 }
 
-.radio-card.replace.active {
-    border-color: #ef4444;
-    background-color: rgba(239, 68, 68, 0.1);
+.import-card.replace.active {
+    border-color: var(--settings-reset-color);
+    background-color: rgba(239, 68, 68, 0.08);
 }
 
-.radio-card strong {
-    display: block;
-    margin-bottom: 4px;
-    color: var(--settings-text-primary);
-}
-
-.radio-card p {
-    margin: 0;
-    font-size: 0.85rem;
-    color: var(--settings-text-secondary);
-    line-height: 1.4;
-}
-
-.import-error {
-    background-color: rgba(239, 68, 68, 0.1);
-    border: 1px solid rgba(239, 68, 68, 0.5);
-    color: #ef4444;
-    padding: 12px;
-    border-radius: 8px;
+.import-modal-body .import-notice {
     display: flex;
-    align-items: center;
-    margin-bottom: 20px;
-    font-size: 0.9rem;
+    gap: 10px;
+    margin-bottom: 12px;
+    padding: 12px;
+    border-radius: 10px;
+    background-color: rgba(148, 163, 184, 0.1);
+    font-size: 0.85rem;
 }
 
-.import-error span {
-    margin-left: 8px;
+.import-choice .import-notice {
+    margin-bottom: 0;
+}
+
+.import-notice svg {
+    flex: none;
+    margin-top: 1px;
+}
+
+.import-modal-body .import-notice.danger {
+    background-color: rgba(239, 68, 68, 0.12);
+    color: #fca5a5;
+}
+
+.import-modal-body .import-notice.warning {
+    background-color: rgba(212, 175, 55, 0.12);
+    color: #f0d58a;
+}
+
+.import-notice ul {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.import-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    text-align: center;
+}
+
+.import-result {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    line-height: 1.8;
+}
+
+/* Restore points and past journeys */
+.data-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin: 16px 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.data-list li {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 14px;
+    border: 1px solid var(--settings-divider);
+    border-radius: 12px;
+}
+
+.data-list small {
+    font-size: 0.8rem;
+    color: var(--settings-text-secondary);
+}
+
+.data-list button {
+    margin-top: 8px;
 }

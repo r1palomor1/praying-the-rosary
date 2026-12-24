@@ -1835,13 +1835,13 @@ Tick a task only when its "Done when" is met. Tick a phase only when its exit ch
 
 ### Phase 1.3 — Backup, restore and import you can trust
 
-- [ ] **T1.3.1** Export everything that matters · Fix
-- [ ] **T1.3.2** A pure merge engine · Fix
-- [ ] **T1.3.3** Rebuild the import screen on the merge engine · Fix
-- [ ] **T1.3.4** Refresh every screen after import, undo or restore · Fix
-- [ ] **T1.3.5** Restore points and past Bible journeys · Enhance
-- [ ] **T1.3.6** Gentle backup reminder and easy saving · Enhance
-- [ ] **Phase 1.3 exit check passed and confirmed by the owner**
+- [x] **T1.3.1** Export everything that matters · Fix
+- [x] **T1.3.2** A pure merge engine · Fix
+- [x] **T1.3.3** Rebuild the import screen on the merge engine · Fix
+- [x] **T1.3.4** Refresh every screen after import, undo or restore · Fix
+- [x] **T1.3.5** Restore points and past Bible journeys · Enhance
+- [x] **T1.3.6** Gentle backup reminder and easy saving · Enhance
+- [x] **Phase 1.3 exit check passed and confirmed by the owner**
 
 ### Phase 1.4 — An app that cannot go blank
 

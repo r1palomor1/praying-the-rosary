@@ -2,20 +2,25 @@ import { useState, useEffect } from 'react';
 import { Info, Bug } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { useToast } from '../../context/ToastContext';
+import { subscribeToData } from '../../data-safety/dataEvents';
+import { canShareBackup, exportBackup, saveBackupFile, type ExportResult } from '../../services/exportBackup';
+import { restoreBibleBackup } from '../../services/bibleJourneys';
 import { resetInProgressPrayers } from '../../services/resetProgress';
+import { goBackTo } from '../../services/restorePoints';
 import { getVersionInfo, formatDateTime, type VersionInfo } from '../../utils/version';
 import { getRosaryStartDate, setRosaryStartDate, getSacredStartDate, setSacredStartDate, getBibleStartDate, setBibleStartDate } from '../../utils/progressSettings';
 import { VersionModal } from '../VersionModal';
 import { TextSizeModal } from './TextSizeModal';
 import { DateEditModal } from './DateEditModal';
 import { ImportBackupModal } from './ImportBackupModal';
+import { RestorePoints } from './RestorePoints';
+import { PastJourneys } from './PastJourneys';
 import { GeneralSection } from './GeneralSection';
 import { AISection } from './AISection';
 import { ProgressTrackingSection } from './ProgressTrackingSection';
 import { DisplaySection } from './DisplaySection';
 import { AudioSection } from './AudioSection';
-import { resetBibleProgress, restoreBibleBackup, hasBibleBackup } from '../../hooks/useBibleProgress';
-import { BackupManager } from '../../utils/backupManager';
+import { resetBibleProgress, hasBibleBackup } from '../../hooks/useBibleProgress';
 import './SettingsV2.css';
 
 interface SettingsModalV2Props {
@@ -41,17 +46,25 @@ export function SettingsModalV2({ isOpen, onClose, currentMysteryName: _currentM
     const [showConfirmReset, setShowConfirmReset] = useState(false);
     const [showConfirmBibleReset, setShowConfirmBibleReset] = useState(false);
     const [showVersionModal, setShowVersionModal] = useState(false);
-    const [showImportModal, setShowImportModal] = useState(false);
+    const [dataWindow, setDataWindow] = useState<'import' | 'restore-points' | 'past-journeys' | null>(null);
+    const [bibleRestoreFailed, setBibleRestoreFailed] = useState(false);
+    const [bibleResetFailed, setBibleResetFailed] = useState(false);
+    const [exportFailed, setExportFailed] = useState(false);
     const [hasBibleBackupFlag, setHasBibleBackupFlag] = useState(false);
 
-    // Fetch version info and start dates on mount
+    // Fetch version info and start dates on mount, and read the stored values again after an import, undo or restore
     useEffect(() => {
+        const readStored = () => {
+            setRosaryStartDateState(getRosaryStartDate() || '');
+            setSacredStartDateState(getSacredStartDate() || '');
+            setBibleStartDateState(getBibleStartDate() || '');
+            setHasBibleBackupFlag(hasBibleBackup());
+            setRosaryReminder(localStorage.getItem('rosary_reminder_enabled') === 'true');
+        };
 
         getVersionInfo().then(setVersionInfo);
-        setRosaryStartDateState(getRosaryStartDate() || '');
-        setSacredStartDateState(getSacredStartDate() || '');
-        setBibleStartDateState(getBibleStartDate() || '');
-        setHasBibleBackupFlag(hasBibleBackup());
+        readStored();
+        return subscribeToData(['rosary', 'sacred', 'bible', 'settings'], readStored);
     }, []);
 
     // Listen for Bible start date changes
@@ -77,6 +90,9 @@ export function SettingsModalV2({ isOpen, onClose, currentMysteryName: _currentM
             language: 'Language',
             clearProgress: 'Reset Rosary & Sacred Prayers',
             progressReset: 'Progress reset. Your history is safe.',
+            restored: 'Everything is back to that restore point.',
+            restoreUndone: 'Restore undone.',
+            restoreNotUndone: 'It could not be undone here. Use Restore points in Settings.',
             undo: 'Undo',
             resetOptions: 'Data & Reset Options',
             display: 'Display',
@@ -102,6 +118,9 @@ export function SettingsModalV2({ isOpen, onClose, currentMysteryName: _currentM
             language: 'Idioma',
             clearProgress: 'Restablecer Rosario y Oraciones',
             progressReset: 'Progreso restablecido. Tu historial está a salvo.',
+            restored: 'Todo volvió a ese punto de restauración.',
+            restoreUndone: 'Restauración deshecha.',
+            restoreNotUndone: 'No se pudo deshacer aquí. Usa Puntos de restauración en Configuración.',
             undo: 'Deshacer',
             resetOptions: 'Opciones de Datos',
             display: 'Pantalla',
@@ -161,25 +180,24 @@ export function SettingsModalV2({ isOpen, onClose, currentMysteryName: _currentM
             return;
         }
 
-        resetBibleProgress();
+        setBibleResetFailed(!resetBibleProgress());
         setHasBibleBackupFlag(hasBibleBackup());
         setShowConfirmBibleReset(false);
         // Optionally don't close so they can see the undo button
     };
 
     const handleRestoreBibleClick = () => {
-        restoreBibleBackup();
-        setHasBibleBackupFlag(hasBibleBackup());
+        setBibleRestoreFailed(!restoreBibleBackup());
     };
 
-    const handleExportDataClick = async () => {
-        const jsonString = await BackupManager.exportData();
-        BackupManager.downloadBackup(jsonString);
+    const handleRestored = (undoId: number) => {
+        const undo = () => goBackTo(undoId).then(() => showToast(t.restoreUndone, 'success'), () => showToast(t.restoreNotUndone, 'info', 10000));
+        setDataWindow(null);
+        onClose();
+        showToast(t.restored, 'success', 10000, { label: t.undo, onClick: undo });
     };
 
-    const handleImportDataClick = () => {
-        setShowImportModal(true);
-    };
+    const handleExport = async (save: () => Promise<ExportResult>) => setExportFailed((await save()) === 'failed');
 
     const handleDateApply = () => {
         // No-op: DateEditModal already saves via onRosaryDateChange, onSacredDateChange, onBibleDateChange
@@ -199,7 +217,7 @@ export function SettingsModalV2({ isOpen, onClose, currentMysteryName: _currentM
 
                 {/* Sections */}
                 <div className="settings-sections">
-                    <GeneralSection language={language} onLanguageChange={setLanguage} onResetClick={handleResetClick} showConfirmReset={showConfirmReset} onResetBibleClick={handleResetBibleClick} showConfirmBibleReset={showConfirmBibleReset} hasBibleBackupFlag={hasBibleBackupFlag} onRestoreBibleClick={handleRestoreBibleClick} onExportDataClick={handleExportDataClick} onImportDataClick={handleImportDataClick} translations={t} currentLanguage={currentLanguage} />
+                    <GeneralSection language={language} onLanguageChange={setLanguage} onResetClick={handleResetClick} showConfirmReset={showConfirmReset} onResetBibleClick={handleResetBibleClick} showConfirmBibleReset={showConfirmBibleReset} hasBibleBackupFlag={hasBibleBackupFlag} onRestoreBibleClick={handleRestoreBibleClick} onExportDataClick={() => handleExport(exportBackup)} onSaveFileClick={canShareBackup() ? () => handleExport(saveBackupFile) : undefined} exportFailed={exportFailed} onImportDataClick={() => setDataWindow('import')} onRestorePointsClick={() => setDataWindow('restore-points')} onPastJourneysClick={() => setDataWindow('past-journeys')} bibleRestoreFailed={bibleRestoreFailed} bibleResetFailed={bibleResetFailed} translations={t} currentLanguage={currentLanguage} />
 
                     
 
@@ -297,23 +315,10 @@ export function SettingsModalV2({ isOpen, onClose, currentMysteryName: _currentM
                 language={language}
             />
 
-            {/* Import Modal */}
-            <ImportBackupModal
-                isOpen={showImportModal}
-                onClose={() => setShowImportModal(false)}
-                language={language}
-                onImportSuccess={() => {
-                    // Refresh data fields on success
-                    setRosaryStartDateState(getRosaryStartDate() || '');
-                    setSacredStartDateState(getSacredStartDate() || '');
-                    setBibleStartDateState(getBibleStartDate() || '');
-                    setHasBibleBackupFlag(hasBibleBackup());
-                    
-                    // We dispatch a custom event so the progress arrays living in hooks 
-                    // throughout the app know to re-fetch from local storage.
-                    window.dispatchEvent(new Event('backup_imported'));
-                }}
-            />
+            {/* Windows for stored data */}
+            {dataWindow === 'import' && <ImportBackupModal onClose={() => setDataWindow(null)} language={language} />}
+            {dataWindow === 'restore-points' && <RestorePoints onClose={() => setDataWindow(null)} onRestored={handleRestored} language={language} />}
+            {dataWindow === 'past-journeys' && <PastJourneys onClose={() => setDataWindow(null)} language={language} />}
         </div>
     );
 }

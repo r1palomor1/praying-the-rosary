@@ -20,6 +20,8 @@ export type MergeRule =
     | 'union-date'
     /** Finished Bible journeys, unique by `start_date` and `completion_date`. */
     | 'union-bible-history'
+    /** Bible journeys that were put aside, unique by `start_date`. */
+    | 'union-journeys'
     /** Plain lists of ids or dates. */
     | 'union-values'
     /** Saved AI items, unique by `id`. */
@@ -55,10 +57,28 @@ export const HISTORY_QUARANTINE_KEY = 'rosary_history_quarantine_v1';
 /** Where an unfinished prayer was left, kept when a new one of the same mystery begins on a later day. */
 export const PROGRESS_ARCHIVE_KEY = 'rosary_prayer_progress_archive_v1';
 
+/** Bible journeys that are not the current one: put aside by an import, or when another one was made current. */
+export const JOURNEY_ARCHIVE_KEY = 'bible_journey_archive_v1';
+
+/** What the last import changed, before and after, so that only that can be undone. */
+export const IMPORT_UNDO_KEY = 'import_undo_v1';
+
+/** The copy from before the last import that older versions of the app use for their own Undo. */
+export const PRE_IMPORT_KEY = 'SYSTEM_PRE_IMPORT_BACKUP';
+
+/** When a backup file was last saved or shared. */
+export const LAST_EXPORT_KEY = 'backup_last_exported_at';
+
+/** Until when "Not now" hides the backup reminder. */
+export const REMINDER_SNOOZE_KEY = 'backup_reminder_snoozed_until';
+
 export const KEY_REGISTRY: readonly KeyEntry[] = [
     // Safety copies. First, so a copy of another key is recognized as a copy.
     { key: new RegExp(`^.+${UNREADABLE_MARK}\\d+$`), group: 'safety', kind: 'text', includeInBackup: false, merge: 'none', label: { en: 'Copy of data that could not be read', es: 'Copia de datos que no se pudieron leer' } },
-    { key: 'SYSTEM_PRE_IMPORT_BACKUP', group: 'safety', kind: 'json', includeInBackup: false, merge: 'none', label: { en: 'Copy from before the last import', es: 'Copia anterior a la última importación' } },
+    { key: PRE_IMPORT_KEY, group: 'safety', kind: 'json', includeInBackup: false, merge: 'none', label: { en: 'Copy from before the last import', es: 'Copia anterior a la última importación' } },
+    { key: IMPORT_UNDO_KEY, group: 'safety', kind: 'json', includeInBackup: false, merge: 'none', label: { en: 'What the last import changed', es: 'Lo que cambió la última importación' } },
+    { key: LAST_EXPORT_KEY, group: 'safety', kind: 'text', includeInBackup: false, merge: 'none', label: { en: 'Time of the last backup', es: 'Momento de la última copia de seguridad' } },
+    { key: REMINDER_SNOOZE_KEY, group: 'safety', kind: 'text', includeInBackup: false, merge: 'none', label: { en: 'Backup reminder hidden until', es: 'Recordatorio de copia oculto hasta' } },
     { key: HISTORY_QUARANTINE_KEY, group: 'safety', kind: 'json', includeInBackup: true, merge: 'union-date-mystery', label: { en: 'Entries set aside from the Rosary history', es: 'Entradas apartadas del historial del Rosario' } },
 
     // Rosary history
@@ -93,6 +113,7 @@ export const KEY_REGISTRY: readonly KeyEntry[] = [
     { key: 'bible_completed_days', group: 'bible', kind: 'json', includeInBackup: true, merge: 'bible-journey', label: { en: 'Completed Bible days', es: 'Días de la Biblia completados' } },
     { key: 'bible_completed_chapters', group: 'bible', kind: 'json', includeInBackup: true, merge: 'bible-journey', label: { en: 'Completed Bible chapters', es: 'Capítulos de la Biblia completados' } },
     { key: 'bible_completion_history', group: 'bible', kind: 'json', includeInBackup: true, merge: 'union-bible-history', label: { en: 'Finished Bible journeys', es: 'Recorridos bíblicos terminados' } },
+    { key: JOURNEY_ARCHIVE_KEY, group: 'bible', kind: 'json', includeInBackup: true, merge: 'union-journeys', label: { en: 'Past Bible journeys', es: 'Recorridos bíblicos anteriores' } },
     { key: 'bible_backup_days', group: 'bible', kind: 'json', includeInBackup: true, merge: 'keep-device', label: { en: 'Bible days before the last reset', es: 'Días de la Biblia antes del último reinicio' } },
     { key: 'bible_backup_chapters', group: 'bible', kind: 'json', includeInBackup: true, merge: 'keep-device', label: { en: 'Bible chapters before the last reset', es: 'Capítulos de la Biblia antes del último reinicio' } },
     { key: 'bible_backup_start_date', group: 'bible', kind: 'text', includeInBackup: true, merge: 'keep-device', label: { en: 'Bible start date before the last reset', es: 'Fecha de inicio de la Biblia antes del último reinicio' } },
@@ -111,7 +132,7 @@ export const KEY_REGISTRY: readonly KeyEntry[] = [
     { key: 'sermonAI_inputMode', group: 'ai', kind: 'text', includeInBackup: true, merge: 'settings', label: { en: 'Inspiration source type', es: 'Tipo de fuente de la inspiración' } },
     { key: 'sermonAI_selectedReadingIdx', group: 'ai', kind: 'text', includeInBackup: true, merge: 'settings', label: { en: 'Inspiration: chosen reading', es: 'Inspiración: lectura elegida' } },
     { key: 'sermonAI_selectedStarterId', group: 'ai', kind: 'text', includeInBackup: true, merge: 'settings', label: { en: 'Inspiration: chosen idea', es: 'Inspiración: idea elegida' } },
-    { key: 'sermonAI_customText', group: 'ai', kind: 'text', includeInBackup: true, merge: 'settings', label: { en: 'Inspiration: your own text', es: 'Inspiración: tu propio texto' } },
+    { key: 'sermonAI_customText', group: 'ai', kind: 'text', includeInBackup: true, merge: 'keep-device', label: { en: 'Inspiration: your own text', es: 'Inspiración: tu propio texto' } },
     { key: 'sermonAI_sermonMode', group: 'ai', kind: 'text', includeInBackup: true, merge: 'settings', label: { en: 'Inspiration style', es: 'Estilo de la inspiración' } },
     { key: 'sermonAI_sermonLength', group: 'ai', kind: 'text', includeInBackup: true, merge: 'settings', label: { en: 'Inspiration length', es: 'Duración de la inspiración' } },
     { key: 'sermonAI_sermonTone', group: 'ai', kind: 'text', includeInBackup: true, merge: 'settings', label: { en: 'Inspiration tone', es: 'Tono de la inspiración' } },

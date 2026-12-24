@@ -3,13 +3,12 @@ import minimal from './fixtures/backup-v1-minimal.json';
 import otherBibleStart from './fixtures/backup-v1-other-bible-start.json';
 import heavyUser from './fixtures/storage-heavy-user.json';
 import corrupt from './fixtures/storage-corrupt.json';
-import type { BackupData } from '../utils/backupManager';
 
 /** Backup files as the app exported them. All data in them is invented. */
 export const backups = {
-    full: full as BackupData,
-    minimal: minimal as BackupData,
-    otherBibleStart: otherBibleStart as unknown as BackupData,
+    full,
+    minimal,
+    otherBibleStart,
 };
 
 /** Whole `localStorage` dumps: key to raw stored text. All data is invented. */

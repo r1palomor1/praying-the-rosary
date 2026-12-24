@@ -115,8 +115,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const [isPlaying, setIsPlaying] = useState(false);
     const [currentEngine, setCurrentEngine] = useState('initializing');
 
-    // Initialize settings from localStorage
-    useEffect(() => {
+    // Initialize settings from localStorage, and read them again after an import, its undo or a restore
+    const applyStoredSettings = () => {
         const settings = loadSettings() || getDefaultSettings();
         setLanguageState(settings.language);
         // Force dark theme - light mode is disabled
@@ -134,6 +134,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
         // Apply theme and font size to document - always dark
         document.documentElement.setAttribute('data-theme', 'dark');
         document.documentElement.setAttribute('data-font-size', settings.fontSize || 'normal');
+    };
+
+    useEffect(() => subscribeToData(['settings'], applyStoredSettings), []);
+
+    // Whatever was playing has been stopped, because stored data is about to change
+    useEffect(() => subscribeToData(['audio'], () => setIsPlaying(false)), []);
+
+    useEffect(() => {
+        applyStoredSettings();
 
         // Helper for session validation
         const todaysMystery = getTodaysMystery();

@@ -1,4 +1,9 @@
 import { useState, useEffect, useMemo } from 'react';
+import { RESET_COPY_KEYS, addToArchive, hasProgress, isCoveredBy, readArchive, readJourney } from '../data-safety/bibleJourney';
+import { JOURNEY_ARCHIVE_KEY } from '../data-safety/keyRegistry';
+import { copiesOfUnreadable } from '../data-safety/mergeLists';
+import { readEverything, storeAll } from '../data-safety/storeAll';
+import { localISODate } from '../utils/dates';
 
 // Key for localStorage
 export const BIBLE_START_DATE_KEY = 'bible_start_date';
@@ -20,82 +25,57 @@ export const getBibleBackupDate = (): string | null => {
     return localStorage.getItem(BIBLE_BACKUP_TIMESTAMP_KEY);
 };
 
-export const resetBibleProgress = () => {
-    // 1. Create safety backup
-    const currentDays = localStorage.getItem(BIBLE_COMPLETED_DAYS_KEY);
-    const currentChapters = localStorage.getItem(BIBLE_COMPLETED_CHAPTERS_KEY);
-    const currentDate = localStorage.getItem(BIBLE_START_DATE_KEY);
+/**
+ * Clears the Bible journey and starts a new one today. What was read goes to the
+ * safety backup, and the journey that was in there goes to the past journeys.
+ * Returns false, with nothing changed, when there is not enough room.
+ */
+export const resetBibleProgress = (alsoStore: Record<string, string> = {}): boolean => {
+    const now = new Date();
+    const stored = readEverything();
+    const changes: Record<string, string | null> = {
+        ...alsoStore,
+        [BIBLE_COMPLETED_DAYS_KEY]: null,
+        [BIBLE_COMPLETED_CHAPTERS_KEY]: null,
+        [BIBLE_CHAPTER_CHUNK_PROGRESS_KEY]: null,
+        // Automatically reset start date to today when wiping progress so they don't have instant missed days
+        [BIBLE_START_DATE_KEY]: localISODate(now),
+    };
 
     // Only overwrite the safety backup if there is actually progress to save.
     // This prevents accidental double-clicks from destroying a good backup with an empty one.
-    if (currentDays || currentChapters) {
-        if (currentDays) localStorage.setItem(BIBLE_BACKUP_DAYS_KEY, currentDays);
-        if (currentChapters) localStorage.setItem(BIBLE_BACKUP_CHAPTERS_KEY, currentChapters);
-        if (currentDate) localStorage.setItem(BIBLE_BACKUP_START_DATE_KEY, currentDate);
-        localStorage.setItem(BIBLE_BACKUP_TIMESTAMP_KEY, new Date().toISOString());
+    const current = readJourney(stored);
+    if (hasProgress(current)) {
+        const olderCopy = readJourney(stored, RESET_COPY_KEYS);
+        if (hasProgress(olderCopy) && !isCoveredBy(olderCopy, current)) {
+            changes[JOURNEY_ARCHIVE_KEY] = JSON.stringify(addToArchive(readArchive(stored), olderCopy, now.toISOString()));
+        }
+        changes[BIBLE_BACKUP_DAYS_KEY] = stored[BIBLE_COMPLETED_DAYS_KEY] ?? null;
+        changes[BIBLE_BACKUP_CHAPTERS_KEY] = stored[BIBLE_COMPLETED_CHAPTERS_KEY] ?? null;
+        changes[BIBLE_BACKUP_START_DATE_KEY] = stored[BIBLE_START_DATE_KEY] ?? null;
+        changes[BIBLE_BACKUP_TIMESTAMP_KEY] = now.toISOString();
     }
 
-    // 2. Wipe active data and intentionally set start date to today dynamically
-    localStorage.removeItem(BIBLE_COMPLETED_DAYS_KEY);
-    localStorage.removeItem(BIBLE_COMPLETED_CHAPTERS_KEY);
-    localStorage.removeItem(BIBLE_CHAPTER_CHUNK_PROGRESS_KEY);
-    
-    // Automatically reset start date to today when wiping progress so they don't have instant missed days
-    const today = new Date();
-    const formattedDate = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
-    localStorage.setItem(BIBLE_START_DATE_KEY, formattedDate);
+    try {
+        storeAll({ ...copiesOfUnreadable(stored, Object.keys(changes), now.getTime()), ...changes });
+    } catch (error) {
+        console.error('The Bible could not be reset:', error);
+        return false;
+    }
 
-    // 3. Notify app to sink states globally
+    // Notify app to sink states globally
     window.dispatchEvent(new Event('bible-progress-updated'));
     window.dispatchEvent(new Event('bible-start-date-changed'));
+    return true;
 };
 
-export const archiveAndRestartBible = () => {
-    // 1. Record the completion in history
-    const historyObj = localStorage.getItem(BIBLE_COMPLETION_HISTORY_KEY);
-    const history = historyObj ? JSON.parse(historyObj) : [];
-    const today = new Date();
-    const formattedDate = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
-    
-    const startDate = localStorage.getItem(BIBLE_START_DATE_KEY) || formattedDate; history.push({ start_date: startDate, completion_date: formattedDate });
-    localStorage.setItem(BIBLE_COMPLETION_HISTORY_KEY, JSON.stringify(history));
-
-    // 2. Perform the standard reset (which creates the backup and resets start_date to today)
-    resetBibleProgress();
-};
-
-export const restoreBibleBackup = () => {
-    // 1. Get safety backup
-    const backupDays = localStorage.getItem(BIBLE_BACKUP_DAYS_KEY);
-    const backupChapters = localStorage.getItem(BIBLE_BACKUP_CHAPTERS_KEY);
-    const backupDate = localStorage.getItem(BIBLE_BACKUP_START_DATE_KEY);
-
-    // 2. Restore data
-    if (backupDays) {
-        localStorage.setItem(BIBLE_COMPLETED_DAYS_KEY, backupDays);
-    } else {
-        localStorage.removeItem(BIBLE_COMPLETED_DAYS_KEY);
-    }
-
-    if (backupChapters) {
-        localStorage.setItem(BIBLE_COMPLETED_CHAPTERS_KEY, backupChapters);
-    } else {
-        localStorage.removeItem(BIBLE_COMPLETED_CHAPTERS_KEY);
-    }
-
-    if (backupDate) {
-        localStorage.setItem(BIBLE_START_DATE_KEY, backupDate);
-    }
-
-    // 3. Remove backup since it's restored
-    localStorage.removeItem(BIBLE_BACKUP_DAYS_KEY);
-    localStorage.removeItem(BIBLE_BACKUP_CHAPTERS_KEY);
-    localStorage.removeItem(BIBLE_BACKUP_START_DATE_KEY);
-    localStorage.removeItem(BIBLE_BACKUP_TIMESTAMP_KEY);
-
-    // 4. Notify app to sink states globally
-    window.dispatchEvent(new Event('bible-progress-updated'));
-    window.dispatchEvent(new Event('bible-start-date-changed'));
+/** After the last day: records the finished journey, and starts a new one. */
+export const archiveAndRestartBible = (): boolean => {
+    const finished = localStorage.getItem(BIBLE_COMPLETION_HISTORY_KEY);
+    const history = finished ? JSON.parse(finished) : [];
+    const today = localISODate();
+    history.push({ start_date: localStorage.getItem(BIBLE_START_DATE_KEY) || today, completion_date: today });
+    return resetBibleProgress({ [BIBLE_COMPLETION_HISTORY_KEY]: JSON.stringify(history) });
 };
 
 export interface BibleProgress {

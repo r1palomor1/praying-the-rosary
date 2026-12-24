@@ -5,6 +5,7 @@ import { loadIntoStorage, readAllStorage, storageDumps } from '../test/fixtures'
 import type { MemoryStorage } from '../test/memoryStorage';
 import {
     findNewestSnapshot,
+    listRestorePoints,
     listSnapshots,
     restoreSnapshot,
     scheduleStartupSnapshots,
@@ -120,18 +121,18 @@ describe('the retention rule', () => {
     });
 
     it('keeps the latest 3 of each other reason', () => {
-        const others: SnapshotReason[] = ['before-update', 'before-import', 'before-reset', 'manual'];
+        const others: SnapshotReason[] = ['before-update', 'before-import', 'before-reset', 'before-restore', 'manual'];
         const all = dailies(1).concat(
             Array.from({ length: 20 }, (_, i) => ({
                 id: 100 + i,
-                reason: others[i % 4],
+                reason: others[i % others.length],
                 appVersion: 'aaa1111',
                 createdAt: new Date(2026, 11, 23, 9, i).getTime(),
             })),
         );
         const left = kept(all);
         for (const reason of others) expect(left.filter((s) => s.reason === reason).map((s) => s.id)).toHaveLength(3);
-        expect(left.filter((s) => s.id >= 100).map((s) => s.id)).toEqual([108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119]);
+        expect(left.filter((s) => s.id >= 100).map((s) => s.id)).toEqual([105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119]);
     });
 
     it('deletes nothing until a limit is passed', () => {
@@ -194,6 +195,16 @@ describe('restoring', () => {
         expect(localStorage.getItem('rosary_start_date')).toBe('first');
         await restoreSnapshot(undoId);
         expect(readAllStorage()).toEqual(second);
+    });
+
+    it('leaves the last three imports and own restore points alone', async () => {
+        for (let i = 0; i < 3; i++) await takeSnapshot('before-import');
+        for (let i = 0; i < 3; i++) await takeSnapshot('manual');
+        const before = await listSnapshots();
+        for (let i = 0; i < 4; i++) await restoreSnapshot(before[0].id);
+        const after = await listSnapshots();
+        expect(after.filter(({ reason }) => reason === 'before-restore')).toHaveLength(3);
+        expect(after.filter(({ reason }) => reason !== 'before-restore')).toEqual(before);
     });
 
     it('never deletes the snapshot being restored, however old', async () => {
@@ -283,5 +294,24 @@ describe('asking the browser to keep the data', () => {
 
     it('does not ask again when it is already protected', async () => {
         expect(await start(true)).not.toHaveBeenCalled();
+    });
+});
+
+describe('the list of restore points', () => {
+    it('shows what is in each one, newest first', async () => {
+        loadIntoStorage(storageDumps.heavyUser);
+        await takeSnapshot('manual');
+        localStorage.clear();
+        setClock(2026, 12, 24);
+        await takeSnapshot('before-import');
+        expect(await listRestorePoints()).toMatchObject([
+            { reason: 'before-import', counts: { rosary: 0, sacred: 0, bibleDays: 0, reflections: 0 } },
+            { reason: 'manual', counts: { rosary: 400, sacred: 120, bibleDays: 90 } },
+        ]);
+        expect((await listRestorePoints())[0]).not.toHaveProperty('entries');
+    });
+
+    it('is empty at first', async () => {
+        expect(await listRestorePoints()).toEqual([]);
     });
 });

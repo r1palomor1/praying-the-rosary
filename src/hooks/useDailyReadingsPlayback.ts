@@ -1,5 +1,6 @@
 import { useState, useRef, useCallback, useEffect, useMemo } from 'react';
 import { useApp } from '../context/AppContext';
+import { useDataVersion } from '../data-safety/dataEvents';
 import { getDailyReadingChunks } from '../utils/bibleParser';
 
 // ─── Module-level state (survives React component lifecycle / navigation) ────
@@ -176,7 +177,8 @@ export function useDailyReadingsPlayback(
         fetchData();
     }, [dateString, language]);
 
-    // Reload completedIds when date changes, and listen for external completions
+    // Reload completedIds when date changes or stored data was changed, and listen for external completions
+    const storedVersion = useDataVersion(['readings']);
     useEffect(() => {
         const saved = localStorage.getItem(`dailyReadings_completed_${dateString}`);
         if (saved) {
@@ -195,7 +197,7 @@ export function useDailyReadingsPlayback(
         };
         window.addEventListener('dailyReading:readingComplete', handleReadingComplete);
         return () => window.removeEventListener('dailyReading:readingComplete', handleReadingComplete);
-    }, [dateString]);
+    }, [dateString, storedVersion]);
 
     // Wake Lock: Keep screen on during playback
     useEffect(() => {

@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, type ReactNode } from 'react';
+import { subscribeToData } from '../data-safety/dataEvents';
 
 interface AIContextType {
   aiEnabled: boolean;
@@ -11,17 +12,23 @@ const AIContext = createContext<AIContextType | undefined>(undefined);
 export const AIProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [aiEnabled, setAiEnabledState] = useState<boolean>(true);
 
-  // Load initial settings
+  // Load initial settings, and read them again after an import, its undo or a restore
   useEffect(() => {
-    const savedSettings = localStorage.getItem('rosary_ai_settings');
-    if (savedSettings) {
-      try {
-        const { enabled } = JSON.parse(savedSettings);
-        setAiEnabledState(enabled);
-      } catch (e) {
-        console.error('Failed to parse AI settings', e);
+    const readStored = () => {
+      const savedSettings = localStorage.getItem('rosary_ai_settings');
+      if (savedSettings) {
+        try {
+          const { enabled } = JSON.parse(savedSettings);
+          setAiEnabledState(enabled);
+        } catch (e) {
+          console.error('Failed to parse AI settings', e);
+        }
+      } else {
+        setAiEnabledState(true);
       }
-    }
+    };
+    readStored();
+    return subscribeToData(['ai'], readStored);
   }, []);
 
   const setAiEnabled = (enabled: boolean) => {

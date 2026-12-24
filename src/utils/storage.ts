@@ -63,10 +63,10 @@ export function hasActiveSession(): boolean {
 }
 
 /**
- * Save app settings to localStorage
+ * Save app settings to localStorage. Fields this version does not know, from a newer one or a backup, are kept.
  */
 export function saveSettings(settings: AppSettings): void {
-    writeJson(STORAGE_KEYS.SETTINGS, settings);
+    writeJson(STORAGE_KEYS.SETTINGS, { ...loadSettings(), ...settings });
 }
 
 /**

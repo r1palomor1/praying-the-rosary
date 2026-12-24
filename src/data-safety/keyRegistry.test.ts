@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { loadIntoStorage, storageDumps } from '../test/fixtures';
 import { listSourceFiles, scanStorageKeys, type KeyUse } from '../test/storageKeyScan';
+import { BackupManager as OldBackupManager } from '../test/legacy/backupManager-34c862c';
 import { BackupManager } from '../utils/backupManager';
-import { KEY_REGISTRY, HISTORY_QUARANTINE_KEY, PROGRESS_ARCHIVE_KEY, backupKeys, findKeyEntry, isKnownKey, keysForGroup } from './keyRegistry';
+import {
+    HISTORY_QUARANTINE_KEY, IMPORT_UNDO_KEY, JOURNEY_ARCHIVE_KEY, KEY_REGISTRY, LAST_EXPORT_KEY, PROGRESS_ARCHIVE_KEY, REMINDER_SNOOZE_KEY,
+    backupKeys, findKeyEntry, isKnownKey, keysForGroup,
+} from './keyRegistry';
 
 /**
  * Places where the key is only known while the app runs: loops over keys that
@@ -10,13 +14,11 @@ import { KEY_REGISTRY, HISTORY_QUARANTINE_KEY, PROGRESS_ARCHIVE_KEY, backupKeys,
  * file and by how the key is written, so a new one has to be added on purpose.
  */
 const KEYS_KNOWN_ONLY_AT_RUN_TIME = [
-    'src/components/DailyReadingsScreen.tsx key', // loops over stored keys
-    'src/components/settings/ImportBackupModal.tsx k', // the four bible_backup_* keys
-    'src/components/settings/ImportBackupModal.tsx key', // keys chosen for import
+    'src/components/InspirationAIScreen.tsx key', // reads its own choices again after an import
     'src/data-safety/safeStorage.ts key', // the helpers themselves; their callers are scanned
     'src/data-safety/safeStorage.ts name', // loops over stored copies
     'src/data-safety/safeStorage.ts `${key}${UNREADABLE_MARK}${Date.now()}`',
-    'src/data-safety/snapshots.ts key', // copies and restores every stored key
+    'src/data-safety/storeAll.ts key', // copies or changes stored keys as one, for snapshots, import and undo
     'src/services/resetProgress.ts key', // the stored prayers in progress, the session and continuous mode
     'src/utils/backupManager.ts key', // loops over stored keys, or keys from a file
     'src/utils/storage.ts key', // loops over stored keys
@@ -72,7 +74,9 @@ describe('key registry', () => {
     it('has no entry the heavy-user fixture does not exercise, apart from the keys added in Phase 1', () => {
         const stored = Object.keys(storageDumps.heavyUser);
         const unused = KEY_REGISTRY.filter((entry) => !stored.some((key) => findKeyEntry(key) === entry)).map((e) => String(e.key));
-        expect(unused).toEqual(['/^.+__unreadable_\\d+$/', HISTORY_QUARANTINE_KEY, PROGRESS_ARCHIVE_KEY]);
+        expect(unused.sort()).toEqual(
+            ['/^.+__unreadable_\\d+$/', HISTORY_QUARANTINE_KEY, IMPORT_UNDO_KEY, JOURNEY_ARCHIVE_KEY, LAST_EXPORT_KEY, PROGRESS_ARCHIVE_KEY, REMINDER_SNOOZE_KEY].sort(),
+        );
     });
 
     it('matches each stored key to one entry only, apart from safety copies', () => {
@@ -91,11 +95,13 @@ describe('key registry', () => {
         }
     });
 
-    it('a backup will hold everything today\'s export holds, plus the keys marked "add" in the plan', async () => {
+    it('a backup holds everything the old export held, plus the keys marked "add" in the plan', async () => {
         loadIntoStorage(storageDumps.heavyUser);
-        const today = Object.keys(JSON.parse(await BackupManager.exportData()).data);
-        const added = backupKeys().filter((key) => !today.includes(key));
-        expect(today.filter((key) => !backupKeys().includes(key))).toEqual([]);
+        const before = Object.keys(JSON.parse(await OldBackupManager.exportData()).data);
+        const now = Object.keys(JSON.parse(await BackupManager.exportData()).data);
+        expect(now.sort()).toEqual(backupKeys().sort());
+        expect(before.filter((key) => !now.includes(key))).toEqual([]);
+        const added = now.filter((key) => !before.includes(key));
         expect(added.sort()).toEqual(
             [
                 'announce_fruit_in_decades',

@@ -11,6 +11,7 @@ import {
     Sparkles
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { useDataVersion } from '../data-safety/dataEvents';
 import { ttsManager } from '../utils/ttsManager';
 import {
     killDailyReadingsPlayback,
@@ -238,7 +239,8 @@ export default function DailyReadingsScreen({ onBack }: { onBack: () => void }) 
         ? 'La lectura se ha completado. Que Dios te bendiga por tu fiel devoción.'
         : 'The reading is now complete. May God bless you for your faithful devotion.';
 
-    // Load completedItems from localStorage when date changes
+    // Load completedItems from localStorage when date changes, and after an import, its undo or a restore
+    const storedVersion = useDataVersion(['readings']);
     useEffect(() => {
         const dateKey = `${currentDate.getFullYear()}-${String(currentDate.getMonth() + 1).padStart(2, '0')}-${String(currentDate.getDate()).padStart(2, '0')}`;
         const saved = localStorage.getItem(`dailyReadings_completed_${dateKey}`);
@@ -251,27 +253,7 @@ export default function DailyReadingsScreen({ onBack }: { onBack: () => void }) 
         } else {
             setCompletedItems([]);
         }
-
-        // Cleanup old completion data (older than 7 days)
-        const sevenDaysAgo = new Date();
-        sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
-
-        Object.keys(localStorage).forEach(key => {
-            if (key.startsWith('dailyReadings_completed_')) {
-                const dateStr = key.replace('dailyReadings_completed_', '');
-                try {
-                    const [year, month, day] = dateStr.split('-').map(Number);
-                    const itemDate = new Date(year, month - 1, day);
-                    if (itemDate < sevenDaysAgo) {
-                        localStorage.removeItem(key);
-                    }
-                } catch {
-                    // Invalid date format, remove it
-                    localStorage.removeItem(key);
-                }
-            }
-        });
-    }, [currentDate]);
+    }, [currentDate, storedVersion]);
 
     const formatDateParam = (date: Date) => {
         const mm = (date.getMonth() + 1).toString().padStart(2, '0');
