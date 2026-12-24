@@ -9,11 +9,15 @@ import { SettingsModalV2 as SettingsModal } from './settings/SettingsModalV2';
 import { AIModal } from './AIModal';
 import { getVersionInfo, type VersionInfo } from '../utils/version';
 import { LiturgicalCard } from './LiturgicalCard';
-import { fetchLiturgicalDay, type LiturgicalDay, getLiturgicalColorHex } from '../utils/liturgicalCalendar';
+import { getLiturgicalColorHex } from '../utils/liturgicalCalendar';
 import './PrayerSelectionScreen.css';
 import { hasCompletionOnDate } from '../utils/prayerHistory';
 import { subscribeToData, useDataVersion } from '../data-safety/dataEvents';
+import { useToast } from '../context/ToastContext';
+import { localISODate } from '../utils/dates';
 import { useBibleProgress } from '../hooks/useBibleProgress';
+import { useLiturgicalDay } from '../hooks/useLiturgicalDay';
+import { useInUse } from '../pwa/inUse';
 import { useRosaryPlayback } from '../hooks/useRosaryPlayback';
 import { useDailyReadingsPlayback } from '../hooks/useDailyReadingsPlayback';
 import { useBiblePlayback, getBiblePlaying } from '../hooks/useBiblePlayback';
@@ -22,6 +26,7 @@ import { getDailyReadingsPlaying } from '../hooks/useDailyReadingsPlayback';
 import type { MysteryType } from '../utils/prayerFlowEngine';
 import { mysterySets } from '../data/mysteries';
 import { getTodaysDevotion } from '../data/devotions';
+import { useBackToClose } from '../navigation/useBack';
 
 interface PrayerSelectionScreenProps {
     onSelectRosary: () => void;
@@ -31,19 +36,20 @@ interface PrayerSelectionScreenProps {
     onSelectBibleInYear?: () => void;
     onSelectInspirationAI: () => void;
     onStartSacredWithContinuous?: () => void;
+    /** Given when a new version is ready. Resolves to false if it could not start. */
+    onUpdate?: () => Promise<boolean>;
 }
 
-export function PrayerSelectionScreen({ onSelectRosary, onStartRosaryWithContinuous, onSelectSacredPrayers, onStartSacredWithContinuous, onSelectDailyReadings, onSelectBibleInYear, onSelectInspirationAI }: PrayerSelectionScreenProps) {
+export function PrayerSelectionScreen({ onSelectRosary, onStartRosaryWithContinuous, onSelectSacredPrayers, onStartSacredWithContinuous, onSelectDailyReadings, onSelectBibleInYear, onSelectInspirationAI, onUpdate }: PrayerSelectionScreenProps) {
     const { language, currentMysterySet, playAudio } = useApp();
     const { aiEnabled } = useAI();
+    const { showToast } = useToast();
     const [showSettings, setShowSettings] = useState(false);
+    useBackToClose(showSettings, () => setShowSettings(false));
     const [isAIModalOpen, setIsAIModalOpen] = useState(false);
     const [appVersion, setAppVersion] = useState<VersionInfo | null>(null);
 
-
-    // Liturgical data guaranteed non-null via fallback
-    const [liturgicalData, setLiturgicalData] = useState<LiturgicalDay | null>(null);
-    const [loading, setLoading] = useState(true);
+    const liturgicalData = useLiturgicalDay(localISODate(), language);
     const [isRosaryCompleted, setIsRosaryCompleted] = useState(false);
     const [isSacredCompleted, setIsSacredCompleted] = useState(false);
     const [isReminderEnabled, setIsReminderEnabled] = useState(false);
@@ -92,12 +98,11 @@ export function PrayerSelectionScreen({ onSelectRosary, onStartRosaryWithContinu
     });
 
     // Bible in Year quick play
-    const biblePlaybackOptions = useMemo(() => ({
+    const biblePlayback = useBiblePlayback(bibleDayToPlay, {
         onComplete: () => {
             setIsBibleQuickPlayActive(false);
         }
-    }), []);
-    const biblePlayback = useBiblePlayback(bibleDayToPlay, biblePlaybackOptions);
+    });
 
     const [isQuickPlayActive, setIsQuickPlayActive] = useState(false);
     const [rosaryIntroSubtitle, setRosaryIntroSubtitle] = useState<string | null>(null);
@@ -167,23 +172,6 @@ export function PrayerSelectionScreen({ onSelectRosary, onStartRosaryWithContinu
     const isBackupDue = useBackupReminder();
 
     useEffect(() => {
-        const initScreen = async () => {
-            try {
-                // Parallel fetch for speed
-                const [version, liturgy] = await Promise.all([
-                    getVersionInfo(),
-                    fetchLiturgicalDay(new Date(), language)
-                ]);
-
-                setAppVersion(version);
-                setLiturgicalData(liturgy);
-            } catch (e) {
-                console.error("Failed to load screen data", e);
-            } finally {
-                setLoading(false);
-            }
-        };
-
         const checkCompletion = () => {
             const today = new Date();
             const year = today.getFullYear();
@@ -221,7 +209,6 @@ export function PrayerSelectionScreen({ onSelectRosary, onStartRosaryWithContinu
         };
 
         checkCompletion();
-        initScreen();
 
         window.addEventListener('focus', checkCompletion);
         document.addEventListener('visibilitychange', handleVisibilityChange);
@@ -230,12 +217,14 @@ export function PrayerSelectionScreen({ onSelectRosary, onStartRosaryWithContinu
             window.removeEventListener('focus', checkCompletion);
             document.removeEventListener('visibilitychange', handleVisibilityChange);
         };
-    }, [language, showSettings, storedVersion]);
+    }, [showSettings, storedVersion]);
+
+    useEffect(() => {
+        getVersionInfo().then(setAppVersion);
+    }, []);
 
     // Calculate liturgical color hex for Rosary card styling
-    const rosaryColorHex = liturgicalData?.celebrations?.[0]?.colour
-        ? getLiturgicalColorHex(liturgicalData.celebrations[0].colour)
-        : '#10B981';
+    const rosaryColorHex = getLiturgicalColorHex(liturgicalData.celebrations[0].colour);
 
     // Determine if we should show the glow (Only if reminder ON and NOT completed)
     const showGlow = isReminderEnabled && !isRosaryCompleted;
@@ -251,9 +240,38 @@ export function PrayerSelectionScreen({ onSelectRosary, onStartRosaryWithContinu
         return colors[currentMysterySet] || '#D4AF37';
     };
 
+    /** The last tap counts: a quick play that is still loading must not start later. */
+    const stopLoading = () => {
+        dailyReadingsPlayback.stopLoading();
+        biblePlayback.stopLoading();
+    };
+
+    // Between two prayers nothing is said for a moment, but a quick play is still going on
+    useInUse(
+        isQuickPlayActive || rosaryPlayback.isPlaying || isSacredQuickPlayActive || sacredPlayback.isPlaying ||
+        dailyReadingsPlayback.isLoading || dailyReadingsPlayback.isPlaying || isDailyReadingsGlobalActive ||
+        biblePlayback.isLoading || biblePlayback.isPlaying || isBibleGlobalActive
+    );
+
+    const handleUpdate = async () => {
+        if (await onUpdate?.()) return;
+        showToast(
+            language === 'es' ? 'La app sigue abierta en otra ventana. Ciérrala allí primero.' : 'The app is still open in another window. Close it there first.',
+            'info',
+            5000
+        );
+    };
+
+    const showLoadingFailed = () => showToast(
+        language === 'es' ? 'No se pudo cargar el texto. Revisa tu conexión e inténtalo de nuevo.' : 'The text could not be loaded. Check your connection and try again.',
+        'info',
+        5000
+    );
+
     // Handle church icon click - play/stop rosary
     const handleRosaryQuickPlay = () => {
         hideChurchHint();
+        stopLoading();
         if (isQuickPlayActive || rosaryPlayback.isPlaying) {
             // Stop playback (works during intro or prayers)
             setIsQuickPlayActive(false);
@@ -334,35 +352,42 @@ export function PrayerSelectionScreen({ onSelectRosary, onStartRosaryWithContinu
     };
 
     // Handle Daily Readings quick play
-    const handleDailyReadingsQuickPlay = () => {
+    const handleDailyReadingsQuickPlay = async () => {
         hideChurchHint();
+        stopLoading();
+        if (dailyReadingsPlayback.isLoading) return;
         const isActive = isDailyReadingsQuickPlayActive || dailyReadingsPlayback.isPlaying || isDailyReadingsGlobalActive;
         if (isActive) {
             // stop() fires killDailyReadingsPlayback internally (increments _playVersion + events)
             setIsDailyReadingsQuickPlayActive(false);
             dailyReadingsPlayback.stop();
         } else {
-            setIsDailyReadingsQuickPlayActive(true);
-            dailyReadingsPlayback.play();
+            const result = await dailyReadingsPlayback.play();
+            if (result === 'started') setIsDailyReadingsQuickPlayActive(true);
+            if (result === 'failed') showLoadingFailed();
         }
     };
 
     // Handle Bible in Year quick play
-    const handleBibleQuickPlay = () => {
+    const handleBibleQuickPlay = async () => {
         hideChurchHint();
+        stopLoading();
+        if (biblePlayback.isLoading) return;
         const isActive = isBibleQuickPlayActive || biblePlayback.isPlaying || isBibleGlobalActive;
         if (isActive) {
             setIsBibleQuickPlayActive(false);
             biblePlayback.stop();
         } else {
-            setIsBibleQuickPlayActive(true);
-            biblePlayback.play();
+            const result = await biblePlayback.play();
+            if (result === 'started') setIsBibleQuickPlayActive(true);
+            if (result === 'failed') showLoadingFailed();
         }
     };
 
     // Handle Sacred Prayers quick play
     const handleSacredQuickPlay = () => {
         hideChurchHint();
+        stopLoading();
         if (isSacredQuickPlayActive || sacredPlayback.isPlaying) {
             setIsSacredQuickPlayActive(false);
             isSacredQuickPlayActiveRef.current = false;
@@ -388,6 +413,9 @@ export function PrayerSelectionScreen({ onSelectRosary, onStartRosaryWithContinu
             inspirationAI: 'Inspiration AI',
             inspirationAISubtitle: 'Generate reflections of faith',
             settings: 'Settings',
+            loading: 'Loading, tap to cancel',
+            updateReady: 'New version ready',
+            updateNow: 'Update',
             prayed: 'Prayed'
         },
         es: {
@@ -403,26 +431,12 @@ export function PrayerSelectionScreen({ onSelectRosary, onStartRosaryWithContinu
             inspirationAI: 'IA de Inspiración',
             inspirationAISubtitle: 'Genera reflexiones de fe',
             settings: 'Ajustes',
+            loading: 'Cargando, toca para cancelar',
+            updateReady: 'Nueva versión lista',
+            updateNow: 'Actualizar',
             prayed: 'Completado'
         }
     }[language];
-
-
-
-    // Show loading state
-    if (loading) {
-        return (
-            <div className="selection-container">
-                <main className="selection-main">
-                    <div className="loading-spinner-container">
-                        <Loader2 className="spinner-icon" size={48} />
-                    </div>
-                </main>
-            </div>
-        );
-    }
-
-    // liturgicalData is guaranteed non-null due to fallback logic
 
     return (
         <div className="selection-container fade-in" style={{ position: 'relative' }}>
@@ -492,7 +506,7 @@ export function PrayerSelectionScreen({ onSelectRosary, onStartRosaryWithContinu
 
             <main className="selection-main" style={{ paddingTop: 0 }}>
                 {/* 1. Liturgical Status (Top) - Pass Data Directly */}
-                {liturgicalData && <LiturgicalCard dayData={liturgicalData} />}
+                <LiturgicalCard dayData={liturgicalData} />
 
                 {/* 2. Action Header (Title) */}
                 <h1
@@ -516,21 +530,21 @@ export function PrayerSelectionScreen({ onSelectRosary, onStartRosaryWithContinu
                     <div className="divider-line divider-line-left"></div>
                     <button
                         onClick={handleDailyReadingsQuickPlay}
-                        disabled={dailyReadingsPlayback.loading || !dailyReadingsPlayback.hasReadings}
                         className="church-icon-button"
                         style={{
                             background: 'none',
                             border: 'none',
                             padding: 0,
-                            cursor: dailyReadingsPlayback.loading || !dailyReadingsPlayback.hasReadings ? 'not-allowed' : 'pointer',
-                            opacity: dailyReadingsPlayback.loading || !dailyReadingsPlayback.hasReadings ? 0.3 : 1,
+                            cursor: 'pointer',
                             display: 'flex',
                             alignItems: 'center',
                             justifyContent: 'center'
                         }}
-                        aria-label={(isDailyReadingsQuickPlayActive || dailyReadingsPlayback.isPlaying || isDailyReadingsGlobalActive) ? 'Stop Daily Readings' : 'Play All Daily Readings'}
+                        aria-label={dailyReadingsPlayback.isLoading ? t.loading : (isDailyReadingsQuickPlayActive || dailyReadingsPlayback.isPlaying || isDailyReadingsGlobalActive) ? 'Stop Daily Readings' : 'Play All Daily Readings'}
                     >
-                        {(isDailyReadingsQuickPlayActive || dailyReadingsPlayback.isPlaying || isDailyReadingsGlobalActive) ? (
+                        {dailyReadingsPlayback.isLoading ? (
+                            <Loader2 style={{ animation: 'spin 1s linear infinite' }} size={20} color={dailyReadingsPlayback.liturgicalColor} />
+                        ) : (isDailyReadingsQuickPlayActive || dailyReadingsPlayback.isPlaying || isDailyReadingsGlobalActive) ? (
                             <Square
                                 size={20}
                                 fill={dailyReadingsPlayback.liturgicalColor}
@@ -645,21 +659,23 @@ export function PrayerSelectionScreen({ onSelectRosary, onStartRosaryWithContinu
                     <div className="divider-line divider-line-left"></div>
                     <button
                         onClick={handleBibleQuickPlay}
-                        disabled={biblePlayback.loading || !biblePlayback.hasReadings}
+                        disabled={!biblePlayback.hasText}
                         className="church-icon-button"
                         style={{
                             background: 'none',
                             border: 'none',
                             padding: 0,
-                            cursor: biblePlayback.loading || !biblePlayback.hasReadings ? 'not-allowed' : 'pointer',
-                            opacity: biblePlayback.loading || !biblePlayback.hasReadings ? 0.3 : 1,
+                            cursor: biblePlayback.hasText ? 'pointer' : 'not-allowed',
+                            opacity: biblePlayback.hasText ? 1 : 0.3,
                             display: 'flex',
                             alignItems: 'center',
                             justifyContent: 'center'
                         }}
-                        aria-label={(isBibleQuickPlayActive || biblePlayback.isPlaying || isBibleGlobalActive) ? 'Stop Bible Reading' : 'Play Bible Reading'}
+                        aria-label={biblePlayback.isLoading ? t.loading : (isBibleQuickPlayActive || biblePlayback.isPlaying || isBibleGlobalActive) ? 'Stop Bible Reading' : 'Play Bible Reading'}
                     >
-                        {(isBibleQuickPlayActive || biblePlayback.isPlaying || isBibleGlobalActive) ? (
+                        {biblePlayback.isLoading ? (
+                            <Loader2 style={{ animation: 'spin 1s linear infinite' }} size={20} color={biblePlayback.liturgicalColor} />
+                        ) : (isBibleQuickPlayActive || biblePlayback.isPlaying || isBibleGlobalActive) ? (
                             <Square
                                 size={20}
                                 fill={biblePlayback.liturgicalColor}
@@ -1087,8 +1103,15 @@ export function PrayerSelectionScreen({ onSelectRosary, onStartRosaryWithContinu
                 onClose={() => setShowSettings(false)}
             />
 
+            {onUpdate && (
+                <p className="update-ready" role="status">
+                    {t.updateReady}
+                    <button onClick={handleUpdate}>{t.updateNow}</button>
+                </p>
+            )}
+
             {/* Version Indicator */}
-            {appVersion && (
+            {appVersion && !onUpdate && (
                 <div className="version-indicator">
                     App updated: {(() => {
                         const d = new Date(appVersion.timestamp);

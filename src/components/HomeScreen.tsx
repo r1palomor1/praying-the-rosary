@@ -17,6 +17,7 @@ import './HomeScreen.css';
 import educationalDataEs from '../data/es-rosary-educational-content.json';
 import educationalDataEn from '../data/en-rosary-educational-content.json';
 import { LearnMoreModal, type EducationalContent } from './LearnMoreModal';
+import { useBackToClose } from '../navigation/useBack';
 
 interface HomeScreenProps {
     onStartPrayer: () => void;
@@ -32,6 +33,7 @@ interface HomeScreenProps {
 export function HomeScreen({ onStartPrayer, onStartPrayerWithContinuous, onContinueUnfinished, onStartTodays, onNavigateToMysteries, onNavigateToPrayers, onNavigateToProgress, onNavigateToSelection }: HomeScreenProps) {
     const { language, currentMysterySet, startNewSession, resumeSession, playAudio, stopAudio, isPlaying } = useApp();
     const [showSettings, setShowSettings] = useState(false);
+    useBackToClose(showSettings, () => setShowSettings(false));
     const [showLearnMore, setShowLearnMore] = useState(false);
 
 

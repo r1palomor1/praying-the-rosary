@@ -4,7 +4,7 @@ import { listSourceFiles, scanStorageKeys, type KeyUse } from '../test/storageKe
 import { BackupManager as OldBackupManager } from '../test/legacy/backupManager-34c862c';
 import { BackupManager } from '../utils/backupManager';
 import {
-    HISTORY_QUARANTINE_KEY, IMPORT_UNDO_KEY, JOURNEY_ARCHIVE_KEY, KEY_REGISTRY, LAST_EXPORT_KEY, PROGRESS_ARCHIVE_KEY, REMINDER_SNOOZE_KEY,
+    HISTORY_QUARANTINE_KEY, IMPORT_UNDO_KEY, JOURNEY_ARCHIVE_KEY, KEY_REGISTRY, LAST_EXPORT_KEY, LITURGICAL_DAY_KEY, PROGRESS_ARCHIVE_KEY, REMINDER_SNOOZE_KEY,
     backupKeys, findKeyEntry, isKnownKey, keysForGroup,
 } from './keyRegistry';
 
@@ -75,7 +75,7 @@ describe('key registry', () => {
         const stored = Object.keys(storageDumps.heavyUser);
         const unused = KEY_REGISTRY.filter((entry) => !stored.some((key) => findKeyEntry(key) === entry)).map((e) => String(e.key));
         expect(unused.sort()).toEqual(
-            ['/^.+__unreadable_\\d+$/', HISTORY_QUARANTINE_KEY, IMPORT_UNDO_KEY, JOURNEY_ARCHIVE_KEY, LAST_EXPORT_KEY, PROGRESS_ARCHIVE_KEY, REMINDER_SNOOZE_KEY].sort(),
+            ['/^.+__unreadable_\\d+$/', HISTORY_QUARANTINE_KEY, IMPORT_UNDO_KEY, JOURNEY_ARCHIVE_KEY, LAST_EXPORT_KEY, LITURGICAL_DAY_KEY, PROGRESS_ARCHIVE_KEY, REMINDER_SNOOZE_KEY].sort(),
         );
     });
 

@@ -12,6 +12,8 @@ import { sortMysteriesWithPriority, hasInProgressMystery } from '../utils/myster
 import { localISODate } from '../utils/dates';
 import { CheckCircle, Timer, X } from 'lucide-react';
 import './MysteriesScreen.css';
+import { notifyDataChanged, useDataVersion } from '../data-safety/dataEvents';
+import { getTodaysMystery } from '../utils/mysterySelector';
 
 interface MysteriesScreenProps {
     onNavigateHome: () => void;
@@ -34,7 +36,7 @@ const orderedMysteries = [
 ].filter((m): m is NonNullable<typeof m> => Boolean(m));
 
 export function MysteriesScreen({ onNavigateHome, onNavigateToPrayers, onStartPrayer }: MysteriesScreenProps) {
-    const { language, setCurrentMysterySet } = useApp();
+    const { language, currentMysterySet, setCurrentMysterySet } = useApp();
     const [showClearModal, setShowClearModal] = useState(false);
 
     const translations = {
@@ -90,6 +92,13 @@ export function MysteriesScreen({ onNavigateHome, onNavigateToPrayers, onStartPr
         }
     };
 
+    const clearProgressOf = (types: MysterySetType[]) => {
+        types.forEach((type) => clearPrayerProgress(type));
+        // What was cleared is no longer the one to go on with
+        if (types.includes(currentMysterySet)) setCurrentMysterySet(getTodaysMystery());
+        notifyDataChanged(['progress']);
+    };
+
     const handleClearProgress = (e: React.MouseEvent, mysteryType: MysterySetType, mysteryName: string, isComplete: boolean) => {
         e.stopPropagation(); // Prevent card click
 
@@ -102,9 +111,7 @@ export function MysteriesScreen({ onNavigateHome, onNavigateToPrayers, onStartPr
                 : `Clear progress for ${mysteryName}? This will reset your current prayer.`);
 
         if (window.confirm(message)) {
-            clearPrayerProgress(mysteryType);
-            // Force re-render by navigating home and back
-            window.location.reload();
+            clearProgressOf([mysteryType]);
         }
     };
 
@@ -113,12 +120,8 @@ export function MysteriesScreen({ onNavigateHome, onNavigateToPrayers, onStartPr
     };
 
     const confirmClearProgress = () => {
-        // Clear all mystery types
-        orderedMysteries.forEach(mysterySet => {
-            clearPrayerProgress(mysterySet.type);
-        });
+        clearProgressOf(orderedMysteries.map(({ type }) => type));
         setShowClearModal(false);
-        window.location.reload();
     };
 
     const getDaysText = (days: string[]) => {
@@ -128,6 +131,7 @@ export function MysteriesScreen({ onNavigateHome, onNavigateToPrayers, onStartPr
     // Memoize progress calculation to avoid instantiating PrayerFlowEngine on every render
     // Include current date to ensure progress refreshes daily
     const currentDate = localISODate();
+    const storedVersion = useDataVersion(['progress']);
     const progressData = useMemo(() => {
         const data: Record<string, MysteryProgress | null> = {};
 
@@ -152,7 +156,7 @@ export function MysteriesScreen({ onNavigateHome, onNavigateToPrayers, onStartPr
         });
 
         return data;
-    }, [language, currentDate]);
+    }, [language, currentDate, storedVersion]);
 
     // Smart sorting: In-progress first, then today's mystery, then traditional order
     const sortedMysteries = useMemo(() => {

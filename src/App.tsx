@@ -2,9 +2,17 @@
  * Checkpoint: Stable Web Speech API - December 2025
  * TTS: Web Speech API (browser-native, all platforms)
  */
-import { useState, useEffect, lazy, Suspense } from 'react';
+import { useState, useEffect, useMemo, useRef, lazy, Suspense } from 'react';
 import { AppProvider, useApp } from './context/AppContext';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { LanguageSelector } from './components/LanguageSelector';
+import { finishAt, goBackTo, navigate, reloadAt } from './navigation/appHistory';
+import { ScreenReady } from './navigation/ScreenReady';
+import { FIRST_SCREEN, screenToOpen, type AppScreen } from './navigation/screens';
+import { useAppNavigation } from './navigation/useAppNavigation';
+import { useInUse } from './pwa/inUse';
+import { useAppUpdate } from './pwa/useAppUpdate';
+import { stopEverythingPlaying } from './services/dataRefresh';
 import { loadPrayerProgress, hasValidPrayerProgress, savePrayerProgress } from './utils/storage';
 import { subscribeToData, useDataVersion } from './data-safety/dataEvents';
 import { getBiblePlaying } from './hooks/useBiblePlayback';
@@ -12,6 +20,8 @@ import { getDailyReadingsPlaying } from './hooks/useDailyReadingsPlayback';
 import { PrayerFlowEngine } from './utils/prayerFlowEngine';
 import { SacredPrayerFlowEngine } from './utils/SacredPrayerFlowEngine';
 import { cleanupPrayerHistory } from './utils/cleanupHistory';
+import { savePrayerCompletion } from './utils/prayerHistory';
+import { saveSacredCompletion } from './utils/sacredHistory';
 import { getTodaysMystery } from './utils/mysterySelector';
 import { continueUnfinishedRosary, declineUnfinishedRosary, isCarriedOver, type UnfinishedRosary } from './utils/unfinishedRosary';
 import type { MysterySetType } from './types';
@@ -29,47 +39,57 @@ const SacredCompletionScreen = lazy(() => import('./components/SacredCompletionS
 const DailyReadingsScreen = lazy(() => import('./components/DailyReadingsScreen'));
 const BibleInYearScreen = lazy(() => import('./components/BibleInYearScreen'));
 const InspirationAIScreen = lazy(() => import('./components/InspirationAIScreen'));
-import { DebugPanel } from './components/DebugPanel';
+import { isDebugMode } from './utils/debugMode';
+const DebugPanel = lazy(() => import('./components/DebugPanel').then(({ DebugPanel }) => ({ default: DebugPanel })));
 
 import './styles/index.css';
 
-type AppScreen = 'language' | 'home' | 'mysteries' | 'prayers' | 'prayer' | 'complete' | 'progress' | 'prayer-selection' | 'sacred-prayers' | 'sacred-complete' | 'daily-readings' | 'bible-in-year' | 'inspiration-ai';
-
 function AppContent() {
-  const { language, clearSession, completeSession, currentMysterySet, setCurrentMysterySet, startNewSession, isPlaying, stopAudio } = useApp();
-  const [currentScreen, setCurrentScreen] = useState<AppScreen>('home');
+  const { language, isLanguageChosen, clearSession, completeSession, currentMysterySet, setCurrentMysterySet, startNewSession, isPlaying, stopAudio } = useApp();
   const [inspirationAIDate, setInspirationAIDate] = useState<Date | undefined>(undefined);
 
-  const [hasSelectedLanguage, setHasSelectedLanguage] = useState(false);
   const [startWithContinuous, setStartWithContinuous] = useState(false);
   const [autoPlayCompletion, setAutoPlayCompletion] = useState(false);
 
-  // Check if language has been selected before and cleanup contaminated history
+  /** What leaving the Rosary always does, however it is left. */
+  const leaveRosary = () => {
+    clearSession();
+    localStorage.removeItem('continuous_mode_active'); // Clear continuous mode flag
+    // After last night's Rosary, Home shows the one of today again
+    if (isCarriedOver(currentMysterySet)) setCurrentMysterySet(getTodaysMystery());
+  };
+
+  // The browser's Back and Forward do the same as the buttons on the screen they leave
+  const leaveByHistory = (screen: AppScreen) => {
+    if (screen === 'prayer' || screen === 'complete') leaveRosary();
+    setStartWithContinuous(false);
+    setInspirationAIDate(undefined);
+  };
+  const leaveByHistoryRef = useRef(leaveByHistory);
+  useEffect(() => { leaveByHistoryRef.current = leaveByHistory; });
+  const navigationRules = useMemo(() => ({
+    screenToOpen: (asked: AppScreen) => screenToOpen(asked, currentMysterySet),
+    onLeave: (screen: AppScreen) => leaveByHistoryRef.current(screen),
+  }), [currentMysterySet]);
+  const currentScreen = useAppNavigation(navigationRules, !isLanguageChosen);
+
+  // Everything but the first screen counts as praying or reading: no update may interrupt it
+  useInUse(currentScreen !== FIRST_SCREEN);
+  const { isUpdateReady, update } = useAppUpdate();
+
+  // The first screen is simply there; only a change of screen moves the focus
+  const [firstScreen] = useState(currentScreen);
+  const [hasChanged, setHasChanged] = useState(false);
+  if (!hasChanged && currentScreen !== firstScreen) setHasChanged(true);
+
+  // Clean up any Sacred Prayer entries that were mistakenly saved to Rosary history
   useEffect(() => {
-    // Clean up any Sacred Prayer entries that were mistakenly saved to Rosary history
     cleanupPrayerHistory().then((cleanup) => {
       if (cleanup.removed > 0) {
         console.log(`Removed ${cleanup.removed} contaminated entries from Rosary history`);
       }
     });
-
-    const savedSettings = localStorage.getItem('rosary_settings');
-    if (savedSettings) {
-      const { language: savedLanguage } = JSON.parse(savedSettings);
-      if (savedLanguage) {
-        setHasSelectedLanguage(true);
-        setCurrentScreen('prayer-selection');
-      }
-    }
   }, []);
-
-  // When language changes from selector, move to home
-  useEffect(() => {
-    if (!hasSelectedLanguage && language) {
-      setHasSelectedLanguage(true);
-      setCurrentScreen('prayer-selection');
-    }
-  }, [language, hasSelectedLanguage]);
 
   // Prayers in progress were reset or brought back: the prayer screens open again at what is stored now
   const progressVersion = useDataVersion(['progress']);
@@ -92,14 +112,14 @@ function AppContent() {
       if (progress >= 99) {
         // Already complete - go directly to completion screen (no audio)
         setAutoPlayCompletion(false);
-        setCurrentScreen('complete');
+        finishAt('complete', 'home');
         return;
       }
     }
 
     // Not complete - proceed to prayer screen
     setStartWithContinuous(false);
-    setCurrentScreen('prayer');
+    navigate('prayer');
   };
 
   const handleStartPrayer = () => startMystery(currentMysterySet);
@@ -132,7 +152,7 @@ function AppContent() {
       if (progress >= 99) {
         // Already complete - go directly to completion screen WITH audio
         setAutoPlayCompletion(true);
-        setCurrentScreen('complete');
+        finishAt('complete', 'home');
         return;
       }
     }
@@ -141,10 +161,12 @@ function AppContent() {
     setStartWithContinuous(true);
     // Save to localStorage so it persists across sessions
     localStorage.setItem('continuous_mode_active', 'true');
-    setCurrentScreen('prayer');
+    navigate('prayer');
   };
 
   const handleCompletePrayer = () => {
+    // The completion screen does this too. But someone may go back before it is there, or it may fail.
+    savePrayerCompletion(currentMysterySet);
     completeSession();
     // Save today's date as completed for the "glow" logic
     const today = new Date();
@@ -161,7 +183,7 @@ function AppContent() {
     // Clear the continuous mode flag now that prayer is complete
     localStorage.removeItem('continuous_mode_active');
 
-    setCurrentScreen('complete');
+    finishAt('complete', 'home');
   };
 
   const handleCompleteFromPrayersTab = () => {
@@ -198,49 +220,47 @@ function AppContent() {
     setStartWithContinuous(true);
     // Save to localStorage so it persists across sessions
     localStorage.setItem('continuous_mode_active', 'true');
-    setCurrentScreen('sacred-prayers');
+    navigate('sacred-prayers');
   };
 
   const handleBackToHome = () => {
-    clearSession();
-    localStorage.removeItem('continuous_mode_active'); // Clear continuous mode flag
-    // After last night's Rosary, Home shows the one of today again
-    if (isCarriedOver(currentMysterySet)) setCurrentMysterySet(getTodaysMystery());
-    setCurrentScreen('home');
+    leaveRosary();
+    goBackTo('home');
   };
 
   const handleRestart = handleBackToHome;
 
   const handleNavigateToMysteries = () => {
-    setCurrentScreen('mysteries');
+    navigate('mysteries');
   };
 
   const handleNavigateToPrayers = () => {
-    setCurrentScreen('prayers');
+    navigate('prayers');
   };
 
   const handleNavigateToHome = () => {
-    setCurrentScreen('home');
+    goBackTo('home');
   };
 
   const handleNavigateToProgress = () => {
-    setCurrentScreen('progress');
+    navigate('progress');
   };
 
   const handleSelectRosary = () => {
-    setCurrentScreen('home');
+    navigate('home');
   };
 
   const handleBackToSelection = () => {
-    setCurrentScreen('prayer-selection');
+    goBackTo('prayer-selection');
   };
 
   const handleSelectSacredPrayers = () => {
     setStartWithContinuous(false);
-    setCurrentScreen('sacred-prayers');
+    navigate('sacred-prayers');
   };
 
   const handleCompleteSacredPrayers = () => {
+    saveSacredCompletion();
     const today = new Date();
     const dateStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
     localStorage.setItem('sacred_last_completed', dateStr);
@@ -248,13 +268,21 @@ function AppContent() {
     // Clear the continuous mode flag now that prayer is complete
     localStorage.removeItem('continuous_mode_active');
 
-    setCurrentScreen('sacred-complete');
+    finishAt('sacred-complete', 'prayer-selection');
+  };
+
+  // The Rosary's own first page may be what failed. Then its prayers open at once.
+  const handlePrayAfterError = () => {
+    if (currentScreen === 'home') handleStartPrayer();
+    else if (currentScreen === 'prayer') handleBackToHome();
+    else goBackTo('home');
   };
 
   return (
     <div className="app-container">
-      {currentScreen === 'language' && <LanguageSelector />}
+      <ErrorBoundary key={currentScreen} onGoHome={handleBackToSelection} onPrayRosary={handlePrayAfterError} onFailure={stopEverythingPlaying}>
       <Suspense fallback={<div className="loading-screen"><div className="loading-spinner"></div></div>}>
+        {currentScreen === 'language' && <LanguageSelector />}
         {currentScreen === 'home' && (
           <HomeScreen
             onStartPrayer={handleStartPrayer}
@@ -303,15 +331,16 @@ function AppContent() {
         )}
         {currentScreen === 'prayer-selection' && (
           <PrayerSelectionScreen
+            onUpdate={isUpdateReady ? update : undefined}
             onSelectRosary={handleSelectRosary}
             onStartRosaryWithContinuous={handleStartPrayerWithContinuous}
             onSelectSacredPrayers={handleSelectSacredPrayers}
             onStartSacredWithContinuous={handleStartSacredWithContinuous}
-            onSelectDailyReadings={() => setCurrentScreen('daily-readings')}
-            onSelectBibleInYear={() => setCurrentScreen('bible-in-year')}
+            onSelectDailyReadings={() => navigate('daily-readings')}
+            onSelectBibleInYear={() => navigate('bible-in-year')}
             onSelectInspirationAI={() => {
               setInspirationAIDate(undefined);
-              setCurrentScreen('inspiration-ai');
+              navigate('inspiration-ai');
             }}
           />
         )}
@@ -325,12 +354,12 @@ function AppContent() {
         )}
         {currentScreen === 'daily-readings' && (
           <DailyReadingsScreen
-            onBack={() => setCurrentScreen('prayer-selection')}
+            onBack={handleBackToSelection}
           />
         )}
         {currentScreen === 'bible-in-year' && (
           <BibleInYearScreen
-            onBack={() => setCurrentScreen('prayer-selection')}
+            onBack={handleBackToSelection}
           />
         )}
         {currentScreen === 'sacred-complete' && (
@@ -341,11 +370,13 @@ function AppContent() {
             initialDate={inspirationAIDate}
             onBack={() => {
               setInspirationAIDate(undefined);
-              setCurrentScreen('prayer-selection');
+              handleBackToSelection();
             }}
           />
         )}
+        <ScreenReady moveFocus={hasChanged} />
       </Suspense>
+      </ErrorBoundary>
     </div>
   );
 }
@@ -357,14 +388,17 @@ import { AIProvider } from './context/AIContext';
 
 function App() {
   return (
-    <AppProvider>
-      <ToastProvider>
-        <AIProvider>
-          <AppContent />
-          <DebugPanel />
-        </AIProvider>
-      </ToastProvider>
-    </AppProvider>
+    // Outside everything else, because everything else may be what failed. It can only load the app again.
+    <ErrorBoundary onGoHome={() => reloadAt('prayer-selection')} onPrayRosary={() => reloadAt('home')}>
+      <AppProvider>
+        <ToastProvider>
+          <AIProvider>
+            <AppContent />
+            {isDebugMode && <Suspense fallback={null}><DebugPanel /></Suspense>}
+          </AIProvider>
+        </ToastProvider>
+      </AppProvider>
+    </ErrorBoundary>
   );
 }
 

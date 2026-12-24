@@ -80,6 +80,14 @@ class UnifiedTTSManager {
     }
 
     /**
+     * Some phones only let an app speak from a tap. Call this in the tap when the
+     * text has to be loaded first, so that it may still be spoken afterwards.
+     */
+    prepareInTap() {
+        if (!this.synth.speaking) this.synth.speak(new SpeechSynthesisUtterance(''));
+    }
+
+    /**
      * Speak segments using Web Speech API
      */
     async speakSegments(segments: TTSSegment[]): Promise<void> {

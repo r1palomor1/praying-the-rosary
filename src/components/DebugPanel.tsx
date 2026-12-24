@@ -9,6 +9,8 @@ interface LogEntry {
     type: 'log' | 'error' | 'warn';
 }
 
+const MAX_LOGS = 200;
+
 export function DebugPanel() {
     const { debugOpen, setDebugOpen } = useApp();
     const [logs, setLogs] = useState<LogEntry[]>([]);
@@ -44,7 +46,7 @@ export function DebugPanel() {
 
     const addLog = (type: 'log' | 'error' | 'warn', message: string) => {
         const timestamp = new Date().toLocaleTimeString();
-        setLogs(prev => [...prev, { timestamp, message, type }]);
+        setLogs(prev => [...prev, { timestamp, message, type }].slice(-MAX_LOGS));
     };
 
     const copyLogs = async () => {

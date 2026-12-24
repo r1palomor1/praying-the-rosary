@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, lazy, Suspense } from 'react';
 import { useApp } from '../context/AppContext';
 import { useToast } from '../context/ToastContext';
 import { SettingsModalV2 as SettingsModal } from './settings/SettingsModalV2';
@@ -11,7 +11,7 @@ import { wakeLockManager } from '../utils/wakeLock';
 import educationalDataEs from '../data/es-rosary-educational-content.json';
 import educationalDataEn from '../data/en-rosary-educational-content.json';
 import { HighlightErrorBoundary } from './HighlightErrorBoundary';
-import { DebugOpacitySlider } from './DebugOpacitySlider';
+import { isDebugMode } from '../utils/debugMode';
 
 // NEW: Import shared components and view components
 import { MysteryHeader } from './shared/MysteryHeader';
@@ -22,6 +22,9 @@ import { CinematicMysteryView } from './CinematicMysteryView';
 
 import './MysteryScreen.css';
 import './MysteryBottomNav.css';
+import { useBackToClose, useBeforeLeaving } from '../navigation/useBack';
+
+const DebugOpacitySlider = lazy(() => import('./DebugOpacitySlider').then(({ DebugOpacitySlider }) => ({ default: DebugOpacitySlider })));
 
 interface MysteryScreenProps {
     onComplete: () => void;
@@ -41,11 +44,12 @@ export function MysteryScreen({ onComplete, onBack, startWithContinuous = false 
     } = useApp();
     const { showToast } = useToast();
     const [showSettings, setShowSettings] = useState(false);
+    useBackToClose(showSettings, () => setShowSettings(false));
     const [showLearnMore, setShowLearnMore] = useState(false);
     const [userWantsTextHidden, setUserWantsTextHidden] = useState(false);
     const [showPrayerText, setShowPrayerText] = useState(true);
 
-    // DEBUG: Opacity sliders
+    // How dark the picture is while the text is hidden. Someone may have changed it with the slider that used to be here.
     const [debugBaseOpacity, setDebugBaseOpacity] = useState(() => {
         const saved = localStorage.getItem('debug_base_opacity');
         return saved ? parseFloat(saved) : 55;  // Default to 55% for text-hidden state
@@ -83,15 +87,6 @@ export function MysteryScreen({ onComplete, onBack, startWithContinuous = false 
     useEffect(() => {
         setShowPrayerText(!userWantsTextHidden);
     }, [userWantsTextHidden]);
-
-    // Save debug opacity values to localStorage
-    useEffect(() => {
-        localStorage.setItem('debug_base_opacity', debugBaseOpacity.toString());
-    }, [debugBaseOpacity]);
-
-    useEffect(() => {
-        localStorage.setItem('debug_secondary_opacity', debugSecondaryOpacity.toString());
-    }, [debugSecondaryOpacity]);
 
     // Dynamically match nav width to cinematic image width
     useEffect(() => {
@@ -608,11 +603,16 @@ export function MysteryScreen({ onComplete, onBack, startWithContinuous = false 
     };
 
     // Intentional back: stop audio cleanly before navigating
-    const handleBack = () => {
+    const stopPraying = () => {
         setContinuousMode(false);
         continuousModeRef.current = false;
         playbackIdRef.current++;
         stopAudio();
+    };
+    useBeforeLeaving(stopPraying);
+
+    const handleBack = () => {
+        stopPraying();
         onBack();
     };
 
@@ -701,6 +701,37 @@ export function MysteryScreen({ onComplete, onBack, startWithContinuous = false 
         glorious: '#C5A059',
     };
 
+    /** The prayer in the chosen layout. `renderText` adds the highlighting. */
+    const renderPrayer = (renderText: typeof renderTextWithHighlighting) => mysteryLayout === 'cinematic' ? (
+        <CinematicMysteryView
+            currentStep={currentStep}
+            decadeInfo={decadeInfo}
+            showPrayerText={showPrayerText}
+            language={language}
+            renderTextWithHighlighting={renderText}
+            getSentences={getSentences}
+            spokenIndex={spokenIndex}
+            revealedRows={revealedRows}
+            announceFruitDuringDecades={announceFruitDuringDecades}
+            onAnnounceFruitToggle={handleAnnounceFruitToggle}
+        />
+    ) : (
+        <div className="mystery-screen-content" ref={contentRef}>
+            <ClassicMysteryView
+                currentStep={currentStep}
+                decadeInfo={decadeInfo}
+                userWantsTextHidden={userWantsTextHidden}
+                language={language}
+                renderTextWithHighlighting={renderText}
+                getSentences={getSentences}
+                spokenIndex={spokenIndex}
+                revealedRows={revealedRows}
+                announceFruitDuringDecades={announceFruitDuringDecades}
+                onAnnounceFruitToggle={handleAnnounceFruitToggle}
+            />
+        </div>
+    );
+
     return (
         <div className={`mystery-screen-container ${!showPrayerText ? 'prayer-text-hidden' : ''}`}>
             {/* NEW: Use shared MysteryHeader component */}
@@ -730,37 +761,8 @@ export function MysteryScreen({ onComplete, onBack, startWithContinuous = false 
             {/* NEW: Use shared ProgressBar component with mystery color */}
             <ProgressBar progress={flowEngine.getProgress()} color={mysteryColors[currentMysterySet as string]} />
 
-            <HighlightErrorBoundary>
-                {/* NEW: ROUTER PATTERN - Switch between Classic and Cinematic views */}
-                {mysteryLayout === 'cinematic' ? (
-                    <CinematicMysteryView
-                        currentStep={currentStep}
-                        decadeInfo={decadeInfo}
-                        showPrayerText={showPrayerText}
-                        language={language}
-                        renderTextWithHighlighting={renderTextWithHighlighting}
-                        getSentences={getSentences}
-                        spokenIndex={spokenIndex}
-                        revealedRows={revealedRows}
-                        announceFruitDuringDecades={announceFruitDuringDecades}
-                        onAnnounceFruitToggle={handleAnnounceFruitToggle}
-                    />
-                ) : (
-                    <div className="mystery-screen-content" ref={contentRef}>
-                        <ClassicMysteryView
-                            currentStep={currentStep}
-                            decadeInfo={decadeInfo}
-                            userWantsTextHidden={userWantsTextHidden}
-                            language={language}
-                            renderTextWithHighlighting={renderTextWithHighlighting}
-                            getSentences={getSentences}
-                            spokenIndex={spokenIndex}
-                            revealedRows={revealedRows}
-                            announceFruitDuringDecades={announceFruitDuringDecades}
-                            onAnnounceFruitToggle={handleAnnounceFruitToggle}
-                        />
-                    </div>
-                )}
+            <HighlightErrorBoundary fallback={renderPrayer((text) => text)}>
+                {renderPrayer(renderTextWithHighlighting)}
             </HighlightErrorBoundary>
 
             {/* NEW: Use shared MysteryNavigation component */}
@@ -794,15 +796,19 @@ export function MysteryScreen({ onComplete, onBack, startWithContinuous = false 
             />
 
             {/* DEBUG: Opacity Sliders */}
-            <DebugOpacitySlider
-                baseOpacity={debugBaseOpacity}
-                secondaryOpacity={debugSecondaryOpacity}
-                onBaseOpacityChange={setDebugBaseOpacity}
-                onSecondaryOpacityChange={setDebugSecondaryOpacity}
-                visible={mysteryLayout === 'cinematic' && userWantsTextHidden}
-            />
+            {isDebugMode && (
+                <Suspense fallback={null}>
+                    <DebugOpacitySlider
+                        baseOpacity={debugBaseOpacity}
+                        secondaryOpacity={debugSecondaryOpacity}
+                        onBaseOpacityChange={setDebugBaseOpacity}
+                        onSecondaryOpacityChange={setDebugSecondaryOpacity}
+                        visible={mysteryLayout === 'cinematic' && userWantsTextHidden}
+                    />
+                </Suspense>
+            )}
 
-            {/* DEBUG: Dynamic CSS Override for Opacity */}
+            {/* The picture's brightness while the text is hidden */}
             {
                 mysteryLayout === 'cinematic' && userWantsTextHidden && (
                     <style>{`

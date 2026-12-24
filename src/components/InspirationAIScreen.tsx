@@ -26,6 +26,7 @@ import { sanitizeAIResponseForSpeech } from '../utils/textSanitizer';
 import { saveInspiration, updateSavedInspirationTranslation, updateSavedInspirationFlags, loadSavedInspirations, deleteSavedInspiration, type SavedInspiration } from '../utils/savedInspirations';
 import { SettingsModalV2 as SettingsModal } from './settings/SettingsModalV2';
 import './InspirationAIScreen.css';
+import { useBackToClose } from '../navigation/useBack';
 
 /* ─── Strip markdown & structural labels from LLM output for visual display ─── */
 function sanitizeInspirationDisplay(text: string): string {
@@ -122,6 +123,7 @@ export default function InspirationAIScreen({ onBack, initialDate }: { onBack: (
   const [inspirationTone,   setInspirationTone]   = useState<InspirationTone>(() => (localStorage.getItem('sermonAI_sermonTone') as InspirationTone) || 'pastoral');
   const [showStyleOptions, setShowStyleOptions] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
+  useBackToClose(showSettings, () => setShowSettings(false));
 
   /* Output & Result State */
   const [isGenerating, setIsGenerating] = useState(false);

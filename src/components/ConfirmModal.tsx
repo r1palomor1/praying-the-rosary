@@ -1,5 +1,6 @@
 import { X } from 'lucide-react';
 import './ConfirmModal.css';
+import { useBackToClose } from '../navigation/useBack';
 
 interface ConfirmModalProps {
     isOpen: boolean;
@@ -20,6 +21,7 @@ export function ConfirmModal({
     onConfirm,
     onCancel
 }: ConfirmModalProps) {
+    useBackToClose(isOpen, onCancel);
     if (!isOpen) return null;
 
     return (

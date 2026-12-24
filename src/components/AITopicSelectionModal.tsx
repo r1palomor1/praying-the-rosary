@@ -1,5 +1,6 @@
 import { Sparkles, X, ChevronRight, MessageCircle, Bookmark, Book, BookOpenText, MessageSquareQuote } from 'lucide-react';
 import './AITopicSelectionModal.css';
+import { useBackToClose } from '../navigation/useBack';
 
 export interface TopicOption {
   id: string;
@@ -26,6 +27,7 @@ interface AITopicSelectionModalProps {
 }
 
 export function AITopicSelectionModal({ isOpen, onClose, options, onSelect, onOpenChat, onOpenSaved, language }: AITopicSelectionModalProps) {
+  useBackToClose(isOpen, onClose);
   if (!isOpen) return null;
 
   const renderIcon = (type?: string) => {

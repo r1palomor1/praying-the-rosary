@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { RESET_COPY_KEYS, addToArchive, hasProgress, isCoveredBy, readArchive, readJourney } from '../data-safety/bibleJourney';
 import { JOURNEY_ARCHIVE_KEY } from '../data-safety/keyRegistry';
 import { copiesOfUnreadable } from '../data-safety/mergeLists';
+import { readJson } from '../data-safety/safeStorage';
 import { readEverything, storeAll } from '../data-safety/storeAll';
 import { localISODate } from '../utils/dates';
 
@@ -90,6 +91,8 @@ export interface BibleProgress {
     markChapterComplete: (day: number, chapterId: string) => void;
     unmarkChapter: (day: number, chapterId: string) => void;
     isChapterComplete: (day: number, chapterId: string) => boolean;
+    /** Something of this day was read, but not all of it. */
+    isDayStarted: (day: number) => boolean;
     getMissedDaysCount: () => number;
     getChapterChunkProgress: (day: number, chapterId: string) => number;
     saveChapterChunkProgress: (day: number, chapterId: string, chunkIndex: number) => void;
@@ -272,6 +275,12 @@ export function useBibleProgress(): BibleProgress {
         }
     };
 
+    const isDayStarted = (day: number): boolean => {
+        if (isDayComplete(day)) return false;
+        if ((completedChapters[day] || []).length > 0) return true;
+        return Object.keys(readJson<Record<string, number> | null>(BIBLE_CHAPTER_CHUNK_PROGRESS_KEY, null) ?? {}).some((key) => key.startsWith(`${day}_`));
+    };
+
     const saveChapterChunkProgress = (day: number, chapterId: string, chunkIndex: number) => {
         try {
             const saved = localStorage.getItem(BIBLE_CHAPTER_CHUNK_PROGRESS_KEY);
@@ -311,6 +320,7 @@ export function useBibleProgress(): BibleProgress {
         markChapterComplete,
         unmarkChapter,
         isChapterComplete,
+        isDayStarted,
         getMissedDaysCount,
         getChapterChunkProgress,
         saveChapterChunkProgress,

@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useCallback, useEffect, type ReactNode, useRef } from 'react';
 import '../components/Toast.css';
 import { Check, Info } from 'lucide-react';
+import { useInUse } from '../pwa/inUse';
 import { STORAGE_FULL_EVENT } from '../data-safety/safeStorage';
 import { useApp } from './AppContext';
 
@@ -56,6 +57,8 @@ function StorageFullWarning({ showToast }: ToastContextType) {
 export const ToastProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
     const [toasts, setToasts] = useState<Toast[]>([]);
     const toastIdCounter = useRef(0);
+    // An update would take the Undo button away
+    useInUse(toasts.some((toast) => toast.action));
 
     const removeToast = useCallback((id: number) => {
         setToasts((prev) => prev.filter((toast) => toast.id !== id));

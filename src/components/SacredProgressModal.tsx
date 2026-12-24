@@ -7,12 +7,14 @@ import { getAvailableYears, getEnhancedYTDStats, isYearEndArchiveView } from '..
 import { EnhancedStatsCards } from './EnhancedStatsCards';
 import './ProgressScreen.css'; // Reusing the same styles as Rosary progress
 import './SacredProgressModal.css';
+import { useBackToClose } from '../navigation/useBack';
 
 interface SacredProgressModalProps {
     onClose: () => void;
 }
 
 export function SacredProgressModal({ onClose }: SacredProgressModalProps) {
+    useBackToClose(true, onClose);
     const { language } = useApp();
     const [currentDate, setCurrentDate] = useState(new Date());
     const [selectedYear, setSelectedYear] = useState<number | null>(null);

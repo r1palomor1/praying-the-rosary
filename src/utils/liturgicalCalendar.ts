@@ -1,4 +1,8 @@
+import type { Language } from '../types';
+import { LITURGICAL_DAY_KEY } from '../data-safety/keyRegistry';
+import { readJson, writeJson } from '../data-safety/safeStorage';
 import { localISODate } from './dates';
+import { fetchJson } from './fetchJson';
 
 
 // Interface matching our API response
@@ -74,115 +78,91 @@ function calculateEaster(year: number): Date {
     return new Date(year, month - 1, day);
 }
 
-// Generate fallback liturgical data based on date-aware logic
-export function getFallbackLiturgicalData(date: Date, language: string): LiturgicalDay {
+/** The first Sunday on or after a day. Months count from 0. */
+function sundayFrom(year: number, month: number, day: number): Date {
+    const date = new Date(year, month, day);
+    date.setDate(date.getDate() + ((7 - date.getDay()) % 7));
+    return date;
+}
+
+/** The season and its colour, by the rules of the General Roman Calendar. */
+function seasonOf(date: Date): { season: string; colour: string } {
     const year = date.getFullYear();
-    const month = date.getMonth(); // 0-indexed
-    const day = date.getDate();
-
+    const today = new Date(year, date.getMonth(), date.getDate());
     const easter = calculateEaster(year);
-    const ashWednesday = new Date(easter);
-    ashWednesday.setDate(easter.getDate() - 46);
-    const pentecost = new Date(easter);
-    pentecost.setDate(easter.getDate() + 49);
+    const fromEaster = (days: number) => new Date(easter.getFullYear(), easter.getMonth(), easter.getDate() + days);
 
-    const dateStr = localISODate(date);
-    const dayOfWeek = date.toLocaleDateString(language === 'es' ? 'es-ES' : 'en-US', { weekday: 'long' });
+    // Christmas lasts until the first Sunday after January 6, the Baptism of the Lord.
+    if (today <= sundayFrom(year, 0, 7) || today >= new Date(year, 11, 25)) return { season: 'christmas_time', colour: 'white' };
+    // Advent begins on the fourth Sunday before Christmas.
+    if (today >= sundayFrom(year, 10, 27)) return { season: 'advent', colour: 'violet' };
+    if (today >= fromEaster(-46) && today < easter) return { season: 'lent', colour: 'violet' };
+    if (today >= easter && today <= fromEaster(49)) return { season: 'easter_time', colour: 'white' };
+    return { season: 'ordinary_time', colour: 'green' };
+}
 
-    let season = 'ordinary_time';
-    let colour = 'green';
-    let title = '';
-
-    // Advent: December 1-24
-    if (month === 11 && day >= 1 && day <= 24) {
-        season = 'advent';
-        colour = 'violet';
-        title = language === 'es'
-            ? `${dayOfWeek} de la Tercera Semana de Adviento`
-            : `${dayOfWeek} of the Third Week of Advent`;
-    }
-    // Christmas: December 25 - January 6
-    else if ((month === 11 && day >= 25) || (month === 0 && day <= 6)) {
-        season = 'christmas';
-        colour = 'white';
-        title = language === 'es'
-            ? `${dayOfWeek} de la Octava de Navidad`
-            : `${dayOfWeek} within the Octave of Christmas`;
-    }
-    // Lent: Ash Wednesday to Holy Saturday
-    else if (date >= ashWednesday && date < easter) {
-        season = 'lent';
-        colour = 'violet';
-        const weekNum = Math.floor((date.getTime() - ashWednesday.getTime()) / (7 * 24 * 60 * 60 * 1000)) + 1;
-        title = language === 'es'
-            ? `${dayOfWeek} de la ${weekNum}ª Semana de Cuaresma`
-            : `${dayOfWeek} of the ${weekNum}${weekNum === 1 ? 'st' : weekNum === 2 ? 'nd' : weekNum === 3 ? 'rd' : 'th'} Week of Lent`;
-    }
-    // Easter: Easter Sunday to Pentecost
-    else if (date >= easter && date <= pentecost) {
-        season = 'easter';
-        colour = 'white';
-        const weekNum = Math.floor((date.getTime() - easter.getTime()) / (7 * 24 * 60 * 60 * 1000)) + 1;
-        title = language === 'es'
-            ? `${dayOfWeek} de la ${weekNum}ª Semana de Pascua`
-            : `${dayOfWeek} of the ${weekNum}${weekNum === 1 ? 'st' : weekNum === 2 ? 'nd' : weekNum === 3 ? 'rd' : 'th'} Week of Easter`;
-    }
-    // Ordinary Time
-    else {
-        season = 'ordinary_time';
-        colour = 'green';
-        title = language === 'es'
-            ? `${dayOfWeek} de la Tercera Semana del Tiempo Ordinario`
-            : `${dayOfWeek} of the Third Week in Ordinary Time`;
-    }
-
+/**
+ * The day without the server. It gives the date, the season and its colour. The
+ * name of the day stays empty, because the feasts are not known here (Task T4.5.1).
+ */
+export function getFallbackLiturgicalData(date: Date, language: string): LiturgicalDay {
+    const { season, colour } = seasonOf(date);
     return {
-        date: dateStr,
-        season: season,
-        season_week: 3,
-        weekday: dayOfWeek,
-        celebrations: [{
-            title: title,
-            colour: colour,
-            rank: 'WEEKDAY',
-            rank_num: 13
-        }]
+        date: localISODate(date),
+        season,
+        season_week: 0,
+        weekday: date.toLocaleDateString(language === 'es' ? 'es-ES' : 'en-US', { weekday: 'long' }),
+        celebrations: [{ title: '', colour, rank: 'WEEKDAY', rank_num: 13 }],
     };
 }
 
-export const fetchLiturgicalDay = async (date?: Date, language: string = 'en'): Promise<LiturgicalDay> => {
-    try {
-        let url = API_URL;
-        const params = new URLSearchParams();
+const isLiturgicalDay = (value: unknown): value is LiturgicalDay => {
+    const day = value as Partial<LiturgicalDay> | null;
+    return typeof day?.date === 'string' && typeof day.season === 'string' && Array.isArray(day.celebrations) && typeof day.celebrations[0]?.colour === 'string';
+};
 
-        if (date) {
-            // Use local date values to avoid UTC timezone shifts
-            const year = date.getFullYear();
-            const month = String(date.getMonth() + 1).padStart(2, '0');
-            const day = String(date.getDate()).padStart(2, '0');
-            const dateStr = `${year}-${month}-${day}`;
-            params.append('date', dateStr);
-        }
+interface SavedDay {
+    /** The day and language that were asked for. */
+    asked: string;
+    day: LiturgicalDay;
+}
 
-        params.append('locale', language);
+const TIME_LIMIT_MS = 6000;
+/** What was asked for since the app was opened, finished or still on its way. */
+const requests = new Map<string, Promise<LiturgicalDay>>();
 
-        if (params.toString()) {
-            url += `?${params.toString()}`;
-        }
+/**
+ * Asks the server for a local date (YYYY-MM-DD). Everyone who asks for the same
+ * day shares one request. It fails after six seconds; the next one tries again.
+ */
+export function requestLiturgicalDay(date: string, language: Language): Promise<LiturgicalDay> {
+    const asked = `${date}|${language}`;
+    const known = requests.get(asked);
+    if (known) return known;
 
-        const response = await fetch(url);
+    const request = fetchJson<unknown>(`${API_URL}?${new URLSearchParams({ date, locale: language })}`, TIME_LIMIT_MS).then((day) => {
+        if (!isLiturgicalDay(day)) throw new Error('The answer is not a liturgical day');
+        if (date === localISODate()) writeJson(LITURGICAL_DAY_KEY, { asked, day } satisfies SavedDay);
+        return day;
+    });
+    requests.set(asked, request);
+    request.catch(() => requests.delete(asked));
+    return request;
+}
 
-        if (!response.ok) {
-            const errText = await response.text();
-            console.error('Liturgical API Error:', errText);
-            throw new Error(`Status ${response.status}`);
-        }
+/** What is known without waiting: the saved answer for this very day and language, or else the season. */
+export function offlineLiturgicalDay(date: string, language: Language): LiturgicalDay {
+    const saved = readJson<SavedDay | null>(LITURGICAL_DAY_KEY, null);
+    if (saved?.asked === `${date}|${language}` && isLiturgicalDay(saved.day)) return saved.day;
+    const [year, month, day] = date.split('-').map(Number);
+    return getFallbackLiturgicalData(new Date(year, month - 1, day), language);
+}
 
-        const data = await response.json();
-        return data as LiturgicalDay;
-    } catch (error) {
+/** The day from the server, or what is known without it. Never fails. */
+export const fetchLiturgicalDay = (date: Date = new Date(), language: Language = 'en'): Promise<LiturgicalDay> => {
+    const asked = localISODate(date);
+    return requestLiturgicalDay(asked, language).catch((error) => {
         console.error('Liturgical Calendar Fetch Error:', error);
-        const fallbackDate = date || new Date();
-        return getFallbackLiturgicalData(fallbackDate, language);
-    }
+        return offlineLiturgicalDay(asked, language);
+    });
 };

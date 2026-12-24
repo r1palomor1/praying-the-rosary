@@ -39,6 +39,8 @@ async function replaceTheOutsideWorld(context: BrowserContext, unexpected: strin
         const url = new URL(route.request().url());
         if (url.pathname in API_REPLIES) return route.fulfill({ json: API_REPLIES[url.pathname], headers: { 'access-control-allow-origin': '*' } });
         if (url.host === 'fonts.googleapis.com') return route.fulfill({ contentType: 'text/css', body: ICON_FONT_CSS });
+        // The background picture of the Mysteries screen is still loaded from outside.
+        if (url.host === 'lh3.googleusercontent.com') return route.abort();
         unexpected.push(url.href);
         return route.abort();
     });
@@ -68,13 +70,23 @@ function installInstantSpeech() {
     Object.defineProperty(window, 'speechSynthesis', { value: speech, configurable: true });
 }
 
-async function prepare(context: BrowserContext, unexpected: string[]) {
+/** Someone who has chosen a language before. A test may still bring its own settings. */
+function saveLanguage(language: string) {
+    if (localStorage.getItem('e2e_language_saved')) return;
+    localStorage.setItem('e2e_language_saved', 'yes');
+    localStorage.setItem('rosary_settings', JSON.stringify({ language }));
+}
+
+async function prepare(context: BrowserContext, unexpected: string[], savedLanguage: string | null) {
+    if (savedLanguage) await context.addInitScript(saveLanguage, savedLanguage);
     await context.clock.install({ time: MORNING });
     await context.addInitScript(installInstantSpeech);
     await replaceTheOutsideWorld(context, unexpected);
 }
 
 interface Fixtures {
+    /** `null`: the app was never opened before, so it asks for the language. */
+    savedLanguage: string | null;
     unexpectedCalls: string[];
     preparedApp: void;
     /** Opens a second, empty browser profile: what is left after clearing the site data. */
@@ -82,24 +94,25 @@ interface Fixtures {
 }
 
 export const test = base.extend<Fixtures>({
+    savedLanguage: ['en', { option: true }],
     unexpectedCalls: async ({ browserName }, provide) => {
         const calls: string[] = [];
         await provide(calls);
         expect(calls, `calls that no test should make (${browserName})`).toEqual([]);
     },
     preparedApp: [
-        async ({ context, unexpectedCalls }, provide) => {
-            await prepare(context, unexpectedCalls);
+        async ({ context, unexpectedCalls, savedLanguage }, provide) => {
+            await prepare(context, unexpectedCalls, savedLanguage);
             await provide();
         },
         { auto: true },
     ],
-    emptyPhone: async ({ browser, unexpectedCalls }, provide) => {
+    emptyPhone: async ({ browser, unexpectedCalls, savedLanguage }, provide) => {
         const opened: BrowserContext[] = [];
         await provide(async () => {
             const context = await browser.newContext();
             opened.push(context);
-            await prepare(context, unexpectedCalls);
+            await prepare(context, unexpectedCalls, savedLanguage);
             return context.newPage();
         });
         for (const context of opened) await context.close();

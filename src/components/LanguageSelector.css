@@ -69,6 +69,16 @@
     border-color: var(--color-primary-light);
 }
 
+.language-option-suggested,
+.language-option:focus-visible {
+    outline: 3px solid #D4AF37;
+    outline-offset: 3px;
+}
+
+.language-option:focus-visible:not(.language-option-suggested) {
+    outline-color: white;
+}
+
 [data-theme="dark"] .language-option:hover {
     background: rgba(30, 41, 59, 0.95);
     border-color: var(--color-primary-light);
@@ -93,7 +103,8 @@
     letter-spacing: var(--letter-spacing-wide);
 }
 
-[data-theme="dark"] .language-name {
+/* The button is white, and dark only under the mouse */
+[data-theme="dark"] .language-option:hover .language-name {
     color: var(--color-text-primary);
 }
 

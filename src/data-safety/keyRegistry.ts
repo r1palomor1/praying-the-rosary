@@ -72,6 +72,9 @@ export const LAST_EXPORT_KEY = 'backup_last_exported_at';
 /** Until when "Not now" hides the backup reminder. */
 export const REMINDER_SNOOZE_KEY = 'backup_reminder_snoozed_until';
 
+/** Today in the Church, as last answered by the server, so Home can show it without waiting. */
+export const LITURGICAL_DAY_KEY = 'liturgical_day_v1';
+
 export const KEY_REGISTRY: readonly KeyEntry[] = [
     // Safety copies. First, so a copy of another key is recognized as a copy.
     { key: new RegExp(`^.+${UNREADABLE_MARK}\\d+$`), group: 'safety', kind: 'text', includeInBackup: false, merge: 'none', label: { en: 'Copy of data that could not be read', es: 'Copia de datos que no se pudieron leer' } },
@@ -124,6 +127,9 @@ export const KEY_REGISTRY: readonly KeyEntry[] = [
     { key: /^dailyReadings_completed_\d{4}-\d{2}-\d{2}$/, group: 'readings', kind: 'json', includeInBackup: true, merge: 'union-values', label: { en: 'Completed readings of a day', es: 'Lecturas completadas de un día' } },
     { key: 'dailyReadings_history', group: 'readings', kind: 'json', includeInBackup: true, merge: 'union-values', label: { en: 'Daily Readings history', es: 'Historial de Lecturas Diarias' } },
     { key: /^dailyReadings_chunk_progress_\d{4}-\d{2}-\d{2}_.+$/, group: 'progress', kind: 'text', includeInBackup: false, merge: 'none', label: { en: 'Daily reading in progress', es: 'Lectura diaria en curso' } },
+
+    // Can be asked for again at any time, so it does not belong in a backup.
+    { key: LITURGICAL_DAY_KEY, group: 'readings', kind: 'json', includeInBackup: false, merge: 'none', label: { en: 'Today in the Church', es: 'Hoy en la Iglesia' } },
 
     // AI: saved items and preferences
     { key: 'ai_saved_reflections', group: 'ai', kind: 'json', includeInBackup: true, merge: 'union-id', label: { en: 'Saved reflections', es: 'Reflexiones guardadas' } },

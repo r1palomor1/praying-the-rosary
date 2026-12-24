@@ -1,0 +1,63 @@
+/* Fixed values, not the app's variables: this must look right even when the rest has failed. */
+.error-screen {
+    min-height: 100vh;
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 2rem 1.5rem;
+    background: #0F172A;
+    color: #E5E7EB;
+    text-align: center;
+}
+
+.error-screen-title {
+    margin: 0 0 0.75rem;
+    max-width: 26rem;
+    font-family: 'Cinzel', serif;
+    font-size: 1.5rem;
+    font-weight: 600;
+    line-height: 1.35;
+    color: #F1F5F9;
+}
+
+.error-screen-text {
+    margin: 0 0 2rem;
+    font-size: 1.1875rem;
+    line-height: 1.5;
+    color: #CBD5E1;
+}
+
+.error-screen-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    width: 100%;
+    max-width: 20rem;
+}
+
+.error-screen-button {
+    min-height: 48px;
+    padding: 0.75rem 1.25rem;
+    border: 1px solid rgba(212, 175, 55, 0.5);
+    border-radius: 0.75rem;
+    background: transparent;
+    color: #F1F5F9;
+    font-family: inherit;
+    font-size: 1.0625rem;
+    line-height: 1.3;
+    cursor: pointer;
+}
+
+.error-screen-button-main {
+    border-color: #D4AF37;
+    background: #D4AF37;
+    color: #1C1917;
+    font-weight: 600;
+}
+
+.error-screen-button:focus-visible {
+    outline: 3px solid #F1F5F9;
+    outline-offset: 2px;
+}

@@ -37,6 +37,11 @@
     font-size: 1.25rem;
     padding: 0 1rem;
     line-height: 1.4;
+    /* Room for two lines, so that nothing moves when the name of the day arrives */
+    min-height: 2.8em;
+    display: flex;
+    align-items: center;
+    justify-content: center;
     text-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
     max-width: 90%;
 }

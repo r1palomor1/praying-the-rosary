@@ -2,7 +2,13 @@ import { useState, useRef, useCallback, useEffect, useMemo } from 'react';
 import { useApp } from '../context/AppContext';
 import { useBibleProgress } from './useBibleProgress';
 import biblePlan from '../data/bibleInYearPlan.json';
+import type { Language } from '../types';
 import { parseBibleChapters, getChapterChunks, type Reading, type Chapter } from '../utils/bibleParser';
+import { localISODate } from '../utils/dates';
+import { fetchJson } from '../utils/fetchJson';
+import { getLiturgicalColorHex } from '../utils/liturgicalCalendar';
+import { useLiturgicalDay } from './useLiturgicalDay';
+import { useTextOnDemand } from './useTextOnDemand';
 
 // ─── Module-level state (survives React component lifecycle / navigation) ────
 let _isPlaying = false;
@@ -69,6 +75,37 @@ interface BibleDay {
 
 // Removed internal Reading and Chapter interfaces from here
 
+interface BibleReading extends Reading {
+    /** It could not be loaded, and its text says so. */
+    isMissing: boolean;
+}
+
+const NO_READINGS: BibleReading[] = [];
+const TIME_LIMIT_MS = 20_000;
+
+/** Fails when nothing could be loaded. When only a part is missing, the rest can still be read. */
+async function loadBibleDay(
+    api: string, day: BibleDay | undefined, language: Language, titles: { firstReading: string; secondReading: string; psalmProverbs: string },
+): Promise<BibleReading[]> {
+    if (!day) throw new Error('The plan has no such day');
+    const loadOne = async (citation: string, title: string): Promise<BibleReading> => {
+        try {
+            const { text } = await fetchJson<{ text?: string }>(`${api}/bible?citation=${encodeURIComponent(citation)}&lang=${language}&v=layout_v3`, TIME_LIMIT_MS);
+            return { title, citation, text: text || '', isMissing: false };
+        } catch (error) {
+            console.warn(`${citation} could not be loaded:`, error);
+            return { title, citation, text: `📖 ${citation}\n\n[Error]`, isMissing: true };
+        }
+    };
+    const readings = await Promise.all([
+        loadOne(day.first_reading, titles.firstReading),
+        ...(day.second_reading ? [loadOne(day.second_reading, titles.secondReading)] : []),
+        loadOne(day.psalm_proverbs, titles.psalmProverbs),
+    ]);
+    if (readings.every((reading) => reading.isMissing)) throw new Error('Nothing of this day could be loaded');
+    return readings;
+}
+
 interface UseBiblePlaybackOptions {
     onComplete?: () => void;
 }
@@ -83,6 +120,7 @@ export function useBiblePlayback(
         markChapterComplete, 
         isChapterComplete, 
         isDayComplete, 
+        isDayStarted,
         markDayComplete,
         getChapterChunkProgress,
         saveChapterChunkProgress
@@ -90,10 +128,7 @@ export function useBiblePlayback(
 
     const [isPlaying, setIsPlaying] = useState(false);
     const [currentSubtitle, setCurrentSubtitle] = useState<string | null>(null);
-    const [readings, setReadings] = useState<Reading[]>([]);
-    const [dayData, setDayData] = useState<BibleDay | null>(null);
-    const [loading, setLoading] = useState(false);
-    const [liturgicalColor, setLiturgicalColor] = useState('#a87d3e');
+    const liturgicalColor = getLiturgicalColorHex(useLiturgicalDay(localISODate(), language).celebrations[0].colour);
 
     const isPlayingRef = useRef(false);
     const playbackIdRef = useRef(0);
@@ -130,66 +165,15 @@ export function useBiblePlayback(
         return period;
     }, [language]);
 
-    // Fetch readings data
-    useEffect(() => {
-        let isCurrent = true;
-
-        const fetchData = async () => {
-            setLoading(true);
-            try {
-                // Fetch liturgical color
-                const { fetchLiturgicalDay, getLiturgicalColorHex } = await import('../utils/liturgicalCalendar');
-                const today = new Date();
-                const liturgy = await fetchLiturgicalDay(today, language);
-                if (!isCurrent) return;
-                const color = getLiturgicalColorHex(liturgy.celebrations[0].colour);
-                setLiturgicalColor(color);
-
-                const data = biblePlan.find((d: BibleDay) => d.day === currentDay);
-                if (!data) {
-                    setLoading(false);
-                    return;
-                }
-
-                setDayData(data);
-
-                const readingsToFetch: Reading[] = [];
-
-                const fetchOne = async (citation: string, title: string) => {
-                    try {
-                        const response = await fetch(`${API_BASE}/api/bible?citation=${encodeURIComponent(citation)}&lang=${language}&v=layout_v3`);
-                        if (response.ok) {
-                            const json = await response.json();
-                            readingsToFetch.push({ title, citation, text: json.text || '' });
-                        } else {
-                            readingsToFetch.push({ title, citation, text: `📖 ${citation}\n\n[Error]` });
-                        }
-                    } catch (e) {
-                        readingsToFetch.push({ title, citation, text: `📖 ${citation}\n\n[Error]` });
-                    }
-                };
-
-                await fetchOne(data.first_reading, t.firstReading);
-                if (data.second_reading) await fetchOne(data.second_reading, t.secondReading);
-                await fetchOne(data.psalm_proverbs, t.psalmProverbs);
-
-                if (!isCurrent) return;
-
-                setReadings(readingsToFetch);
-            } catch (err) {
-                if (isCurrent) console.error('[useBiblePlayback] Error fetching Bible readings:', err);
-            } finally {
-                if (isCurrent) setLoading(false);
-            }
-        };
-
-        fetchData();
-
-        return () => {
-            isCurrent = false;
-        };
-    }, [currentDay, language, API_BASE, t]);
-
+    // The text itself. Home shows how far a day is once it was begun, and that takes the text; otherwise it waits for a tap.
+    const dayData: BibleDay | undefined = biblePlan.find((d: BibleDay) => d.day === currentDay);
+    const { text, isLoading, getText, stopLoading } = useTextOnDemand(
+        `bible|${currentDay}|${language}`,
+        () => loadBibleDay(`${API_BASE}/api`, dayData, language, t),
+        (loaded) => !loaded.some((reading) => reading.isMissing),
+        dayData !== undefined && isDayStarted(currentDay),
+    );
+    const readings = text ?? NO_READINGS;
 
     // Wake Lock: Keep screen on during playback
     useEffect(() => {
@@ -220,7 +204,7 @@ export function useBiblePlayback(
 
     // Replaced chunkText and parseChapters with imported unifed versions
 
-    const play = useCallback(() => {
+    const start = (readings: BibleReading[]) => {
         if (isPlayingRef.current || readings.length === 0) return;
 
         // Increment module-level version — invalidates any orphaned closures
@@ -425,7 +409,23 @@ export function useBiblePlayback(
         };
 
         playNext(0);
-    }, [readings, dayData, currentDay, blessingText, language, playAudio, onComplete, t, translatePeriod, isChapterComplete, markChapterComplete, getChapterChunkProgress, saveChapterChunkProgress]);
+    };
+    // After loading, what is read depends on what is stored then, not at the tap.
+    const startRef = useRef(start);
+    useEffect(() => { startRef.current = start; });
+
+    /** Loads the text first if it is not there yet. */
+    const play = useCallback(async (): Promise<'started' | 'stopped' | 'failed'> => {
+        if (isPlayingRef.current) return 'started';
+        if (!text) {
+            const result = await getText();
+            if (result.status !== 'loaded') return result.status;
+            startRef.current(result.text);
+        } else {
+            startRef.current(text);
+        }
+        return 'started';
+    }, [text, getText]);
 
     const stop = useCallback(() => {
         _playVersion++;
@@ -480,8 +480,10 @@ export function useBiblePlayback(
         currentSubtitle,
         play,
         stop,
-        loading,
-        hasReadings: readings.length > 0,
+        isLoading,
+        stopLoading,
+        /** The plan has 365 days. After them there is nothing to play. */
+        hasText: dayData !== undefined,
         liturgicalColor,
         progressPercentage
     };

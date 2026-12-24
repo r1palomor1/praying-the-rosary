@@ -1,10 +1,13 @@
-import { createContext, useContext, useState, useEffect } from 'react';
+import { createContext, useContext, useState, useEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
-import type { Language, MysterySetType, AppSettings, UserSession } from '../types';
+import type { Language, MysterySetType, UserSession } from '../types';
 import { getTodaysMystery } from '../utils/mysterySelector';
 import { localISODate } from '../utils/dates';
 import { subscribeToData } from '../data-safety/dataEvents';
-import { loadSettings, saveSettings, getDefaultSettings, loadSession, saveSession, clearSession as clearStoredSession, loadPrayerProgress } from '../utils/storage';
+import {
+    loadUsedSettings, saveSettings, getDefaultSettings, loadSession, saveSession, clearSession as clearStoredSession, loadPrayerProgress, type UsedSettings,
+} from '../utils/storage';
+import { needsLanguageChoice } from '../utils/firstLanguage';
 import { putAwayOtherMysteries } from '../utils/unfinishedRosary';
 import { ttsManager } from '../utils/ttsManager';
 import { PrayerFlowEngine } from '../utils/prayerFlowEngine';
@@ -13,6 +16,8 @@ interface AppContextType {
     // Settings
     language: Language;
     setLanguage: (lang: Language) => void;
+    /** False only for someone new, until they choose. */
+    isLanguageChosen: boolean;
     theme: 'light' | 'dark';
     toggleTheme: () => void;
     audioEnabled: boolean;
@@ -57,14 +62,16 @@ interface AppContextType {
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
 export function AppProvider({ children }: { children: ReactNode }) {
-    // Settings state
-    const [language, setLanguageState] = useState<Language>('en');
-    const [theme, setTheme] = useState<'light' | 'dark'>('dark');
-    const [audioEnabled, setAudioEnabled] = useState(true);
-    const [volume, setVolumeState] = useState(0.8);
-    const [speechRate, setSpeechRateState] = useState(0.85);
-    const [fontSize, setFontSizeState] = useState<'normal' | 'large' | 'xl'>('normal');
-    const [mysteryLayout, setMysteryLayout] = useState<'classic' | 'cinematic'>('cinematic');
+    // Settings state. Read at once, so that the defaults can never be saved over what someone chose.
+    const [isLanguageChosen, setIsLanguageChosen] = useState(() => !needsLanguageChoice());
+    const [firstSettings] = useState(() => loadUsedSettings(getDefaultSettings()));
+    const [language, setLanguageState] = useState(firstSettings.language);
+    const [theme, setTheme] = useState<'light' | 'dark'>(firstSettings.theme);
+    const [audioEnabled, setAudioEnabled] = useState(firstSettings.audioEnabled);
+    const [volume, setVolumeState] = useState(firstSettings.volume);
+    const [speechRate, setSpeechRateState] = useState(firstSettings.speechRate);
+    const [fontSize, setFontSizeState] = useState(firstSettings.fontSize);
+    const [mysteryLayout, setMysteryLayout] = useState(firstSettings.mysteryLayout);
     const [debugOpen, setDebugOpen] = useState(false);
 
     // Session state
@@ -115,34 +122,32 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const [isPlaying, setIsPlaying] = useState(false);
     const [currentEngine, setCurrentEngine] = useState('initializing');
 
-    // Initialize settings from localStorage, and read them again after an import, its undo or a restore
-    const applyStoredSettings = () => {
-        const settings = loadSettings() || getDefaultSettings();
-        setLanguageState(settings.language);
-        // Force dark theme - light mode is disabled
-        setTheme('dark');
-        setAudioEnabled(settings.audioEnabled);
-        setVolumeState(settings.volume);
-        if (settings.speechRate) {
-            setSpeechRateState(settings.speechRate);
-            ttsManager.setSpeechRate(settings.speechRate);
+    const settings: UsedSettings = { language, theme, audioEnabled, volume, speechRate, fontSize, mysteryLayout };
+    const latestSettings = useRef(settings);
+    useEffect(() => { latestSettings.current = settings; });
+
+    // Read the settings again after an import, its undo or a restore
+    useEffect(() => subscribeToData(['settings'], () => {
+        if (needsLanguageChoice()) {
+            // A restore point from before the first choice has no settings. The present ones stay.
+            saveSettings(latestSettings.current);
+            return;
         }
-        if (settings.fontSize) setFontSizeState(settings.fontSize);
-        if (settings.mysteryLayout) setMysteryLayout(settings.mysteryLayout);
-
-        // Apply theme to document
-        // Apply theme and font size to document - always dark
-        document.documentElement.setAttribute('data-theme', 'dark');
-        document.documentElement.setAttribute('data-font-size', settings.fontSize || 'normal');
-    };
-
-    useEffect(() => subscribeToData(['settings'], applyStoredSettings), []);
+        const stored = loadUsedSettings(latestSettings.current);
+        setLanguageState(stored.language);
+        setTheme(stored.theme);
+        setAudioEnabled(stored.audioEnabled);
+        setVolumeState(stored.volume);
+        setSpeechRateState(stored.speechRate);
+        setFontSizeState(stored.fontSize);
+        setMysteryLayout(stored.mysteryLayout);
+    }), []);
 
     // Whatever was playing has been stopped, because stored data is about to change
     useEffect(() => subscribeToData(['audio'], () => setIsPlaying(false)), []);
 
     useEffect(() => {
-        applyStoredSettings();
+        document.documentElement.setAttribute('data-theme', 'dark');
 
         // Helper for session validation
         const todaysMystery = getTodaysMystery();
@@ -165,23 +170,21 @@ export function AppProvider({ children }: { children: ReactNode }) {
         // Old sessions will be cleared when today's mystery is completed
     }, []);
 
-    // Save settings whenever they change
+    // Save settings whenever they change, but nothing before someone new has chosen a language
+    const settingsText = JSON.stringify(settings);
+    const savedText = useRef(isLanguageChosen ? settingsText : '');
     useEffect(() => {
-        const settings: AppSettings = {
-            language,
-            theme,
-            audioEnabled,
-            volume,
-            speechRate,
-            fontSize,
-            mysteryLayout
-        };
-        saveSettings(settings);
+        if (!isLanguageChosen || savedText.current === settingsText) return;
+        savedText.current = settingsText;
+        saveSettings(JSON.parse(settingsText) as UsedSettings);
+    }, [isLanguageChosen, settingsText]);
 
-        // Configure audio player
+    // Configure audio player
+    useEffect(() => {
         ttsManager.setLanguage(language);
         ttsManager.setVolume(volume);
-    }, [language, theme, audioEnabled, volume, speechRate, fontSize, mysteryLayout]);
+        ttsManager.setSpeechRate(speechRate);
+    }, [language, volume, speechRate]);
 
     // Apply font size to document whenever it changes
     useEffect(() => {
@@ -235,6 +238,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     // Language setter
     const setLanguage = (lang: Language) => {
         setLanguageState(lang);
+        setIsLanguageChosen(true);
     };
 
     // Theme toggle - DISABLED: App is dark mode only
@@ -359,6 +363,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const value: AppContextType = {
         language,
         setLanguage,
+        isLanguageChosen,
         theme,
         toggleTheme,
         audioEnabled,

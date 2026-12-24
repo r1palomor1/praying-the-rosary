@@ -17,6 +17,7 @@ import { CinematicMysteryView } from './CinematicMysteryView';
 import './MysteryScreen.css';
 import './MysteryBottomNav.css';
 import './SacredPrayersScreen.css';
+import { useBackToClose, useBeforeLeaving } from '../navigation/useBack';
 
 interface SacredPrayersScreenProps {
     onComplete: () => void;
@@ -90,6 +91,7 @@ export default function SacredPrayersScreen({ onComplete, onBack, startWithConti
     } = useApp();
     const { showToast } = useToast();
     const [showSettings, setShowSettings] = useState(false);
+    useBackToClose(showSettings, () => setShowSettings(false));
     const [showProgress, setShowProgress] = useState(false);
 
     // User-controlled text visibility preference
@@ -357,11 +359,16 @@ export default function SacredPrayersScreen({ onComplete, onBack, startWithConti
     };
 
     // Intentional back: stop audio cleanly before navigating
-    const handleBack = () => {
+    const stopPraying = () => {
         setContinuousMode(false);
         continuousModeRef.current = false;
         playbackIdRef.current++;
         stopAudio();
+    };
+    useBeforeLeaving(stopPraying);
+
+    const handleBack = () => {
+        stopPraying();
         onBack();
     };
 

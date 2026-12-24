@@ -3,6 +3,7 @@ import { X, BookOpen, Heart, Lightbulb, Anchor, History, Sparkles } from 'lucide
 import { AIChatWindow } from './AIChatWindow';
 import { useAI } from '../context/AIContext';
 import './LearnMoreModal.css';
+import { useBackToClose } from '../navigation/useBack';
 
 export interface GlobalContent {
     title: string;
@@ -38,6 +39,7 @@ interface LearnMoreModalProps {
 
 export function LearnMoreModal({ isOpen, onClose, data, language }: LearnMoreModalProps) {
     const { aiEnabled } = useAI();
+    useBackToClose(isOpen && Boolean(data), onClose);
     const [activeTab, setActiveTab] = React.useState<'context' | 'reflection' | 'ai'>('context');
 
     // Reset tab when data changes

@@ -27,6 +27,7 @@ import { useAI } from '../context/AIContext';
 import { AIModal } from './AIModal';
 import { AITopicSelectionModal, type TopicOption } from './AITopicSelectionModal';
 import './DailyReadingsScreen.css';
+import { useBackToClose } from '../navigation/useBack';
 
 interface Reading {
     title: string;
@@ -61,6 +62,7 @@ export default function DailyReadingsScreen({ onBack }: { onBack: () => void }) 
     const [activeChapterId, setActiveChapterId] = useState<string | null>(() => getDailyReadingsActiveId());
     const [activeChunkIndex, setActiveChunkIndex] = useState<number | null>(() => getDailyReadingsActiveChunkIndex());
     const [showSettings, setShowSettings] = useState(false);
+    useBackToClose(showSettings, () => setShowSettings(false));
     const [liturgicalColor, setLiturgicalColor] = useState('#a87d3e');
     const [liturgicalData, setLiturgicalData] = useState<any>(null);
     const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({});

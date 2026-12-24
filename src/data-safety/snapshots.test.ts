@@ -79,6 +79,17 @@ describe('snapshots at start-up', () => {
         expect(await takeStartupSnapshots()).toEqual([]);
     });
 
+    it('takes no second one after an update that was started in the app', async () => {
+        await takeStartupSnapshots();
+        await takeSnapshot('before-update'); // still by the old version, a moment before it is replaced
+        version.hash = 'bbb2222';
+        expect(await takeStartupSnapshots()).toEqual([]);
+        // The next update is another matter.
+        setClock(2026, 12, 23, 23);
+        version.hash = 'ccc3333';
+        expect(await takeStartupSnapshots()).toEqual(['before-update']);
+    });
+
     it('does not mistake an unknown version for an update', async () => {
         await takeStartupSnapshots();
         version.environment = 'development'; // the version file could not be loaded

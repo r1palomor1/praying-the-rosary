@@ -4,6 +4,7 @@ import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { useBibleProgress } from '../hooks/useBibleProgress';
 import { diffDays, localISODate } from '../utils/dates';
+import { useBackToClose } from '../navigation/useBack';
 
 interface BibleProgressModalProps {
     onClose: () => void;
@@ -11,6 +12,7 @@ interface BibleProgressModalProps {
 }
 
 export function BibleProgressModal({ onClose, onDaySelect }: BibleProgressModalProps) {
+    useBackToClose(true, onClose);
     const { language } = useApp();
     const { completedDays, bibleStartDate, missedDays } = useBibleProgress();
     const [currentDate, setCurrentDate] = useState(new Date());

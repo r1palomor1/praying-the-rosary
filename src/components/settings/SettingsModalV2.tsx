@@ -5,8 +5,10 @@ import { useToast } from '../../context/ToastContext';
 import { subscribeToData } from '../../data-safety/dataEvents';
 import { canShareBackup, exportBackup, saveBackupFile, type ExportResult } from '../../services/exportBackup';
 import { restoreBibleBackup } from '../../services/bibleJourneys';
+import { useBackToClose } from '../../navigation/useBack';
 import { resetInProgressPrayers } from '../../services/resetProgress';
 import { goBackTo } from '../../services/restorePoints';
+import { isDebugMode } from '../../utils/debugMode';
 import { getVersionInfo, formatDateTime, type VersionInfo } from '../../utils/version';
 import { getRosaryStartDate, setRosaryStartDate, getSacredStartDate, setSacredStartDate, getBibleStartDate, setBibleStartDate } from '../../utils/progressSettings';
 import { VersionModal } from '../VersionModal';
@@ -51,6 +53,10 @@ export function SettingsModalV2({ isOpen, onClose, currentMysteryName: _currentM
     const [bibleResetFailed, setBibleResetFailed] = useState(false);
     const [exportFailed, setExportFailed] = useState(false);
     const [hasBibleBackupFlag, setHasBibleBackupFlag] = useState(false);
+
+    useBackToClose(isOpen && showTextSizeModal, () => setShowTextSizeModal(false));
+    useBackToClose(isOpen && showDateModal, () => setShowDateModal(false));
+    useBackToClose(isOpen && showVersionModal, () => setShowVersionModal(false));
 
     // Fetch version info and start dates on mount, and read the stored values again after an import, undo or restore
     useEffect(() => {
@@ -263,13 +269,15 @@ export function SettingsModalV2({ isOpen, onClose, currentMysteryName: _currentM
                                 <Info size={16} className="settings-version-icon" />
                             </button>
                         )}
-                        <button
-                            onClick={() => setDebugOpen(true)}
-                            className="settings-debug-button"
-                            aria-label="Open Debug Console"
-                        >
-                            <Bug size={16} />
-                        </button>
+                        {isDebugMode && (
+                            <button
+                                onClick={() => setDebugOpen(true)}
+                                className="settings-debug-button"
+                                aria-label="Open Debug Console"
+                            >
+                                <Bug size={16} />
+                            </button>
+                        )}
                     </div>
                 </footer>
             </div>

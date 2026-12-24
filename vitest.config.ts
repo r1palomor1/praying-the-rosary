@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config'
 
 // Every test runs in three time zones, because the app stores calendar dates
@@ -5,6 +6,7 @@ import { defineConfig } from 'vitest/config'
 const timeZones = ['America/Chicago', 'Europe/Madrid', 'Asia/Tokyo']
 
 export default defineConfig({
+    resolve: { alias: { 'virtual:pwa-register/react': fileURLToPath(new URL('./src/test/pwaRegister.ts', import.meta.url)) } },
   test: {
     // Forks, not threads: a worker thread cannot change its own time zone.
     pool: 'forks',

@@ -2,6 +2,7 @@ import type { UserSession, AppSettings, Language } from '../types';
 import { PROGRESS_ARCHIVE_KEY, UNREADABLE_MARK } from '../data-safety/keyRegistry';
 import { readJson, writeJson, writeText } from '../data-safety/safeStorage';
 import { addDays, localISODate, utcISODate } from './dates';
+import { deviceLanguage } from './firstLanguage';
 
 const STORAGE_KEYS = {
     SESSION: 'rosary_session',
@@ -76,16 +77,37 @@ export function loadSettings(): AppSettings | null {
     return readJson<AppSettings | null>(STORAGE_KEYS.SETTINGS, null);
 }
 
+/** The settings the app itself uses. What else is stored with them is only kept. */
+export type UsedSettings = Required<Pick<AppSettings, 'language' | 'theme' | 'audioEnabled' | 'volume' | 'speechRate' | 'fontSize' | 'mysteryLayout'>>;
+
+/** The saved settings. Whatever is missing or cannot be used comes from `other`. */
+export function loadUsedSettings(other: UsedSettings): UsedSettings {
+    const saved: Partial<Record<keyof AppSettings, unknown>> = loadSettings() ?? {};
+    const oneOf = <T>(value: unknown, allowed: readonly T[], otherwise: T) => (allowed.includes(value as T) ? (value as T) : otherwise);
+    const isNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
+    return {
+        language: oneOf(saved.language, ['en', 'es'], other.language),
+        theme: 'dark', // The light theme is switched off
+        audioEnabled: oneOf(saved.audioEnabled, [true, false], other.audioEnabled),
+        volume: isNumber(saved.volume) ? saved.volume : other.volume,
+        speechRate: isNumber(saved.speechRate) && saved.speechRate > 0 ? saved.speechRate : other.speechRate,
+        fontSize: oneOf(saved.fontSize, ['normal', 'large', 'xl'], other.fontSize),
+        mysteryLayout: oneOf(saved.mysteryLayout, ['classic', 'cinematic'], other.mysteryLayout),
+    };
+}
+
 /**
  * Get default settings
  */
-export function getDefaultSettings(): AppSettings {
+export function getDefaultSettings(): UsedSettings {
     return {
-        language: 'en',
+        language: deviceLanguage(),
         theme: 'dark',
         audioEnabled: true,
         volume: 0.8,
-        fontSize: 'normal'
+        speechRate: 0.85,
+        fontSize: 'normal',
+        mysteryLayout: 'cinematic',
     };
 }
 

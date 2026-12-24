@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { X } from 'lucide-react';
 import type { Language } from './dataText';
 import './ImportBackupModal.css';
+import { useBackToClose } from '../../navigation/useBack';
 
 interface DataWindowProps {
     title: string;
@@ -16,6 +17,7 @@ interface DataWindowProps {
 
 /** The window for import, restore points and past journeys. */
 export function DataWindow({ title, onClose, language, busy = false, step, children }: DataWindowProps) {
+    useBackToClose(true, onClose, busy);
     const titleId = useId();
     const scroller = useRef<HTMLDivElement>(null);
 

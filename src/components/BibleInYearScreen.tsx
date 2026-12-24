@@ -25,6 +25,7 @@ import { AIModal } from './AIModal';
 import { AITopicSelectionModal, type TopicOption } from './AITopicSelectionModal';
 import { formatCitation } from '../utils/textSanitizer';
 import './BibleInYearScreen.css';
+import { useBackToClose } from '../navigation/useBack';
 
 interface BibleDay {
     day: number;
@@ -115,9 +116,11 @@ export default function BibleInYearScreen({ onBack }: Props) {
     const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({});
 
     const [showSettings, setShowSettings] = useState(false);
+    useBackToClose(showSettings, () => setShowSettings(false));
     const [showProgressModal, setShowProgressModal] = useState(false);
     const [showSourceInfo, setShowSourceInfo] = useState(false);
     const [showRenewModal, setShowRenewModal] = useState(false);
+    useBackToClose(showRenewModal, () => setShowRenewModal(false));
 
     // AI Companion State
     const { aiEnabled } = useAI();

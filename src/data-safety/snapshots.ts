@@ -38,6 +38,7 @@ const INFO_INDEX = 'info';
 
 const KEEP_DAILY = 7;
 const KEEP_PER_OTHER_REASON = 3;
+const JUST_NOW_MS = 10 * 60 * 1000;
 const KEEP_MONTHS = 6;
 
 /** The version is not known in development, or when the version file cannot be loaded. */
@@ -137,7 +138,9 @@ export function snapshotsToDelete(all: SnapshotInfo[]): number[] {
 export function snapshotsDueAtStart(existing: SnapshotInfo[], appVersion: string, now: number): SnapshotReason[] {
     const due: SnapshotReason[] = [];
     const lastVersion = existing.find((info) => info.appVersion !== UNKNOWN_VERSION)?.appVersion;
-    if (lastVersion !== undefined && appVersion !== UNKNOWN_VERSION && lastVersion !== appVersion) due.push('before-update');
+    // An update started from inside the app has saved its own copy a moment ago.
+    const justSaved = existing.some(({ reason, createdAt }) => reason === 'before-update' && now - createdAt < JUST_NOW_MS);
+    if (lastVersion !== undefined && appVersion !== UNKNOWN_VERSION && lastVersion !== appVersion && !justSaved) due.push('before-update');
 
     const lastDaily = existing.find((info) => info.reason === 'daily');
     if (!lastDaily || localDay(lastDaily.createdAt) !== localDay(now)) due.push('daily');

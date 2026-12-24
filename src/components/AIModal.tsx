@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { Sparkles, X } from 'lucide-react';
 import { AIChatWindow } from './AIChatWindow';
 import './AIModal.css';
+import { useBackToClose } from '../navigation/useBack';
 
 interface AIModalProps {
   isOpen: boolean;
@@ -14,6 +15,8 @@ interface AIModalProps {
 }
 
 export function AIModal({ isOpen, onClose, contextStr = '', topicName = '', source = 'Daily Readings', language = 'en', startTab = 'chat' }: AIModalProps) {
+  useBackToClose(isOpen, onClose);
+
   // Prevent body scrolling when modal is open
   useEffect(() => {
     if (isOpen) {
