@@ -1826,12 +1826,12 @@ Tick a task only when its "Done when" is met. Tick a phase only when its exit ch
 
 ### Phase 1.2 — Dates and progress that never lose your place
 
-- [ ] **T1.2.1** One local-date helper · Fix
-- [ ] **T1.2.2** Accept progress saved by the old version · Fix
-- [ ] **T1.2.3** Never overwrite an unfinished prayer with step 0 · Fix
-- [ ] **T1.2.4** Offer yesterday's unfinished Rosary · Enhance
-- [ ] **T1.2.5** One reset that does what its label says · Fix
-- [ ] **Phase 1.2 exit check passed and confirmed by the owner**
+- [x] **T1.2.1** One local-date helper · Fix
+- [x] **T1.2.2** Accept progress saved by the old version · Fix
+- [x] **T1.2.3** Never overwrite an unfinished prayer with step 0 · Fix
+- [x] **T1.2.4** Offer yesterday's unfinished Rosary · Enhance
+- [x] **T1.2.5** One reset that does what its label says · Fix
+- [x] **Phase 1.2 exit check passed and confirmed by the owner**
 
 ### Phase 1.3 — Backup, restore and import you can trust
 

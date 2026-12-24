@@ -4,6 +4,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { readJson, writeJson } from '../data-safety/safeStorage';
+import { localISODate } from './dates';
 
 const STORAGE_KEY = 'ai_saved_reflections';
 
@@ -74,7 +75,7 @@ export function saveReflection(item: Omit<SavedReflection, 'id' | 'date'>): Save
         ...item,
         id: Date.now().toString(),
         timestamp: Date.now(),
-        date: new Date().toISOString().split('T')[0],
+        date: localISODate(),
         lang: item.lang || 'en',
     };
     reflections.unshift(newItem); // newest first

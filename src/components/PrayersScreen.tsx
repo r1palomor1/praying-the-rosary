@@ -3,7 +3,7 @@ import { prayers } from '../data/prayers';
 import { mysterySets } from '../data/mysteries';
 import { BottomNav } from './BottomNav';
 import { useNavigationHandler } from '../hooks/useNavigationHandler';
-import { loadPrayerProgress } from '../utils/storage';
+import { loadPrayerProgress, hasValidPrayerProgress } from '../utils/storage';
 import { PrayerFlowEngine } from '../utils/prayerFlowEngine';
 import './PrayersScreen.css';
 
@@ -65,10 +65,7 @@ export function PrayersScreen({ onNavigateHome, onNavigateToMysteries, onStartPr
     // Check if current mystery has been completed today
     const checkIfCompletedToday = () => {
         const progress = loadPrayerProgress(currentMysterySet);
-        if (!progress) return false;
-
-        const today = new Date().toISOString().split('T')[0];
-        if (progress.date !== today) return false; // Different day
+        if (!progress || !hasValidPrayerProgress(currentMysterySet)) return false; // Different day
 
         // Check if it's at the last step (completed)
         const flowEngine = new PrayerFlowEngine(currentMysterySet as any, language);

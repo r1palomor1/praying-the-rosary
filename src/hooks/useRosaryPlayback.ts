@@ -1,12 +1,17 @@
 import { useState, useRef, useCallback, useEffect } from 'react';
 import { PrayerFlowEngine, type MysteryType } from '../utils/prayerFlowEngine';
 import { useApp } from '../context/AppContext';
-import { loadPrayerProgress, savePrayerProgress } from '../utils/storage';
+import { subscribeToData, dataVersion } from '../data-safety/dataEvents';
+import { loadPrayerProgress, savePrayerProgress, hasValidPrayerProgress } from '../utils/storage';
 
 interface UseRosaryPlaybackOptions {
     onComplete?: () => void;
     autoStart?: boolean;
 }
+
+/** Where today's Rosary was left. One from an earlier day does not count, also when it was finished. */
+const todaysStep = (mysteryType: MysteryType) =>
+    hasValidPrayerProgress(mysteryType) ? loadPrayerProgress(mysteryType)?.currentStepIndex ?? 0 : 0;
 
 export function useRosaryPlayback(mysteryType: MysteryType, options: UseRosaryPlaybackOptions = {}) {
     const { language, playAudio, stopAudio } = useApp();
@@ -14,13 +19,10 @@ export function useRosaryPlayback(mysteryType: MysteryType, options: UseRosaryPl
 
     const [isPlaying, setIsPlaying] = useState(false);
     const [currentSubtitle, setCurrentSubtitle] = useState<string | null>(null);
-    const [currentStepIndex, setCurrentStepIndex] = useState(() => {
-        // Load saved progress on init
-        const saved = loadPrayerProgress(mysteryType);
-        return saved?.currentStepIndex || 0;
-    });
+    const [currentStepIndex, setCurrentStepIndex] = useState(() => todaysStep(mysteryType));
     const isPlayingRef = useRef(false);
     const playbackIdRef = useRef(0);
+    const startedVersionRef = useRef(0);
 
     // Create engine and update when language changes
     const engineRef = useRef(new PrayerFlowEngine(mysteryType, language));
@@ -97,7 +99,6 @@ export function useRosaryPlayback(mysteryType: MysteryType, options: UseRosaryPl
         const progress = {
             mysteryType,
             currentStepIndex: stepIndex,
-            date: new Date().toISOString().split('T')[0],
             language
         };
         savePrayerProgress(progress);
@@ -106,6 +107,8 @@ export function useRosaryPlayback(mysteryType: MysteryType, options: UseRosaryPl
     // Recursive playback function
     const playSequence = useCallback((stepIndex: number) => {
         if (!isPlayingRef.current) return;
+        // Also stops after a reset when this screen is no longer open
+        if (startedVersionRef.current !== dataVersion(['progress'])) return;
 
         const currentPlaybackId = playbackIdRef.current;
         const engine = engineRef.current;
@@ -160,6 +163,8 @@ export function useRosaryPlayback(mysteryType: MysteryType, options: UseRosaryPl
             const nextStepIndex = stepIndex + 1;
             if (nextStepIndex < engine.getTotalSteps()) {
                 setTimeout(() => {
+                    // Stopped, or started again, during the short wait
+                    if (playbackIdRef.current !== currentPlaybackId) return;
                     playSequence(nextStepIndex);
                 }, 500); // Small delay between prayers
             } else {
@@ -173,8 +178,13 @@ export function useRosaryPlayback(mysteryType: MysteryType, options: UseRosaryPl
 
     // Start playback
     const play = useCallback(() => {
+        // The app may have been open since yesterday, so look again
+        const startStepIndex = todaysStep(mysteryType);
+        setCurrentStepIndex(startStepIndex);
+        startedVersionRef.current = dataVersion(['progress']);
+
         const engine = engineRef.current;
-        engine.jumpToStep(currentStepIndex);
+        engine.jumpToStep(startStepIndex);
         const step = engine.getCurrentStep();
 
         // If already at completion step, just play the blessing
@@ -196,18 +206,28 @@ export function useRosaryPlayback(mysteryType: MysteryType, options: UseRosaryPl
         setIsPlaying(true);
         isPlayingRef.current = true;
         playbackIdRef.current++;
-        playSequence(currentStepIndex);
-    }, [playSequence, currentStepIndex, playAudio, language, onComplete]);
+        playSequence(startStepIndex);
+    }, [playSequence, mysteryType, playAudio, language, onComplete]);
 
     // Stop playback
     const stop = useCallback(() => {
+        const wasPraying = isPlayingRef.current;
         setIsPlaying(false);
         isPlayingRef.current = false;
         setCurrentSubtitle(null);
         playbackIdRef.current++;
-        saveProgress(currentStepIndex); // Save position when stopped
+        if (wasPraying) saveProgress(currentStepIndex); // Save position when stopped, but not during the introduction
         stopAudio();
     }, [stopAudio, saveProgress, currentStepIndex]);
+
+    // After a reset or its Undo: stop, without saving, and show what is stored now
+    useEffect(() => subscribeToData(['progress'], () => {
+        setIsPlaying(false);
+        isPlayingRef.current = false;
+        playbackIdRef.current++;
+        setCurrentSubtitle(null);
+        setCurrentStepIndex(todaysStep(mysteryType));
+    }), [mysteryType]);
 
     // Auto-start if requested
     useEffect(() => {

@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { useBibleProgress } from '../hooks/useBibleProgress';
+import { diffDays, localISODate } from '../utils/dates';
 
 interface BibleProgressModalProps {
     onClose: () => void;
@@ -53,16 +54,8 @@ export function BibleProgressModal({ onClose, onDaySelect }: BibleProgressModalP
     // Helper logic (same as before)
     const getPlanDayForDate = (date: Date): number | null => {
         if (!bibleStartDate) return null;
-        const [y, m, d] = bibleStartDate.split('-').map(Number);
-        const start = new Date(y, m - 1, d);
-        start.setHours(0, 0, 0, 0);
-        const target = new Date(date);
-        target.setHours(0, 0, 0, 0);
-        if (target < start) return null;
-        const diffTime = target.getTime() - start.getTime();
-        const diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24));
-        const dayNum = diffDays + 1;
-        if (dayNum > 365) return null;
+        const dayNum = diffDays(bibleStartDate, localISODate(date)) + 1;
+        if (dayNum < 1 || dayNum > 365) return null;
         return dayNum;
     };
 

@@ -49,6 +49,36 @@
     border-left: 3px solid var(--color-primary);
 }
 
+/* A message with a button, such as Undo */
+.toast-with-action {
+    width: max-content;
+    max-width: min(calc(100vw - 2rem), 480px);
+    box-sizing: border-box;
+    padding: 6px 8px 6px 16px;
+    border-radius: 1.75rem;
+}
+
+.toast-action {
+    flex-shrink: 0;
+    min-width: 44px;
+    min-height: 44px;
+    margin-left: 4px;
+    padding: 0 14px;
+    border: none;
+    border-radius: 1.375rem;
+    background: rgba(255, 255, 255, 0.16);
+    color: white;
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+    pointer-events: auto;
+}
+
+.toast-action:focus-visible {
+    outline: 3px solid white;
+    outline-offset: 2px;
+}
+
 .toast-icon {
     display: flex;
     align-items: center;

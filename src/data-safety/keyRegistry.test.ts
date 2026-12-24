@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { loadIntoStorage, storageDumps } from '../test/fixtures';
 import { listSourceFiles, scanStorageKeys, type KeyUse } from '../test/storageKeyScan';
 import { BackupManager } from '../utils/backupManager';
-import { KEY_REGISTRY, HISTORY_QUARANTINE_KEY, backupKeys, findKeyEntry, isKnownKey, keysForGroup } from './keyRegistry';
+import { KEY_REGISTRY, HISTORY_QUARANTINE_KEY, PROGRESS_ARCHIVE_KEY, backupKeys, findKeyEntry, isKnownKey, keysForGroup } from './keyRegistry';
 
 /**
  * Places where the key is only known while the app runs: loops over keys that
@@ -17,6 +17,7 @@ const KEYS_KNOWN_ONLY_AT_RUN_TIME = [
     'src/data-safety/safeStorage.ts name', // loops over stored copies
     'src/data-safety/safeStorage.ts `${key}${UNREADABLE_MARK}${Date.now()}`',
     'src/data-safety/snapshots.ts key', // copies and restores every stored key
+    'src/services/resetProgress.ts key', // the stored prayers in progress, the session and continuous mode
     'src/utils/backupManager.ts key', // loops over stored keys, or keys from a file
     'src/utils/storage.ts key', // loops over stored keys
 ];
@@ -68,10 +69,10 @@ describe('key registry', () => {
         expect(unknown).toEqual(['a_key_from_the_future']);
     });
 
-    it('has no entry the heavy-user fixture does not exercise, apart from this phase\'s new safety keys', () => {
+    it('has no entry the heavy-user fixture does not exercise, apart from the keys added in Phase 1', () => {
         const stored = Object.keys(storageDumps.heavyUser);
         const unused = KEY_REGISTRY.filter((entry) => !stored.some((key) => findKeyEntry(key) === entry)).map((e) => String(e.key));
-        expect(unused).toEqual(['/^.+__unreadable_\\d+$/', HISTORY_QUARANTINE_KEY]);
+        expect(unused).toEqual(['/^.+__unreadable_\\d+$/', HISTORY_QUARANTINE_KEY, PROGRESS_ARCHIVE_KEY]);
     });
 
     it('matches each stored key to one entry only, apart from safety copies', () => {

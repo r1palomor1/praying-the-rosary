@@ -16,6 +16,7 @@ interface GeneralSectionProps {
     translations: {
         general: string;
         language: string;
+        clearProgress: string;
         resetBible: string;
     };
     currentLanguage: string;
@@ -193,7 +194,7 @@ export function GeneralSection({
                                     </div>
                                     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '4px' }}>
                                         <span className="settings-item-label" style={{ fontWeight: 600 }}>
-                                            {isEs ? 'Reiniciar Historial de Oración' : 'Reset Prayer History'}
+                                            {translations.clearProgress}
                                         </span>
                                         <span style={{ fontSize: '0.8rem', color: 'var(--settings-text-secondary)', textAlign: 'left', fontStyle: 'italic', lineHeight: '1.2' }}>
                                             {isEs ? 'Borra el progreso parcial activo del Rosario y Oraciones.' : 'Clears active Rosary and Sacred Prayers partial progress.'}

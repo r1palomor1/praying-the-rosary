@@ -3,6 +3,7 @@
  */
 
 import { writeText } from '../data-safety/safeStorage';
+import { diffDays, localISODate } from './dates';
 
 const ROSARY_START_DATE_KEY = 'rosary_start_date';
 const SACRED_START_DATE_KEY = 'sacred_start_date';
@@ -110,11 +111,7 @@ export function getProgressSettings(): ProgressSettings {
  * Example: Jan 3 to Jan 5 = 3 days (3, 4, 5)
  */
 export function daysBetween(start: Date, end: Date): number {
-    const msPerDay = 1000 * 60 * 60 * 24;
-    const startMs = new Date(start.getFullYear(), start.getMonth(), start.getDate()).getTime();
-    const endMs = new Date(end.getFullYear(), end.getMonth(), end.getDate()).getTime();
-    const daysDiff = Math.floor((endMs - startMs) / msPerDay);
-    return daysDiff + 1; // +1 to include both start and end dates
+    return diffDays(localISODate(start), localISODate(end)) + 1; // +1 to include both start and end dates
 }
 
 /**

@@ -10,6 +10,7 @@ import { LiturgicalCard } from './LiturgicalCard';
 import { fetchLiturgicalDay, type LiturgicalDay, getLiturgicalColorHex } from '../utils/liturgicalCalendar';
 import './PrayerSelectionScreen.css';
 import { hasCompletionOnDate } from '../utils/prayerHistory';
+import { subscribeToData } from '../data-safety/dataEvents';
 import { useBibleProgress } from '../hooks/useBibleProgress';
 import { useRosaryPlayback } from '../hooks/useRosaryPlayback';
 import { useDailyReadingsPlayback } from '../hooks/useDailyReadingsPlayback';
@@ -27,11 +28,10 @@ interface PrayerSelectionScreenProps {
     onSelectDailyReadings: () => void;
     onSelectBibleInYear?: () => void;
     onSelectInspirationAI: () => void;
-    onResetProgress?: () => void;
     onStartSacredWithContinuous?: () => void;
 }
 
-export function PrayerSelectionScreen({ onSelectRosary, onStartRosaryWithContinuous, onSelectSacredPrayers, onStartSacredWithContinuous, onSelectDailyReadings, onSelectBibleInYear, onSelectInspirationAI, onResetProgress }: PrayerSelectionScreenProps) {
+export function PrayerSelectionScreen({ onSelectRosary, onStartRosaryWithContinuous, onSelectSacredPrayers, onStartSacredWithContinuous, onSelectDailyReadings, onSelectBibleInYear, onSelectInspirationAI }: PrayerSelectionScreenProps) {
     const { language, currentMysterySet, playAudio } = useApp();
     const { aiEnabled } = useAI();
     const [showSettings, setShowSettings] = useState(false);
@@ -142,6 +142,13 @@ export function PrayerSelectionScreen({ onSelectRosary, onStartRosaryWithContinu
     useEffect(() => {
         isSacredQuickPlayActiveRef.current = isSacredQuickPlayActive;
     }, [isSacredQuickPlayActive]);
+
+    // A reset, or its Undo, also ends the quick play of the Rosary and Sacred Prayers
+    useEffect(() => subscribeToData(['progress'], () => {
+        setIsQuickPlayActive(false);
+        setRosaryIntroSubtitle(null);
+        setIsSacredQuickPlayActive(false);
+    }), []);
 
     // Church icon hint (shows on first load each session, hides when any icon clicked)
     const [showChurchHint, setShowChurchHint] = useState(() => {
@@ -361,12 +368,6 @@ export function PrayerSelectionScreen({ onSelectRosary, onStartRosaryWithContinu
         }
     };
 
-    const handleReset = () => {
-        localStorage.removeItem('rosary_last_completed');
-        setIsRosaryCompleted(false);
-        if (onResetProgress) onResetProgress();
-    };
-
     const t = {
         en: {
             title: 'Choose Prayer',
@@ -422,7 +423,6 @@ export function PrayerSelectionScreen({ onSelectRosary, onStartRosaryWithContinu
             <SettingsModal
                 isOpen={showSettings}
                 onClose={() => setShowSettings(false)}
-                onResetProgress={handleReset}
             />
             {isAIModalOpen && (
                 <AIModal
@@ -1076,7 +1076,6 @@ export function PrayerSelectionScreen({ onSelectRosary, onStartRosaryWithContinu
             <SettingsModal
                 isOpen={showSettings}
                 onClose={() => setShowSettings(false)}
-                onResetProgress={handleReset}
             />
 
             {/* Version Indicator */}

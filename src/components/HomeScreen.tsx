@@ -2,11 +2,14 @@ import { useState, useEffect } from 'react';
 import { Settings as SettingsIcon, Lightbulb, Play, Square } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { mysterySets } from '../data/mysteries';
-import { hasActiveSession, loadPrayerProgress, hasValidPrayerProgress, clearPrayerProgress, clearSession } from '../utils/storage';
+import { hasActiveSession, loadPrayerProgress, hasValidPrayerProgress } from '../utils/storage';
 import { PrayerFlowEngine, type MysteryType } from '../utils/prayerFlowEngine';
 import { SettingsModalV2 as SettingsModal } from './settings/SettingsModalV2';
 import { BottomNav } from './BottomNav';
+import { ResumeCard } from './ResumeCard';
+import type { UnfinishedRosary } from '../utils/unfinishedRosary';
 import { getTodaysDevotion } from '../data/devotions';
+import { useDataVersion } from '../data-safety/dataEvents';
 import { useNavigationHandler } from '../hooks/useNavigationHandler';
 import './HomeScreen.css';
 import educationalDataEs from '../data/es-rosary-educational-content.json';
@@ -16,17 +19,22 @@ import { LearnMoreModal, type EducationalContent } from './LearnMoreModal';
 interface HomeScreenProps {
     onStartPrayer: () => void;
     onStartPrayerWithContinuous: () => void;
+    onContinueUnfinished: (unfinished: UnfinishedRosary) => void;
+    onStartTodays: (unfinished: UnfinishedRosary) => void;
     onNavigateToMysteries: () => void;
     onNavigateToPrayers: () => void;
     onNavigateToProgress?: () => void;
     onNavigateToSelection?: () => void;
 }
 
-export function HomeScreen({ onStartPrayer, onStartPrayerWithContinuous, onNavigateToMysteries, onNavigateToPrayers, onNavigateToProgress, onNavigateToSelection }: HomeScreenProps) {
+export function HomeScreen({ onStartPrayer, onStartPrayerWithContinuous, onContinueUnfinished, onStartTodays, onNavigateToMysteries, onNavigateToPrayers, onNavigateToProgress, onNavigateToSelection }: HomeScreenProps) {
     const { language, currentMysterySet, startNewSession, resumeSession, playAudio, stopAudio, isPlaying } = useApp();
     const [showSettings, setShowSettings] = useState(false);
     const [showLearnMore, setShowLearnMore] = useState(false);
 
+
+    // Shows the page again after a reset or its Undo
+    useDataVersion(['progress']);
 
     const hasSession = hasActiveSession();
     const mysterySet = mysterySets.find(m => m.type === currentMysterySet);
@@ -239,6 +247,8 @@ export function HomeScreen({ onStartPrayer, onStartPrayerWithContinuous, onNavig
 
             {/* Main Content - Overlapping Hero */}
             <main className="home-main">
+                <ResumeCard onContinue={onContinueUnfinished} onStartTodays={onStartTodays} />
+
                 {/* Mystery Card */}
                 <div className="glass-card">
                     <h2 className="mystery-card-title">{mysterySet ? mysterySet.name[language] : ''}</h2>
@@ -281,13 +291,6 @@ export function HomeScreen({ onStartPrayer, onStartPrayerWithContinuous, onNavig
             <SettingsModal
                 isOpen={showSettings}
                 onClose={() => setShowSettings(false)}
-                onResetProgress={() => {
-                    // Standardize: Resetting from Settings nukes ALL partial progress (as user expects)
-                    // The 'X' button in Mysteries tab remains the way to clear just one.
-                    clearPrayerProgress();
-                    clearSession();
-                    window.location.reload();
-                }}
                 currentMysteryName={mysterySet ? mysterySet.name[language] : undefined}
             />
 

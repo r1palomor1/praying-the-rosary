@@ -1,8 +1,11 @@
 import { createContext, useContext, useState, useEffect } from 'react';
 import type { ReactNode } from 'react';
 import type { Language, MysterySetType, AppSettings, UserSession } from '../types';
-import { getTodaysMystery, getISODate } from '../utils/mysterySelector';
-import { loadSettings, saveSettings, getDefaultSettings, loadSession, saveSession, clearSession as clearStoredSession, clearPrayerProgress, loadPrayerProgress } from '../utils/storage';
+import { getTodaysMystery } from '../utils/mysterySelector';
+import { localISODate } from '../utils/dates';
+import { subscribeToData } from '../data-safety/dataEvents';
+import { loadSettings, saveSettings, getDefaultSettings, loadSession, saveSession, clearSession as clearStoredSession, loadPrayerProgress } from '../utils/storage';
+import { putAwayOtherMysteries } from '../utils/unfinishedRosary';
 import { ttsManager } from '../utils/ttsManager';
 import { PrayerFlowEngine } from '../utils/prayerFlowEngine';
 
@@ -71,7 +74,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
         try {
             const savedDate = localStorage.getItem('last_active_date');
-            const today = getISODate();
+            const today = localISODate();
 
             // If the saved mystery is from TODAY, we respect it (user manually selected it or refreshed)
             if (savedDate === today) {
@@ -138,7 +141,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
         // Check for existing session
         const session = loadSession();
-        if (session && session.date === getISODate() && !session.completed) {
+        if (session && session.date === localISODate() && !session.completed) {
             // Session is from today - restore it if it matches today's mystery
             if (session.mysterySetType === todaysMystery) {
                 setCurrentMysteryNumber(session.currentMysteryNumber);
@@ -193,14 +196,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
     // Save current mystery set whenever it changes
     useEffect(() => {
         localStorage.setItem('last_active_mystery', currentMysterySet);
-        localStorage.setItem('last_active_date', getISODate());
+        localStorage.setItem('last_active_date', localISODate());
     }, [currentMysterySet]);
 
     // Save session whenever it changes
     useEffect(() => {
         if (isSessionActive) {
             const session: UserSession = {
-                date: getISODate(),
+                date: localISODate(),
                 mysterySetType: currentMysterySet,
                 currentMysteryNumber: currentMysteryNumber as 1 | 2 | 3 | 4 | 5,
                 currentBeadNumber: currentBeadNumber as 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10,
@@ -210,6 +213,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
             saveSession(session);
         }
     }, [isSessionActive, currentMysterySet, currentMysteryNumber, currentBeadNumber, language]);
+
+    // After a reset or its Undo, follow what is stored now
+    useEffect(() => subscribeToData(['progress'], () => {
+        const session = loadSession();
+        const isActive = session !== null && session.date === localISODate() && !session.completed && session.mysterySetType === currentMysterySet;
+        setCurrentMysteryNumber(isActive ? session.currentMysteryNumber : 1);
+        setCurrentBeadNumber(isActive ? session.currentBeadNumber : 0);
+        setIsSessionActive(isActive);
+    }), [currentMysterySet]);
 
     // Language setter
     const setLanguage = (lang: Language) => {
@@ -256,7 +268,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
     const resumeSession = () => {
         const session = loadSession();
-        if (session && session.date === getISODate() && !session.completed) {
+        if (session && session.date === localISODate() && !session.completed) {
             setCurrentMysterySet(session.mysterySetType);
             setCurrentMysteryNumber(session.currentMysteryNumber);
             setCurrentBeadNumber(session.currentBeadNumber);
@@ -266,7 +278,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
     const completeSession = () => {
         const session: UserSession = {
-            date: getISODate(),
+            date: localISODate(),
             mysterySetType: currentMysterySet,
             currentMysteryNumber: 5,
             currentBeadNumber: 10,
@@ -276,15 +288,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
         saveSession(session);
         setIsSessionActive(false);
 
-        // Clear old unfinished mysteries from previous days
+        // Put away unfinished mysteries from previous days
         // But DON'T clear the current mystery's progress - keep it at completion step
         // so we can detect it's complete when user presses Pray again
-        const allMysteryTypes: MysterySetType[] = ['joyful', 'sorrowful', 'glorious', 'luminous'];
-        allMysteryTypes.forEach(mysteryType => {
-            if (mysteryType !== currentMysterySet) {
-                clearPrayerProgress(mysteryType);
-            }
-        });
+        putAwayOtherMysteries(currentMysterySet);
     };
 
     const clearSession = () => {

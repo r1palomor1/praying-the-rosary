@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { hasSacredCompletionOnDate, getMysteryTypeForDate } from '../utils/sacredHistory';
+import { localISODate } from '../utils/dates';
 import { getAvailableYears, getEnhancedYTDStats, isYearEndArchiveView } from '../utils/yearlyHistory';
 import { EnhancedStatsCards } from './EnhancedStatsCards';
 import './ProgressScreen.css'; // Reusing the same styles as Rosary progress
@@ -84,7 +85,7 @@ export function SacredProgressModal({ onClose }: SacredProgressModalProps) {
         // Days
         for (let day = 1; day <= daysInMonth; day++) {
             const date = new Date(currentYear, currentMonth, day);
-            const dateStr = date.toISOString().split('T')[0];
+            const dateStr = localISODate(date);
             const isCompleted = hasSacredCompletionOnDate(dateStr);
             const mysteryType = isCompleted ? getMysteryTypeForDate(dateStr) : null;
 

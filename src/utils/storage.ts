@@ -1,6 +1,7 @@
 import type { UserSession, AppSettings, Language } from '../types';
-import { UNREADABLE_MARK } from '../data-safety/keyRegistry';
+import { PROGRESS_ARCHIVE_KEY, UNREADABLE_MARK } from '../data-safety/keyRegistry';
 import { readJson, writeJson, writeText } from '../data-safety/safeStorage';
+import { addDays, localISODate, utcISODate } from './dates';
 
 const STORAGE_KEYS = {
     SESSION: 'rosary_session',
@@ -12,9 +13,19 @@ const STORAGE_KEYS = {
 export interface PrayerProgress {
     mysteryType: string;
     currentStepIndex: number;
+    /** The day it was saved. Versions before Phase 1.2 wrote the UTC day; now it is the local day. */
     date: string;
     language: string;
+    /** The moment it was saved, in milliseconds. Missing in progress saved before Phase 1.2. */
+    savedAt?: number;
+    /** For a prayer begun on an earlier day and continued today: the moment it was left. */
+    carriedFrom?: number;
+    /** The person chose not to continue it, so it is no longer offered. */
+    hidden?: boolean;
 }
+
+/** What a screen knows. The day and the time are added when it is saved, so they always agree. */
+export type NewPrayerProgress = Omit<PrayerProgress, 'date' | 'savedAt' | 'hidden'>;
 
 /**
  * Save user session to localStorage
@@ -48,8 +59,7 @@ export function hasActiveSession(): boolean {
     const session = loadSession();
     if (!session) return false;
 
-    const today = new Date().toISOString().split('T')[0];
-    return session.date === today && !session.completed;
+    return session.date === localISODate() && !session.completed;
 }
 
 /**
@@ -103,10 +113,26 @@ export function loadLanguage(): Language | null {
  * Save prayer progress (current step in prayer flow)
  * Now supports per-mystery storage
  */
-export function savePrayerProgress(progress: PrayerProgress): void {
+export function savePrayerProgress(progress: NewPrayerProgress): void {
     // Store progress with mystery type in the key for independent tracking
     const key = `${STORAGE_KEYS.PRAYER_PROGRESS}_${progress.mysteryType}`;
-    writeJson(key, progress);
+    const stored = loadPrayerProgress(progress.mysteryType);
+    let carriedFrom = progress.carriedFrom;
+
+    if (stored && isFromToday(stored)) {
+        carriedFrom ??= stored.carriedFrom;
+    } else if (stored && progress.currentStepIndex < stored.currentStepIndex) {
+        // A new prayer begins. Keep the place where the one from an earlier day was left.
+        archivePrayerProgress(stored);
+    } else if (stored && stored.currentStepIndex > 0 && progress.currentStepIndex > 1) {
+        // The same prayer goes on after midnight. A new one would have been saved at step 1 before this.
+        carriedFrom ??= progressTime(stored);
+    }
+
+    const now = new Date();
+    const saved: PrayerProgress = { ...progress, date: localISODate(now), savedAt: now.getTime() };
+    if (carriedFrom !== undefined) saved.carriedFrom = carriedFrom;
+    writeJson(key, saved);
 }
 
 /**
@@ -122,8 +148,47 @@ export function loadPrayerProgress(mysteryType?: string): PrayerProgress | null 
     return readJson<PrayerProgress | null>(STORAGE_KEYS.PRAYER_PROGRESS, null);
 }
 
+/** The latest unfinished prayer of each mystery that a new one replaced. */
+export function loadProgressArchive(): Record<string, PrayerProgress> {
+    return readJson<Record<string, PrayerProgress> | null>(PROGRESS_ARCHIVE_KEY, {}) ?? {};
+}
+
+/** Returns false if it could not be saved. */
+export function archivePrayerProgress(progress: PrayerProgress): boolean {
+    return writeJson(PROGRESS_ARCHIVE_KEY, { ...loadProgressArchive(), [progress.mysteryType]: progress });
+}
+
+/** Stops offering archived prayers, of one mystery or of all. They stay stored. */
+export function hideArchivedProgress(mysteryType?: string): void {
+    const archive = loadProgressArchive();
+    const toHide = Object.values(archive).filter((entry) => !entry.hidden && (!mysteryType || entry.mysteryType === mysteryType));
+    if (toHide.length === 0) return;
+    toHide.forEach((entry) => { entry.hidden = true; });
+    writeJson(PROGRESS_ARCHIVE_KEY, archive);
+}
+
+/** Moves a prayer in progress to the archive. */
+export function putAwayProgress(mysteryType: string): void {
+    const live = loadPrayerProgress(mysteryType);
+    if (!live || !archivePrayerProgress(live)) return;
+    localStorage.removeItem(`${STORAGE_KEYS.PRAYER_PROGRESS}_${mysteryType}`);
+}
+
+/** Stops offering a prayer as unfinished, but keeps it in progress. */
+export function hideProgress(mysteryType: string): void {
+    const live = loadPrayerProgress(mysteryType);
+    if (live) writeJson(`${STORAGE_KEYS.PRAYER_PROGRESS}_${mysteryType}`, { ...live, hidden: true });
+}
+
+/** The stored keys of prayers in progress: not the archive, and never a copy of data that could not be read. */
+export function prayerProgressKeys(): string[] {
+    return Object.keys(localStorage).filter((key) =>
+        key.startsWith(STORAGE_KEYS.PRAYER_PROGRESS) && key !== PROGRESS_ARCHIVE_KEY && !key.includes(UNREADABLE_MARK));
+}
+
 /**
- * Clear prayer progress for a specific mystery type, or all if not specified
+ * Clear prayer progress for a specific mystery type, or all if not specified.
+ * This is a choice to start over, so archived prayers are no longer offered either.
  */
 export function clearPrayerProgress(mysteryType?: string): void {
     try {
@@ -132,17 +197,33 @@ export function clearPrayerProgress(mysteryType?: string): void {
             const key = `${STORAGE_KEYS.PRAYER_PROGRESS}_${mysteryType}`;
             localStorage.removeItem(key);
         } else {
-            // Clear all prayer progress (all mystery types), but never a copy of data that could not be read
-            const keys = Object.keys(localStorage);
-            keys.forEach(key => {
-                if (key.startsWith(STORAGE_KEYS.PRAYER_PROGRESS) && !key.includes(UNREADABLE_MARK)) {
-                    localStorage.removeItem(key);
-                }
-            });
+            // Clear all prayer progress (all mystery types)
+            prayerProgressKeys().forEach(key => localStorage.removeItem(key));
         }
+        hideArchivedProgress(mysteryType);
     } catch (error) {
         console.error('Failed to clear prayer progress:', error);
     }
+}
+
+/**
+ * When progress was saved. Versions before Phase 1.2 kept only the UTC day, so
+ * for those it is the end of that day, the latest it can have been.
+ */
+export function progressTime(progress: PrayerProgress): number {
+    if (progress.savedAt !== undefined) return progress.savedAt;
+    if (!progress.date) return 0;
+    return Math.min(Date.parse(`${addDays(progress.date, 1)}T00:00:00Z`) - 1, Date.now());
+}
+
+/** Whether progress was saved today, on the person's own clock. */
+export function isFromToday(progress: PrayerProgress): boolean {
+    const now = new Date();
+    if (progress.savedAt !== undefined) {
+        return localISODate(new Date(progress.savedAt)) === localISODate(now);
+    }
+    // Saved by an older version, which wrote the UTC day: at 7 PM Central that is already tomorrow.
+    return progress.date === localISODate(now) || progress.date === utcISODate(now);
 }
 
 /**
@@ -150,8 +231,5 @@ export function clearPrayerProgress(mysteryType?: string): void {
  */
 export function hasValidPrayerProgress(mysteryType?: string): boolean {
     const progress = loadPrayerProgress(mysteryType);
-    if (!progress) return false;
-
-    const today = new Date().toISOString().split('T')[0];
-    return progress.date === today;
+    return progress !== null && isFromToday(progress);
 }

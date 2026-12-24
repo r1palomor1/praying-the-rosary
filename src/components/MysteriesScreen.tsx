@@ -9,13 +9,14 @@ import type { MysterySetType } from '../types';
 import type { MysteryType } from '../utils/prayerFlowEngine';
 import { useNavigationHandler } from '../hooks/useNavigationHandler';
 import { sortMysteriesWithPriority, hasInProgressMystery } from '../utils/mysterySorting';
+import { localISODate } from '../utils/dates';
 import { CheckCircle, Timer, X } from 'lucide-react';
 import './MysteriesScreen.css';
 
 interface MysteriesScreenProps {
     onNavigateHome: () => void;
     onNavigateToPrayers: () => void;
-    onStartPrayer: () => void;
+    onStartPrayer: (mysteryType: MysterySetType) => void;
 }
 
 interface MysteryProgress {
@@ -82,7 +83,7 @@ export function MysteriesScreen({ onNavigateHome, onNavigateToPrayers, onStartPr
 
         // If there's saved progress, skip home and start prayer directly (auto-resumes)
         if (hasValidPrayerProgress(mysteryType)) {
-            onStartPrayer();
+            onStartPrayer(mysteryType);
         } else {
             // No progress, show intro/home page first
             onNavigateHome();
@@ -126,7 +127,7 @@ export function MysteriesScreen({ onNavigateHome, onNavigateToPrayers, onStartPr
 
     // Memoize progress calculation to avoid instantiating PrayerFlowEngine on every render
     // Include current date to ensure progress refreshes daily
-    const currentDate = new Date().toISOString().split('T')[0];
+    const currentDate = localISODate();
     const progressData = useMemo(() => {
         const data: Record<string, MysteryProgress | null> = {};
 

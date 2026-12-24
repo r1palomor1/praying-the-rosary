@@ -52,6 +52,9 @@ export const UNREADABLE_MARK = '__unreadable_';
 /** Entries the start-up cleanup moved out of the Rosary history. */
 export const HISTORY_QUARANTINE_KEY = 'rosary_history_quarantine_v1';
 
+/** Where an unfinished prayer was left, kept when a new one of the same mystery begins on a later day. */
+export const PROGRESS_ARCHIVE_KEY = 'rosary_prayer_progress_archive_v1';
+
 export const KEY_REGISTRY: readonly KeyEntry[] = [
     // Safety copies. First, so a copy of another key is recognized as a copy.
     { key: new RegExp(`^.+${UNREADABLE_MARK}\\d+$`), group: 'safety', kind: 'text', includeInBackup: false, merge: 'none', label: { en: 'Copy of data that could not be read', es: 'Copia de datos que no se pudieron leer' } },
@@ -73,6 +76,7 @@ export const KEY_REGISTRY: readonly KeyEntry[] = [
     // Rosary in progress
     { key: 'rosary_prayer_progress', group: 'progress', kind: 'json', includeInBackup: false, merge: 'none', label: { en: 'Rosary in progress (older format)', es: 'Rosario en curso (formato anterior)' } },
     { key: /^rosary_prayer_progress_(joyful|sorrowful|glorious|luminous)$/, group: 'progress', kind: 'json', includeInBackup: false, merge: 'none', label: { en: 'Rosary in progress', es: 'Rosario en curso' } },
+    { key: PROGRESS_ARCHIVE_KEY, group: 'progress', kind: 'json', includeInBackup: false, merge: 'none', label: { en: 'Unfinished Rosary from an earlier day', es: 'Rosario sin terminar de un día anterior' } },
     { key: 'rosary_session', group: 'progress', kind: 'json', includeInBackup: false, merge: 'none', label: { en: 'Current prayer session', es: 'Sesión de oración actual' } },
     { key: 'last_active_mystery', group: 'progress', kind: 'text', includeInBackup: false, merge: 'none', label: { en: 'Last selected mystery', es: 'Último misterio seleccionado' } },
     { key: 'last_active_date', group: 'progress', kind: 'text', includeInBackup: false, merge: 'none', label: { en: 'Date of the last selected mystery', es: 'Fecha del último misterio seleccionado' } },

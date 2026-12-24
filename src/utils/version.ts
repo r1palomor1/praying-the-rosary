@@ -1,3 +1,5 @@
+import { localISODate } from './dates';
+
 export interface VersionInfo {
     hash: string;
     date: string;
@@ -24,7 +26,7 @@ export async function getVersionInfo(): Promise<VersionInfo> {
         // Fallback for local development
         const fallback: VersionInfo = {
             hash: 'dev',
-            date: new Date().toISOString().split('T')[0],
+            date: localISODate(),
             message: 'Local Development',
             timestamp: new Date().toISOString(),
             environment: 'development'

@@ -1,3 +1,5 @@
+import { localISODate } from './dates';
+
 export interface BackupData {
     timestamp: string;
     version: string;
@@ -74,7 +76,7 @@ export class BackupManager {
         return JSON.stringify(backup, null, 2);
     }
 
-    static downloadBackup(jsonString: string, filename: string = `holy_rosary_backup_${new Date().toISOString().split('T')[0]}.json`) {
+    static downloadBackup(jsonString: string, filename: string = `holy_rosary_backup_${localISODate()}.json`) {
         const blob = new Blob([jsonString], { type: 'application/json' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');

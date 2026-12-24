@@ -179,7 +179,7 @@ describe('when storage is full', () => {
         expect(() => {
             app.savePrayerCompletion('joyful');
             app.saveSacredCompletion();
-            app.savePrayerProgress({ mysteryType: 'joyful', currentStepIndex: 4, date: today(), language: 'en' });
+            app.savePrayerProgress({ mysteryType: 'joyful', currentStepIndex: 4, language: 'en' });
             app.saveSettings(app.getDefaultSettings());
             app.setRosaryStartDate('2025-10-23');
             app.saveReflection({ source: 'Rosary', topic: 't', question: 'q', category: 'Prayer', categoryIcon: '🙏', response: 'r', lang: 'en' });

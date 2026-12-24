@@ -1,6 +1,7 @@
 import { useState, useRef, useCallback, useEffect } from 'react';
 import { SacredPrayerFlowEngine } from '../utils/SacredPrayerFlowEngine';
 import { useApp } from '../context/AppContext';
+import { subscribeToData, dataVersion } from '../data-safety/dataEvents';
 import { loadPrayerProgress, savePrayerProgress, hasValidPrayerProgress } from '../utils/storage';
 
 interface UseSacredPrayersPlaybackOptions {
@@ -26,6 +27,7 @@ export function useSacredPrayersPlayback(options: UseSacredPrayersPlaybackOption
     });
     const isPlayingRef = useRef(false);
     const playbackIdRef = useRef(0);
+    const startedVersionRef = useRef(0);
 
     // Create engine and update when language changes
     const engineRef = useRef(new SacredPrayerFlowEngine(language));
@@ -108,7 +110,6 @@ export function useSacredPrayersPlayback(options: UseSacredPrayersPlaybackOption
         const progress = {
             mysteryType: SACRED_MYSTERY_KEY,
             currentStepIndex: stepIndex,
-            date: new Date().toISOString().split('T')[0],
             language
         };
         savePrayerProgress(progress);
@@ -117,6 +118,8 @@ export function useSacredPrayersPlayback(options: UseSacredPrayersPlaybackOption
     // Recursive playback function
     const playSequence = useCallback((stepIndex: number) => {
         if (!isPlayingRef.current) return;
+        // Also stops after a reset when this screen is no longer open
+        if (startedVersionRef.current !== dataVersion(['progress'])) return;
 
         const currentPlaybackId = playbackIdRef.current;
         const engine = engineRef.current;
@@ -165,6 +168,8 @@ export function useSacredPrayersPlayback(options: UseSacredPrayersPlaybackOption
             const nextStepIndex = stepIndex + 1;
             if (nextStepIndex < engine.getTotalSteps()) {
                 setTimeout(() => {
+                    // Stopped, or started again, during the short wait
+                    if (playbackIdRef.current !== currentPlaybackId) return;
                     playSequence(nextStepIndex);
                 }, 500); // Small delay between prayers
             } else {
@@ -183,6 +188,7 @@ export function useSacredPrayersPlayback(options: UseSacredPrayersPlaybackOption
         const saved = loadPrayerProgress(SACRED_MYSTERY_KEY);
         const latestStepIndex = (saved && hasValidPrayerProgress(SACRED_MYSTERY_KEY)) ? saved.currentStepIndex : 0;
         setCurrentStepIndex(latestStepIndex);
+        startedVersionRef.current = dataVersion(['progress']);
 
         const engine = engineRef.current;
         engine.jumpToStep(latestStepIndex);
@@ -212,6 +218,15 @@ export function useSacredPrayersPlayback(options: UseSacredPrayersPlaybackOption
         saveProgress(currentStepIndex);
         stopAudio();
     }, [stopAudio, saveProgress, currentStepIndex]);
+
+    // After a reset or its Undo: stop, without saving, and show what is stored now
+    useEffect(() => subscribeToData(['progress'], () => {
+        setIsPlaying(false);
+        isPlayingRef.current = false;
+        playbackIdRef.current++;
+        setCurrentSubtitle(null);
+        setCurrentStepIndex(hasValidPrayerProgress(SACRED_MYSTERY_KEY) ? loadPrayerProgress(SACRED_MYSTERY_KEY)?.currentStepIndex ?? 0 : 0);
+    }), []);
 
     // Auto-start if requested
     useEffect(() => {

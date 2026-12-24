@@ -39,7 +39,9 @@ test.describe('R2: the mystery of the day', () => {
 test(`R3: Next goes through all ${STEPS} steps to the completion screen`, async ({ page }) => {
     await startPraying(page);
     for (let step = 0; step < STEPS - 1; step++) {
-        await expect.poll(() => stored(page, PROGRESS), { intervals: [10, 20, 50] }).toMatchObject({ currentStepIndex: step });
+        // Nothing is saved until the person does something (T1.2.3).
+        const saved = step === 0 ? null : expect.objectContaining({ currentStepIndex: step });
+        await expect.poll(() => stored(page, PROGRESS), { intervals: [10, 20, 50] }).toEqual(saved);
         await expect.poll(async () => (await stepOnScreen(page)).title.trim(), { message: `title of step ${step}`, intervals: [10, 20, 50] }).not.toBe('');
         await expect.poll(async () => (await stepOnScreen(page)).text.trim(), { message: `text of step ${step}`, intervals: [10, 20, 50] }).not.toBe('');
         await nextButton(page).click();
@@ -73,8 +75,8 @@ test('R4: leave at step 40, close the tab, reopen: resumes at step 40', async ({
 
 test('R5: leave at 5:50 PM, return at 7:10 PM US Central: still at step 40', async ({ page }) => {
     const { before, reopened } = await leaveAndReturn(page, `${TODAY}T17:50:00-06:00`, `${TODAY}T19:10:00-06:00`);
-    test.fail(true, 'B-01: dates are saved in UTC, so 6 PM Central counts as tomorrow. Fixed in Phase 1.2.');
-    expect(await stepOnScreen(reopened)).toEqual(before);
+    await expect.poll(() => stepOnScreen(reopened)).toEqual(before);
+    expect(await stored(reopened, PROGRESS)).toMatchObject({ currentStepIndex: 40 });
 });
 
 test('R7: quick play from start to finish records the Rosary', async ({ page }) => {

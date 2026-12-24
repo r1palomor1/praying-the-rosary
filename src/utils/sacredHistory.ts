@@ -1,4 +1,5 @@
 import { readJson, writeJson } from '../data-safety/safeStorage';
+import { addDays, diffDays, localISODate } from './dates';
 
 export interface SacredPrayerCompletion {
     date: string; // ISO date format "2025-12-05"
@@ -13,16 +14,6 @@ export interface SacredPrayerStats {
 const STORAGE_KEY = 'sacred_prayer_history';
 
 /**
- * Get local date string in YYYY-MM-DD format (not UTC)
- */
-function getLocalDateString(date: Date = new Date()): string {
-    const year = date.getFullYear();
-    const month = String(date.getMonth() + 1).padStart(2, '0');
-    const day = String(date.getDate()).padStart(2, '0');
-    return `${year}-${month}-${day}`;
-}
-
-/**
  * Get all sacred prayer completions from storage
  */
 export function getSacredPrayerHistory(): SacredPrayerCompletion[] {
@@ -35,7 +26,7 @@ export function getSacredPrayerHistory(): SacredPrayerCompletion[] {
 export function saveSacredCompletion(): void {
     try {
         const history = getSacredPrayerHistory();
-        const today = getLocalDateString();
+        const today = localISODate();
 
         // Check if already completed today
         const alreadyCompleted = history.some(
@@ -63,21 +54,18 @@ export function calculateSacredCurrentStreak(): number {
     const uniqueDates = [...new Set(history.map(c => c.date))].sort().reverse();
 
     let streak = 0;
-    const today = new Date();
-    const todayStr = getLocalDateString(today);
+    const today = localISODate();
 
     // Check if today has a completion
-    const hasCompletedToday = uniqueDates.includes(todayStr);
+    const hasCompletedToday = uniqueDates.includes(today);
 
     // Start counting from today if completed, otherwise from yesterday
-    const currentDate = hasCompletedToday ? new Date() : new Date(today.getTime() - 24 * 60 * 60 * 1000);
+    let checkDate = hasCompletedToday ? today : addDays(today, -1);
 
     for (const date of uniqueDates) {
-        const checkDate = getLocalDateString(currentDate);
-
         if (date === checkDate) {
             streak++;
-            currentDate.setDate(currentDate.getDate() - 1);
+            checkDate = addDays(checkDate, -1);
         } else {
             break;
         }
@@ -99,13 +87,8 @@ export function calculateSacredLongestStreak(): number {
     let currentStreak = 1;
 
     for (let i = 1; i < uniqueDates.length; i++) {
-        const prevDate = new Date(uniqueDates[i - 1]);
-        const currDate = new Date(uniqueDates[i]);
-
         // Check if dates are consecutive
-        const dayDiff = Math.floor((currDate.getTime() - prevDate.getTime()) / (1000 * 60 * 60 * 24));
-
-        if (dayDiff === 1) {
+        if (diffDays(uniqueDates[i - 1], uniqueDates[i]) === 1) {
             currentStreak++;
             longestStreak = Math.max(longestStreak, currentStreak);
         } else {

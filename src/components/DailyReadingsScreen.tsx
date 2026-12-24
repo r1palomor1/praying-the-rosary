@@ -1338,7 +1338,6 @@ export default function DailyReadingsScreen({ onBack }: { onBack: () => void }) 
                 <SettingsModal
                     isOpen={showSettings}
                     onClose={() => setShowSettings(false)}
-                    onResetProgress={() => { }}
                 />
 
                 <AIModal

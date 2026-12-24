@@ -6,7 +6,7 @@ import { LearnMoreModal, type EducationalContent } from './LearnMoreModal';
 import { PrayerFlowEngine } from '../utils/prayerFlowEngine';
 import { sanitizeTextForSpeech } from '../utils/textSanitizer';
 import type { MysteryType } from '../utils/prayerFlowEngine';
-import { savePrayerProgress, loadPrayerProgress, hasValidPrayerProgress, clearPrayerProgress, clearSession } from '../utils/storage';
+import { savePrayerProgress, loadPrayerProgress, hasValidPrayerProgress } from '../utils/storage';
 import { wakeLockManager } from '../utils/wakeLock';
 import educationalDataEs from '../data/es-rosary-educational-content.json';
 import educationalDataEn from '../data/en-rosary-educational-content.json';
@@ -343,12 +343,13 @@ export function MysteryScreen({ onComplete, onBack, startWithContinuous = false 
         return () => clearTimeout(timer);
     }, [currentStep]);
 
-    // Save progress
+    // Save progress, once the person has done something. Opening the screen must not change what is stored.
+    const hasActedRef = useRef(false);
     useEffect(() => {
+        if (!hasActedRef.current) return;
         const progress = {
             mysteryType: currentMysterySet,
             currentStepIndex: flowEngine.getCurrentStepNumber() - 1,
-            date: new Date().toISOString().split('T')[0],
             language
         };
         savePrayerProgress(progress);
@@ -560,7 +561,6 @@ export function MysteryScreen({ onComplete, onBack, startWithContinuous = false 
                     const progress = {
                         mysteryType: currentMysterySet,
                         currentStepIndex: flowEngine.getCurrentStepNumber() - 1,
-                        date: new Date().toISOString().split('T')[0],
                         language
                     };
                     savePrayerProgress(progress);
@@ -577,6 +577,7 @@ export function MysteryScreen({ onComplete, onBack, startWithContinuous = false 
     };
 
     const handleNext = () => {
+        hasActedRef.current = true;
         setContinuousMode(false);
         continuousModeRef.current = false;
         stopAudio();
@@ -587,7 +588,6 @@ export function MysteryScreen({ onComplete, onBack, startWithContinuous = false 
                 const progress = {
                     mysteryType: currentMysterySet,
                     currentStepIndex: flowEngine.getCurrentStepNumber() - 1,
-                    date: new Date().toISOString().split('T')[0],
                     language
                 };
                 savePrayerProgress(progress);
@@ -597,6 +597,7 @@ export function MysteryScreen({ onComplete, onBack, startWithContinuous = false 
     };
 
     const handlePrevious = () => {
+        hasActedRef.current = true;
         setContinuousMode(false);
         continuousModeRef.current = false;
         stopAudio();
@@ -604,13 +605,6 @@ export function MysteryScreen({ onComplete, onBack, startWithContinuous = false 
         if (prevStep) {
             setCurrentStep(prevStep);
         }
-    };
-
-    const handleResetCurrentMystery = () => {
-        // Standardize: Setting's generic Reset now globally clears all partial progress
-        clearPrayerProgress();
-        clearSession();
-        onBack();
     };
 
     // Intentional back: stop audio cleanly before navigating
@@ -631,6 +625,7 @@ export function MysteryScreen({ onComplete, onBack, startWithContinuous = false 
             wakeLockManager.release();
             showToast(language === 'es' ? 'Audio detenido' : 'Audio stopped', 'info');
         } else {
+            hasActedRef.current = true;
             showToast(language === 'es' ? 'Modo continuo activado' : 'Continuous mode enabled', 'success');
             setContinuousMode(true);
             continuousModeRef.current = true;
@@ -787,7 +782,6 @@ export function MysteryScreen({ onComplete, onBack, startWithContinuous = false 
             <SettingsModal
                 isOpen={showSettings}
                 onClose={() => setShowSettings(false)}
-                onResetProgress={handleResetCurrentMystery}
                 currentMysteryName={flowEngine.getMysteryName()}
             />
 

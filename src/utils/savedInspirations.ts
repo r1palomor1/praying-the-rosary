@@ -4,6 +4,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { readJson, writeJson } from '../data-safety/safeStorage';
+import { localISODate } from './dates';
 
 const STORAGE_KEY = 'sermonAI_saved_sermons';
 
@@ -61,7 +62,7 @@ export function saveInspiration(item: Omit<SavedInspiration, 'id' | 'date'>): Sa
         ...item,
         id: now.toString(),
         timestamp: now,
-        date: new Date().toISOString().split('T')[0],
+        date: localISODate(),
         lang: item.lang || 'en',
     };
     inspirations.unshift(newItem); // newest first

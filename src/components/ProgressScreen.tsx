@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { getMysteryForDate } from '../utils/prayerHistory';
+import { localISODate } from '../utils/dates';
 import { getAvailableYears, getEnhancedYTDStats, isYearEndArchiveView } from '../utils/yearlyHistory';
 import { BottomNav } from './BottomNav';
 import { useNavigationHandler } from '../hooks/useNavigationHandler';
@@ -117,7 +118,7 @@ export function ProgressScreen({ onNavigateHome, onNavigateToMysteries, onNaviga
         // Days of the month
         for (let day = 1; day <= daysInMonth; day++) {
             const date = new Date(currentYear, currentMonth, day);
-            const dateStr = date.toISOString().split('T')[0];
+            const dateStr = localISODate(date);
             const mysteryType = getMysteryForDate(dateStr);
 
             // Use local date comparison to avoid timezone issues

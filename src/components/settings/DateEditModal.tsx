@@ -1,6 +1,7 @@
 
 import { X, Calendar } from 'lucide-react';
 import { useState, useEffect } from 'react';
+import { localISODate } from '../../utils/dates';
 
 interface DateEditModalProps {
     isOpen: boolean;
@@ -94,7 +95,7 @@ export function DateEditModal({
 
     // Helper to get Today
     const getToday = () => {
-        return new Date().toISOString().split('T')[0];
+        return localISODate();
     };
 
     return (

@@ -5,7 +5,7 @@ import { useToast } from '../context/ToastContext';
 import { SettingsModalV2 as SettingsModal } from './settings/SettingsModalV2';
 import { SacredProgressModal } from './SacredProgressModal';
 import { SacredPrayerFlowEngine } from '../utils/SacredPrayerFlowEngine';
-import { savePrayerProgress, loadPrayerProgress, hasValidPrayerProgress, clearPrayerProgress, clearSession } from '../utils/storage';
+import { savePrayerProgress, loadPrayerProgress, hasValidPrayerProgress, clearPrayerProgress } from '../utils/storage';
 import { wakeLockManager } from '../utils/wakeLock';
 
 import { sanitizeTextForSpeech } from '../utils/textSanitizer';
@@ -180,13 +180,13 @@ export default function SacredPrayersScreen({ onComplete, onBack, startWithConti
         return () => clearTimeout(timer);
     }, [currentStep]);
 
-    // Save progress
+    // Save progress, once the person has done something. Opening the screen must not change what is stored.
+    const hasActedRef = useRef(false);
     useEffect(() => {
-        if (!currentStep) return;
+        if (!currentStep || !hasActedRef.current) return;
         const progress = {
             mysteryType: sacredMysteryKey,
             currentStepIndex: flowEngine.getCurrentStepNumber() - 1,
-            date: new Date().toISOString().split('T')[0],
             language
         };
         savePrayerProgress(progress);
@@ -317,6 +317,7 @@ export default function SacredPrayersScreen({ onComplete, onBack, startWithConti
             wakeLockManager.release();
             showToast(language === 'es' ? 'Audio detenido' : 'Audio stopped', 'info');
         } else {
+            hasActedRef.current = true;
             showToast(language === 'es' ? 'Modo continuo activado' : 'Continuous mode enabled', 'success');
             setContinuousMode(true);
             continuousModeRef.current = true;
@@ -327,6 +328,7 @@ export default function SacredPrayersScreen({ onComplete, onBack, startWithConti
     };
 
     const handleNext = () => {
+        hasActedRef.current = true;
         setContinuousMode(false);
         continuousModeRef.current = false;
         playbackIdRef.current++;
@@ -343,6 +345,7 @@ export default function SacredPrayersScreen({ onComplete, onBack, startWithConti
     };
 
     const handlePrevious = () => {
+        hasActedRef.current = true;
         setContinuousMode(false);
         continuousModeRef.current = false;
         playbackIdRef.current++;
@@ -360,12 +363,6 @@ export default function SacredPrayersScreen({ onComplete, onBack, startWithConti
         playbackIdRef.current++;
         stopAudio();
         onBack();
-    };
-
-    const handleReset = () => {
-        clearPrayerProgress();
-        clearSession();
-        window.location.reload();
     };
 
     // --- Render Helpers ---
@@ -616,7 +613,6 @@ export default function SacredPrayersScreen({ onComplete, onBack, startWithConti
             <SettingsModal
                 isOpen={showSettings}
                 onClose={() => setShowSettings(false)}
-                onResetProgress={handleReset}
             />
 
             {showProgress && (

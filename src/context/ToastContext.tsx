@@ -11,10 +11,17 @@ interface Toast {
     message: string;
     type: ToastType;
     isExiting?: boolean;
+    action?: ToastAction;
+}
+
+/** A button in the message, such as Undo. Tapping it also closes the message. */
+export interface ToastAction {
+    label: string;
+    onClick: () => void;
 }
 
 interface ToastContextType {
-    showToast: (message: string, type?: ToastType, durationMs?: number) => void;
+    showToast: (message: string, type?: ToastType, durationMs?: number, action?: ToastAction) => void;
 }
 
 const ToastContext = createContext<ToastContextType | undefined>(undefined);
@@ -54,9 +61,9 @@ export const ToastProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         setToasts((prev) => prev.filter((toast) => toast.id !== id));
     }, []);
 
-    const showToast = useCallback((message: string, type: ToastType = 'info', durationMs: number = 2000) => {
+    const showToast = useCallback((message: string, type: ToastType = 'info', durationMs: number = 2000, action?: ToastAction) => {
         const id = toastIdCounter.current++;
-        const newToast: Toast = { id, message, type };
+        const newToast: Toast = { id, message, type, action };
 
         setToasts((prev) => [...prev, newToast]);
 
@@ -80,12 +87,24 @@ export const ToastProvider: React.FC<{ children: ReactNode }> = ({ children }) =
                 {toasts.map((toast) => (
                     <div
                         key={toast.id}
-                        className={`toast-message ${toast.type} ${toast.isExiting ? 'toast-exit' : ''}`}
+                        className={`toast-message ${toast.type} ${toast.action ? 'toast-with-action' : ''} ${toast.isExiting ? 'toast-exit' : ''}`}
+                        role={toast.action && 'status'}
                     >
                         <div className="toast-icon">
                             {toast.type === 'success' ? <Check size={16} /> : <Info size={16} />}
                         </div>
                         {toast.message}
+                        {toast.action && (
+                            <button
+                                className="toast-action"
+                                onClick={() => {
+                                    toast.action?.onClick();
+                                    removeToast(toast.id);
+                                }}
+                            >
+                                {toast.action.label}
+                            </button>
+                        )}
                     </div>
                 ))}
             </div>

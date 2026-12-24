@@ -1,3 +1,5 @@
+import { localISODate } from './dates';
+
 
 // Interface matching our API response
 export interface LiturgicalCelebration {
@@ -84,7 +86,7 @@ export function getFallbackLiturgicalData(date: Date, language: string): Liturgi
     const pentecost = new Date(easter);
     pentecost.setDate(easter.getDate() + 49);
 
-    const dateStr = date.toISOString().split('T')[0];
+    const dateStr = localISODate(date);
     const dayOfWeek = date.toLocaleDateString(language === 'es' ? 'es-ES' : 'en-US', { weekday: 'long' });
 
     let season = 'ordinary_time';

@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
 import { Info, Bug } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
-import { clearPrayerProgress, clearSession as clearLocalStorageSession } from '../../utils/storage';
+import { useToast } from '../../context/ToastContext';
+import { resetInProgressPrayers } from '../../services/resetProgress';
 import { getVersionInfo, formatDateTime, type VersionInfo } from '../../utils/version';
 import { getRosaryStartDate, setRosaryStartDate, getSacredStartDate, setSacredStartDate, getBibleStartDate, setBibleStartDate } from '../../utils/progressSettings';
 import { VersionModal } from '../VersionModal';
@@ -20,12 +21,12 @@ import './SettingsV2.css';
 interface SettingsModalV2Props {
     isOpen: boolean;
     onClose: () => void;
-    onResetProgress?: () => void;
     currentMysteryName?: string; // Optional, for compatibility
 }
 
-export function SettingsModalV2({ isOpen, onClose, onResetProgress, currentMysteryName: _currentMysteryName }: SettingsModalV2Props) {
+export function SettingsModalV2({ isOpen, onClose, currentMysteryName: _currentMysteryName }: SettingsModalV2Props) {
     const { language, setLanguage, speechRate, setSpeechRate, fontSize, setFontSize, setDebugOpen } = useApp();
+    const { showToast } = useToast();
     const [versionInfo, setVersionInfo] = useState<VersionInfo | null>(null);
     const [rosaryStartDate, setRosaryStartDateState] = useState<string>('');
     const [sacredStartDate, setSacredStartDateState] = useState<string>('');
@@ -75,6 +76,8 @@ export function SettingsModalV2({ isOpen, onClose, onResetProgress, currentMyste
             general: 'General',
             language: 'Language',
             clearProgress: 'Reset Rosary & Sacred Prayers',
+            progressReset: 'Progress reset. Your history is safe.',
+            undo: 'Undo',
             resetOptions: 'Data & Reset Options',
             display: 'Display',
             audio: 'Audio',
@@ -98,6 +101,8 @@ export function SettingsModalV2({ isOpen, onClose, onResetProgress, currentMyste
             general: 'General',
             language: 'Idioma',
             clearProgress: 'Restablecer Rosario y Oraciones',
+            progressReset: 'Progreso restablecido. Tu historial está a salvo.',
+            undo: 'Deshacer',
             resetOptions: 'Opciones de Datos',
             display: 'Pantalla',
             audio: 'Audio',
@@ -143,14 +148,10 @@ export function SettingsModalV2({ isOpen, onClose, onResetProgress, currentMyste
             return;
         }
 
-        if (onResetProgress) {
-            onResetProgress();
-        } else {
-            clearPrayerProgress();
-            clearLocalStorageSession();
-        }
+        const undo = resetInProgressPrayers();
         setShowConfirmReset(false);
         onClose();
+        showToast(t.progressReset, 'success', 10000, { label: t.undo, onClick: undo });
     };
 
     const handleResetBibleClick = () => {

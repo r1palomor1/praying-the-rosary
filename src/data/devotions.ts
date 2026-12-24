@@ -1,4 +1,5 @@
 import type { Language } from '../types';
+import { diffDays, localISODate } from '../utils/dates';
 
 export interface Devotion {
     id: string;
@@ -62,6 +63,7 @@ export const dailyDevotions: Devotion[] = [
 
 // Helper function to get today's devotion (can be randomized or date-based)
 export function getTodaysDevotion(): Devotion {
-    const dayOfYear = Math.floor((Date.now() - new Date(new Date().getFullYear(), 0, 0).getTime()) / 86400000);
+    const today = localISODate();
+    const dayOfYear = diffDays(`${today.slice(0, 4)}-01-01`, today) + 1;
     return dailyDevotions[dayOfYear % dailyDevotions.length];
 }

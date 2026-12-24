@@ -5,10 +5,16 @@
 import { useState, useEffect, lazy, Suspense } from 'react';
 import { AppProvider, useApp } from './context/AppContext';
 import { LanguageSelector } from './components/LanguageSelector';
-import { loadPrayerProgress, hasValidPrayerProgress, savePrayerProgress, clearPrayerProgress } from './utils/storage';
+import { loadPrayerProgress, hasValidPrayerProgress, savePrayerProgress } from './utils/storage';
+import { subscribeToData, useDataVersion } from './data-safety/dataEvents';
+import { getBiblePlaying } from './hooks/useBiblePlayback';
+import { getDailyReadingsPlaying } from './hooks/useDailyReadingsPlayback';
 import { PrayerFlowEngine } from './utils/prayerFlowEngine';
 import { SacredPrayerFlowEngine } from './utils/SacredPrayerFlowEngine';
 import { cleanupPrayerHistory } from './utils/cleanupHistory';
+import { getTodaysMystery } from './utils/mysterySelector';
+import { continueUnfinishedRosary, declineUnfinishedRosary, isCarriedOver, type UnfinishedRosary } from './utils/unfinishedRosary';
+import type { MysterySetType } from './types';
 
 // Lazy load screen components for code splitting
 const HomeScreen = lazy(() => import('./components/HomeScreen'));
@@ -30,7 +36,7 @@ import './styles/index.css';
 type AppScreen = 'language' | 'home' | 'mysteries' | 'prayers' | 'prayer' | 'complete' | 'progress' | 'prayer-selection' | 'sacred-prayers' | 'sacred-complete' | 'daily-readings' | 'bible-in-year' | 'inspiration-ai';
 
 function AppContent() {
-  const { language, clearSession, completeSession, currentMysterySet } = useApp();
+  const { language, clearSession, completeSession, currentMysterySet, setCurrentMysterySet, startNewSession, isPlaying, stopAudio } = useApp();
   const [currentScreen, setCurrentScreen] = useState<AppScreen>('home');
   const [inspirationAIDate, setInspirationAIDate] = useState<Date | undefined>(undefined);
 
@@ -65,12 +71,21 @@ function AppContent() {
     }
   }, [language, hasSelectedLanguage]);
 
-  const handleStartPrayer = () => {
+  // Prayers in progress were reset or brought back: the prayer screens open again at what is stored now
+  const progressVersion = useDataVersion(['progress']);
+  useEffect(() => subscribeToData(['progress'], () => {
+    setStartWithContinuous(false);
+    // The audio of a reading is not part of the Rosary or Sacred Prayers
+    if (isPlaying && !getBiblePlaying() && !getDailyReadingsPlaying()) stopAudio();
+  }), [isPlaying, stopAudio]);
+
+  // The mystery is given by the caller: one chosen a moment ago is not in `currentMysterySet` yet.
+  const startMystery = (mysteryType: MysterySetType) => {
     // Check if today's rosary is already complete before starting
-    const savedProgress = loadPrayerProgress(currentMysterySet);
-    if (savedProgress && hasValidPrayerProgress(currentMysterySet)) {
+    const savedProgress = loadPrayerProgress(mysteryType);
+    if (savedProgress && hasValidPrayerProgress(mysteryType)) {
       // Create temporary engine to check progress
-      const engine = new PrayerFlowEngine(currentMysterySet, language);
+      const engine = new PrayerFlowEngine(mysteryType, language);
       engine.jumpToStep(savedProgress.currentStepIndex);
       const progress = engine.getProgress();
 
@@ -85,6 +100,24 @@ function AppContent() {
     // Not complete - proceed to prayer screen
     setStartWithContinuous(false);
     setCurrentScreen('prayer');
+  };
+
+  const handleStartPrayer = () => startMystery(currentMysterySet);
+
+  const handleContinueUnfinished = (unfinished: UnfinishedRosary) => {
+    stopAudio();
+    clearSession();
+    continueUnfinishedRosary(unfinished, language);
+    setCurrentMysterySet(unfinished.mysteryType);
+    startMystery(unfinished.mysteryType);
+  };
+
+  const handleStartTodaysRosary = (unfinished: UnfinishedRosary) => {
+    stopAudio();
+    declineUnfinishedRosary(unfinished);
+    const todaysMystery = getTodaysMystery();
+    startNewSession(todaysMystery);
+    startMystery(todaysMystery);
   };
 
   const handleStartPrayerWithContinuous = () => {
@@ -135,12 +168,10 @@ function AppContent() {
     // Save prayer progress at final step so Mysteries tab shows completion
     const flowEngine = new PrayerFlowEngine(currentMysterySet, language);
     const totalSteps = flowEngine.getTotalSteps();
-    const today = new Date().toISOString().split('T')[0]; // YYYY-MM-DD format
 
     savePrayerProgress({
       mysteryType: currentMysterySet,
       currentStepIndex: totalSteps - 1, // Last step
-      date: today,
       language: language
     });
 
@@ -173,14 +204,12 @@ function AppContent() {
   const handleBackToHome = () => {
     clearSession();
     localStorage.removeItem('continuous_mode_active'); // Clear continuous mode flag
+    // After last night's Rosary, Home shows the one of today again
+    if (isCarriedOver(currentMysterySet)) setCurrentMysterySet(getTodaysMystery());
     setCurrentScreen('home');
   };
 
-  const handleRestart = () => {
-    clearSession();
-    localStorage.removeItem('continuous_mode_active'); // Clear continuous mode flag
-    setCurrentScreen('home');
-  };
+  const handleRestart = handleBackToHome;
 
   const handleNavigateToMysteries = () => {
     setCurrentScreen('mysteries');
@@ -222,13 +251,6 @@ function AppContent() {
     setCurrentScreen('sacred-complete');
   };
 
-  const handleResetProgress = () => {
-    clearPrayerProgress(); // Clear all partial progress up to 99%
-    clearSession();
-    localStorage.removeItem('sacred_last_completed');
-    // This will reset both Rosary and Sacred Prayers progress
-  };
-
   return (
     <div className="app-container">
       {currentScreen === 'language' && <LanguageSelector />}
@@ -237,6 +259,8 @@ function AppContent() {
           <HomeScreen
             onStartPrayer={handleStartPrayer}
             onStartPrayerWithContinuous={handleStartPrayerWithContinuous}
+            onContinueUnfinished={handleContinueUnfinished}
+            onStartTodays={handleStartTodaysRosary}
             onNavigateToMysteries={handleNavigateToMysteries}
             onNavigateToPrayers={handleNavigateToPrayers}
             onNavigateToProgress={handleNavigateToProgress}
@@ -247,7 +271,7 @@ function AppContent() {
           <MysteriesScreen
             onNavigateHome={handleNavigateToHome}
             onNavigateToPrayers={handleNavigateToPrayers}
-            onStartPrayer={handleStartPrayer}
+            onStartPrayer={startMystery}
           />
         )}
         {currentScreen === 'prayers' && (
@@ -268,6 +292,7 @@ function AppContent() {
         )}
         {currentScreen === 'prayer' && (
           <MysteryScreen
+            key={progressVersion}
             onComplete={handleCompletePrayer}
             onBack={handleBackToHome}
             startWithContinuous={startWithContinuous}
@@ -288,11 +313,11 @@ function AppContent() {
               setInspirationAIDate(undefined);
               setCurrentScreen('inspiration-ai');
             }}
-            onResetProgress={handleResetProgress}
           />
         )}
         {currentScreen === 'sacred-prayers' && (
           <SacredPrayersScreen
+            key={progressVersion}
             onComplete={handleCompleteSacredPrayers}
             onBack={handleBackToSelection}
             startWithContinuous={startWithContinuous}

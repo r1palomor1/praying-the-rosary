@@ -19,5 +19,15 @@ export default defineConfig([
       ecmaVersion: 2020,
       globals: globals.browser,
     },
+    rules: {
+      'no-restricted-syntax': ['error', {
+        selector: "CallExpression[callee.property.name=/^(split|slice)$/][callee.object.callee.property.name='toISOString']",
+        message: 'This is the day in UTC, which is tomorrow in the evening in America. Use localISODate() from src/utils/dates.ts.',
+      }],
+    },
+  },
+  {
+    files: ['src/utils/dates.ts'],
+    rules: { 'no-restricted-syntax': 'off' },
   },
 ])

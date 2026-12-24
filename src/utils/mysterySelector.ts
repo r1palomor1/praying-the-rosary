@@ -63,9 +63,3 @@ export function getFormattedDate(locale: string = 'en-US'): string {
     });
 }
 
-/**
- * Get ISO date string (for storage)
- */
-export function getISODate(): string {
-    return new Date().toISOString().split('T')[0];
-}

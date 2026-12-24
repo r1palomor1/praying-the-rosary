@@ -77,6 +77,9 @@ for (const [language, message] of [
             await page.getByRole('button', { name: /^Language/ }).click();
             await page.getByRole('button', { name: 'CERRAR' }).click();
         }
+        // Nothing is saved until the person does something (T1.2.3), so go one step first.
+        await page.getByRole('button', { name: language === 'Spanish' ? 'Siguiente' : 'Next', exact: true }).click();
+        await expect.poll(() => stored(page, 'rosary_prayer_progress_glorious')).toMatchObject({ currentStepIndex: 1 });
         const step = (await stored(page, 'rosary_prayer_progress_glorious')).currentStepIndex;
         const textBefore = await stepOnScreen(page);
         await page.evaluate(() => {

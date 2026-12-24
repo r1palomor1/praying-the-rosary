@@ -1,5 +1,6 @@
 import { getPrayerHistory, type PrayerCompletion } from './prayerHistory';
 import { getSacredPrayerHistory, type SacredPrayerCompletion } from './sacredHistory';
+import { addDays, daysInYear, diffDays, localISODate } from './dates';
 import { getRosaryStartDate, getSacredStartDate, calculateYTDGoal, calculateMTDGoal, calculateDayOfYearFromStart } from './progressSettings';
 
 /**
@@ -31,16 +32,6 @@ export interface YearlyArchive {
         glorious: number;
         luminous: number;
     };
-}
-
-/**
- * Get local date string in YYYY-MM-DD format
- */
-function getLocalDateString(date: Date = new Date()): string {
-    const year = date.getFullYear();
-    const month = String(date.getMonth() + 1).padStart(2, '0');
-    const day = String(date.getDate()).padStart(2, '0');
-    return `${year}-${month}-${day}`;
 }
 
 /**
@@ -91,7 +82,7 @@ export function calculateStreakUpToDate(endDate: Date, type: 'rosary' | 'sacred'
     const history = type === 'rosary' ? getPrayerHistory() : getSacredPrayerHistory();
     if (history.length === 0) return 0;
 
-    const endDateStr = getLocalDateString(endDate);
+    const endDateStr = localISODate(endDate);
     const yearToUse = year ?? endDate.getFullYear();
     const yearStart = `${yearToUse}-01-01`;
 
@@ -104,19 +95,17 @@ export function calculateStreakUpToDate(endDate: Date, type: 'rosary' | 'sacred'
     if (relevantDates.length === 0) return 0;
 
     let streak = 0;
-    const currentDate = new Date(endDate);
+    let checkDate = endDateStr;
 
     // Check if endDate has a completion
     const hasCompletedOnEndDate = relevantDates.includes(endDateStr);
 
     if (!hasCompletedOnEndDate) {
         // Start from the day before
-        currentDate.setDate(currentDate.getDate() - 1);
+        checkDate = addDays(checkDate, -1);
     }
 
     for (const date of relevantDates) {
-        const checkDate = getLocalDateString(currentDate);
-
         // Stop if we go before the year start
         if (checkDate < yearStart) {
             break;
@@ -124,7 +113,7 @@ export function calculateStreakUpToDate(endDate: Date, type: 'rosary' | 'sacred'
 
         if (date === checkDate) {
             streak++;
-            currentDate.setDate(currentDate.getDate() - 1);
+            checkDate = addDays(checkDate, -1);
         } else {
             break;
         }
@@ -140,8 +129,8 @@ export function calculateBestStreakInRange(startDate: Date, endDate: Date, type:
     const history = type === 'rosary' ? getPrayerHistory() : getSacredPrayerHistory();
     if (history.length === 0) return 0;
 
-    const startDateStr = getLocalDateString(startDate);
-    const endDateStr = getLocalDateString(endDate);
+    const startDateStr = localISODate(startDate);
+    const endDateStr = localISODate(endDate);
 
     // Get unique dates within range
     const uniqueDates = [...new Set(history.map(c => c.date))]
@@ -154,12 +143,7 @@ export function calculateBestStreakInRange(startDate: Date, endDate: Date, type:
     let currentStreak = 1;
 
     for (let i = 1; i < uniqueDates.length; i++) {
-        const prevDate = new Date(uniqueDates[i - 1]);
-        const currDate = new Date(uniqueDates[i]);
-
-        const dayDiff = Math.floor((currDate.getTime() - prevDate.getTime()) / (1000 * 60 * 60 * 24));
-
-        if (dayDiff === 1) {
+        if (diffDays(uniqueDates[i - 1], uniqueDates[i]) === 1) {
             currentStreak++;
             longestStreak = Math.max(longestStreak, currentStreak);
         } else {
@@ -313,12 +297,7 @@ export function calculateMTDBestStreak(year: number, month: number, type: 'rosar
     let currentStreak = 1;
 
     for (let i = 1; i < uniqueDates.length; i++) {
-        const prevDate = new Date(uniqueDates[i - 1] + 'T00:00:00');
-        const currDate = new Date(uniqueDates[i] + 'T00:00:00');
-
-        const dayDiff = Math.floor((currDate.getTime() - prevDate.getTime()) / (1000 * 60 * 60 * 24));
-
-        if (dayDiff === 1) {
+        if (diffDays(uniqueDates[i - 1], uniqueDates[i]) === 1) {
             currentStreak++;
             longestStreak = Math.max(longestStreak, currentStreak);
         } else {
@@ -347,14 +326,7 @@ export function getYearOverYearComparison(year: number, month: number, type: 'ro
  * Get days in a specific year (accounting for leap years)
  */
 export function getDaysInYear(year: number): number {
-    return isLeapYear(year) ? 366 : 365;
-}
-
-/**
- * Check if a year is a leap year
- */
-function isLeapYear(year: number): boolean {
-    return (year % 4 === 0 && year % 100 !== 0) || (year % 400 === 0);
+    return daysInYear(year);
 }
 
 /**
@@ -368,10 +340,7 @@ export function getDaysInMonth(year: number, month: number): number {
  * Get day of year (1-365/366)
  */
 export function getDayOfYear(date: Date): number {
-    const start = new Date(date.getFullYear(), 0, 0);
-    const diff = date.getTime() - start.getTime();
-    const oneDay = 1000 * 60 * 60 * 24;
-    return Math.floor(diff / oneDay);
+    return diffDays(`${date.getFullYear()}-01-01`, localISODate(date)) + 1;
 }
 
 /**
