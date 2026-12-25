@@ -1857,14 +1857,14 @@ Tick a task only when its "Done when" is met. Tick a phase only when its exit ch
 
 ### Phase 2.1 — Correctness
 
-- [ ] **T2.1.1** Count every finished Rosary · Fix
-- [ ] **T2.1.2** Let people repair their calendar · Enhance
-- [ ] **T2.1.3** One playback engine for the prayer screen and quick play · Change
-- [ ] **T2.1.4** One owner for the speaker · Fix
-- [ ] **T2.1.5** Fix the dead and misleading controls · Fix
-- [ ] **T2.1.6** Fix cut-off buttons and small targets · Fix
-- [ ] **T2.1.7** Translate the last English strings · Fix
-- [ ] **Phase 2.1 exit check passed and confirmed by the owner**
+- [x] **T2.1.1** Count every finished Rosary · Fix
+- [x] **T2.1.2** Let people repair their calendar · Enhance
+- [x] **T2.1.3** One playback engine for the prayer screen and quick play · Change
+- [x] **T2.1.4** One owner for the speaker · Fix
+- [x] **T2.1.5** Fix the dead and misleading controls · Fix
+- [x] **T2.1.6** Fix cut-off buttons and small targets · Fix
+- [x] **T2.1.7** Translate the last English strings · Fix
+- [x] **Phase 2.1 exit check passed and confirmed by the owner**
 
 ### Phase 2.2 — Studio audio
 
