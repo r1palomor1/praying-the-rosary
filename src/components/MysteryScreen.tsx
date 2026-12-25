@@ -10,6 +10,7 @@ import { useBackToClose } from '../navigation/useBack';
 import type { Language, MysterySetType } from '../types';
 import { isDebugMode } from '../utils/debugMode';
 import { PrayerFlowEngine, type PrayerStep } from '../utils/prayerFlowEngine';
+import { showInTheMiddle } from '../utils/scrolling';
 import { getSentences } from '../utils/sentences';
 import { CinematicMysteryView } from './CinematicMysteryView';
 import { ClassicMysteryView } from './ClassicMysteryView';
@@ -65,10 +66,10 @@ interface MysteryScreenProps {
 
 /** Shows and controls the prayer session. The audio itself goes on when this screen is left. */
 export function MysteryScreen({ onComplete, onBack, startWithContinuous = false }: MysteryScreenProps) {
-    const { language, currentMysterySet, mysteryLayout, setMysteryLayout } = useApp();
+    const { language, currentMysterySet, mysteryLayout, setMysteryLayout, announcement } = useApp();
     const { showToast } = useToast();
     const session = usePrayerSession();
-    const { prayerId, stepIndex, status, phraseIndex, part } = useSessionState();
+    const { prayerId, stepIndex, status, phraseIndex, part, isRecorded, spoken } = useSessionState();
     const isReady = prayerId === currentMysterySet;
     const isPlaying = isReady && status === 'playing';
     const isFinished = isReady && status === 'complete';
@@ -115,9 +116,9 @@ export function MysteryScreen({ onComplete, onBack, startWithContinuous = false 
     useEffect(() => { onCompleteRef.current = onComplete; });
     useEffect(() => { if (isFinished) onCompleteRef.current(); }, [isFinished]);
 
-    // The voice stops when the phone is locked or another app is opened from here
+    // The voice of the phone stops when the phone is locked or another app is opened from here. A recording goes on.
     useEffect(() => {
-        const pauseWhenHidden = () => { if (document.hidden) session.pause(); };
+        const pauseWhenHidden = () => { if (document.hidden && !session.getState().isRecorded) session.pause(); };
         document.addEventListener('visibilitychange', pauseWhenHidden);
         return () => document.removeEventListener('visibilitychange', pauseWhenHidden);
     }, [session]);
@@ -228,8 +229,10 @@ export function MysteryScreen({ onComplete, onBack, startWithContinuous = false 
         localStorage.setItem('rosary_highlight_preference', JSON.stringify(userDisabledHighlighting));
     }, [userDisabledHighlighting]);
 
-    const spokenBefore = step.type === 'decade_announcement' ? `${step.title} ${language === 'es' ? 'Reflexión' : 'Reflection'}` : '';
-    const spokenSentence = useSpokenSentence(isSpeaking, `${stepIndex}/${phraseIndex}`, step.text, phrase, spokenBefore);
+    // An announced mystery is shown in parts, and each part is a text of its own
+    const spokenPart = isSpeaking ? phrase?.part : undefined;
+    const spokenText = spokenPart ? phrase?.text ?? '' : step.text;
+    const spokenSentence = useSpokenSentence(isSpeaking, `${stepIndex}/${phraseIndex}`, spokenText, phrase, isRecorded, spoken);
 
     // The litany appears row by row while it is said. Someone who prays it without audio sees all of it.
     const [hasSpoken, setHasSpoken] = useState(session.isPlaying);
@@ -238,13 +241,22 @@ export function MysteryScreen({ onComplete, onBack, startWithContinuous = false 
     const isPartlySaid = isSpeaking || (hasSpoken && phraseIndex > 0);
     const rowsToShow = isPartlySaid ? (phrase?.row ?? -1) + 1 : litanyRows(step).length;
     const revealedRows = Array.from({ length: rowsToShow }, (_, row) => row);
+    // Only a recording tells exactly what is heard. With the voice of the phone the whole row is marked.
+    const heardInLitany = spokenRow >= 0 && isRecorded && highlightingEnabled && phrase ? { voice: phrase.voice, part: spoken } : null;
     useEffect(() => {
         if (spokenRow < 0) return;
         const timer = setTimeout(() => {
-            document.querySelectorAll('.litany-row-new')[spokenRow]?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            const row = document.querySelectorAll<HTMLElement>('.litany-row-new')[spokenRow];
+            // The closing prayer is one long row
+            const isLong = row?.offsetHeight > window.innerHeight / 3;
+            showInTheMiddle((isLong && row.querySelector('.highlighted-sentence')) || row);
         }, 100);
         return () => clearTimeout(timer);
-    }, [spokenRow]);
+    }, [spokenRow, heardInLitany?.part?.from]);
+
+    useEffect(() => {
+        if (spokenSentence.first >= 0) showInTheMiddle(document.querySelector('.highlighted-sentence'));
+    }, [spokenSentence.first, stepIndex, phraseIndex]);
 
     const renderTextWithHighlighting = (text: string, sentenceOffset: number = 0) => {
         if (!text) return text;
@@ -254,7 +266,7 @@ export function MysteryScreen({ onComplete, onBack, startWithContinuous = false 
             const sentences = getSentences(text);
             if (sentences && sentences.length > 0) {
                 return sentences.map((sentence, idx) => (
-                    <span key={idx} className={(idx + sentenceOffset) === spokenSentence ? "highlighted-sentence" : ""}>
+                    <span key={idx} className={idx + sentenceOffset >= spokenSentence.first && idx + sentenceOffset <= spokenSentence.last ? "highlighted-sentence" : ""}>
                         {sentence}
                     </span>
                 ));
@@ -326,6 +338,9 @@ export function MysteryScreen({ onComplete, onBack, startWithContinuous = false 
             revealedRows={revealedRows}
             announceFruitDuringDecades={announceFruitDuringDecades}
             onAnnounceFruitToggle={handleAnnounceFruitToggle}
+            announcement={announcement}
+            spokenPart={spokenPart ?? 'title'}
+            heardInLitany={heardInLitany}
         />
     ) : (
         <div className="mystery-screen-content" ref={contentRef}>
@@ -340,6 +355,9 @@ export function MysteryScreen({ onComplete, onBack, startWithContinuous = false 
                 revealedRows={revealedRows}
                 announceFruitDuringDecades={announceFruitDuringDecades}
                 onAnnounceFruitToggle={handleAnnounceFruitToggle}
+                announcement={announcement}
+                spokenPart={spokenPart ?? 'title'}
+                heardInLitany={heardInLitany}
             />
         </div>
     );

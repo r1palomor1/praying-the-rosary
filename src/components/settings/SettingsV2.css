@@ -396,6 +396,10 @@
     padding: 1rem;
 }
 
+.settings-announcement-card {
+    margin-top: 0.75rem;
+}
+
 .settings-audio-header {
     display: flex;
     justify-content: space-between;
@@ -604,6 +608,15 @@
     background-color: rgba(168, 125, 62, 0.2);
     color: var(--settings-primary);
     font-weight: 600;
+}
+
+.settings-picker-option .settings-item-text {
+    text-align: left;
+}
+
+.settings-picker-option .settings-item-desc {
+    font-size: 0.8125rem;
+    font-weight: 400;
 }
 
 .settings-picker-check {

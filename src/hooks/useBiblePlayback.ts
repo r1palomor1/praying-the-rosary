@@ -9,6 +9,7 @@ import { fetchJson } from '../utils/fetchJson';
 import { getLiturgicalColorHex } from '../utils/liturgicalCalendar';
 import { useLiturgicalDay } from './useLiturgicalDay';
 import { useTextOnDemand } from './useTextOnDemand';
+import { useScreenOn } from '../utils/wakeLock';
 
 // ─── Module-level state (survives React component lifecycle / navigation) ────
 let _isPlaying = false;
@@ -187,32 +188,7 @@ export function useBiblePlayback(
     );
     const readings = text ?? NO_READINGS;
 
-    // Wake Lock: Keep screen on during playback
-    useEffect(() => {
-        let wakeLock: any = null;
-
-        const requestWakeLock = async () => {
-            if ('wakeLock' in navigator) {
-                try {
-                    // @ts-ignore - Navigator type might not include wakeLock yet
-                    wakeLock = await navigator.wakeLock.request('screen');
-                } catch (err) {
-                    console.log('Wake Lock denied/error:', err);
-                }
-            }
-        };
-
-        if (isPlaying) {
-            requestWakeLock();
-        }
-
-        return () => {
-            if (wakeLock) {
-                wakeLock.release().catch(console.error);
-                wakeLock = null;
-            }
-        };
-    }, [isPlaying]);
+    useScreenOn(isPlaying);
 
     // Replaced chunkText and parseChapters with imported unifed versions
 

@@ -58,5 +58,5 @@ test('Spanish, speed, text size and what this version does not know survive relo
     await page.getByRole('button', { name: 'Ajustes', exact: true }).click();
     await page.locator('.settings-modal-v2').last().getByRole('button', { name: /^Idioma/ }).click();
     await expect(page.getByRole('heading', { name: 'CHOOSE PRAYER' })).toBeAttached();
-    expect(await stored(page, 'rosary_settings')).toEqual({ ...JSON.parse(settings), language: 'en' });
+    expect(await stored(page, 'rosary_settings')).toEqual({ ...JSON.parse(settings), language: 'en', announcement: 'standard', prayerVoice: 'recorded', voiceNames: {}, keepScreenOn: true });
 });

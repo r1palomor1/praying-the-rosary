@@ -85,6 +85,17 @@ describe('the app of commit 34c862c and a new file', () => {
         for (const [key, raw] of Object.entries(readAllStorage())) expect(raw, key).toBe(storageDumps.heavyUser[key]);
     });
 
+    it('keeps its own settings from a file that also has the new ones', async () => {
+        loadIntoStorage(storageDumps.heavyUser);
+        const settings = JSON.parse(storageDumps.heavyUser.rosary_settings);
+        const added = { announcement: 'full', prayerVoice: 'phone', keepScreenOn: false, voiceNames: { en: { leader: 'Samantha' } } };
+        localStorage.setItem('rosary_settings', JSON.stringify({ ...settings, ...added }));
+        const newFile = await OldBackupManager.parseBackupFile(fileOf(await BackupManager.exportData()));
+        localStorage.removeItem('rosary_settings');
+        OldBackupManager.applyDataToStorage(newFile.data);
+        expect(JSON.parse(localStorage.getItem('rosary_settings')!)).toEqual({ ...settings, ...added });
+    });
+
     it('can still undo with the copy the new version leaves', () => {
         loadIntoStorage(storageDumps.heavyUser);
         localStorage.setItem('SYSTEM_PRE_IMPORT_BACKUP', BackupManager.preImportCopy());

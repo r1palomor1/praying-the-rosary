@@ -16,6 +16,14 @@ class FakeUtterance {
     }
 }
 
+/** What a computer usually has. */
+const VOICES = [
+    { name: 'Test David', lang: 'en-US', localService: true },
+    { name: 'Test Zira', lang: 'en-US', localService: true },
+    { name: 'Test Helena', lang: 'es-ES', localService: true },
+    { name: 'Test Pablo', lang: 'es-ES', localService: true },
+];
+
 beforeEach(() => {
     // A fresh, empty store for every test: nothing leaks from one to the next.
     vi.stubGlobal('localStorage', createMemoryStorage());
@@ -29,7 +37,7 @@ beforeEach(() => {
         cancel: vi.fn(),
         pause: vi.fn(),
         resume: vi.fn(),
-        getVoices: () => [],
+        getVoices: () => VOICES,
     });
 
     // Tests never touch the network. A test that needs a reply must mock it.

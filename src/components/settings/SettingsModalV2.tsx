@@ -22,6 +22,11 @@ import { AISection } from './AISection';
 import { ProgressTrackingSection } from './ProgressTrackingSection';
 import { DisplaySection } from './DisplaySection';
 import { AudioSection } from './AudioSection';
+import { AnnouncementModal } from './AnnouncementModal';
+import { ANNOUNCEMENTS } from './announcementText';
+import { OfflineAudio } from './OfflineAudio';
+import { VoiceSettings } from './VoiceSettings';
+import { voiceName } from './voiceText';
 import { resetBibleProgress, hasBibleBackup } from '../../hooks/useBibleProgress';
 import './SettingsV2.css';
 
@@ -32,7 +37,7 @@ interface SettingsModalV2Props {
 }
 
 export function SettingsModalV2({ isOpen, onClose, currentMysteryName: _currentMysteryName }: SettingsModalV2Props) {
-    const { language, setLanguage, speechRate, setSpeechRate, fontSize, setFontSize, setDebugOpen } = useApp();
+    const { language, setLanguage, speechRate, setSpeechRate, fontSize, setFontSize, setDebugOpen, announcement, setAnnouncement, prayerVoice, keepScreenOn, setKeepScreenOn } = useApp();
     const { showToast } = useToast();
     const [versionInfo, setVersionInfo] = useState<VersionInfo | null>(null);
     const [rosaryStartDate, setRosaryStartDateState] = useState<string>('');
@@ -45,10 +50,11 @@ export function SettingsModalV2({ isOpen, onClose, currentMysteryName: _currentM
     // Modal states
     const [showTextSizeModal, setShowTextSizeModal] = useState(false);
     const [showDateModal, setShowDateModal] = useState(false);
+    const [showAnnouncementModal, setShowAnnouncementModal] = useState(false);
     const [showConfirmReset, setShowConfirmReset] = useState(false);
     const [showConfirmBibleReset, setShowConfirmBibleReset] = useState(false);
     const [showVersionModal, setShowVersionModal] = useState(false);
-    const [dataWindow, setDataWindow] = useState<'import' | 'restore-points' | 'past-journeys' | null>(null);
+    const [dataWindow, setDataWindow] = useState<'import' | 'restore-points' | 'past-journeys' | 'voices' | 'offline' | null>(null);
     const [bibleRestoreFailed, setBibleRestoreFailed] = useState(false);
     const [bibleResetFailed, setBibleResetFailed] = useState(false);
     const [exportFailed, setExportFailed] = useState(false);
@@ -56,6 +62,7 @@ export function SettingsModalV2({ isOpen, onClose, currentMysteryName: _currentM
 
     useBackToClose(isOpen && showTextSizeModal, () => setShowTextSizeModal(false));
     useBackToClose(isOpen && showDateModal, () => setShowDateModal(false));
+    useBackToClose(isOpen && showAnnouncementModal, () => setShowAnnouncementModal(false));
     useBackToClose(isOpen && showVersionModal, () => setShowVersionModal(false));
 
     // Fetch version info and start dates on mount, and read the stored values again after an import, undo or restore
@@ -104,6 +111,10 @@ export function SettingsModalV2({ isOpen, onClose, currentMysteryName: _currentM
             display: 'Display',
             audio: 'Audio',
             speed: 'Playback Speed',
+            announcement: 'Mystery Announcement',
+            voices: 'Voices',
+            offline: 'Download prayers for offline',
+            keepScreenOn: 'Keep screen on while praying',
             close: 'CLOSE',
             textSize: 'Text Size',
             normal: 'Normal',
@@ -132,6 +143,10 @@ export function SettingsModalV2({ isOpen, onClose, currentMysteryName: _currentM
             display: 'Pantalla',
             audio: 'Audio',
             speed: 'Velocidad de Reproducción',
+            announcement: 'Anuncio del Misterio',
+            voices: 'Voces',
+            offline: 'Descargar oraciones sin conexión',
+            keepScreenOn: 'Mantener la pantalla encendida al rezar',
             close: 'CERRAR',
             textSize: 'Tamaño de Texto',
             normal: 'Normal',
@@ -250,6 +265,13 @@ export function SettingsModalV2({ isOpen, onClose, currentMysteryName: _currentM
                     <AudioSection
                         playbackSpeed={speechRate}
                         onSpeedChange={setSpeechRate}
+                        onAnnouncementClick={() => setShowAnnouncementModal(true)}
+                        announcementLabel={ANNOUNCEMENTS[language][announcement].name}
+                        onVoicesClick={() => setDataWindow('voices')}
+                        voicesLabel={voiceName(prayerVoice, language)}
+                        onOfflineClick={() => setDataWindow('offline')}
+                        keepScreenOn={keepScreenOn}
+                        onKeepScreenOnChange={setKeepScreenOn}
                         translations={t}
                     />
                 </div>
@@ -300,6 +322,15 @@ export function SettingsModalV2({ isOpen, onClose, currentMysteryName: _currentM
                 language={language}
             />
 
+            {showAnnouncementModal && (
+                <AnnouncementModal
+                    onClose={() => setShowAnnouncementModal(false)}
+                    current={announcement}
+                    onSelect={setAnnouncement}
+                    language={language}
+                />
+            )}
+
             {/* Date Edit Modal */}
             <DateEditModal
                 isOpen={showDateModal}
@@ -323,7 +354,9 @@ export function SettingsModalV2({ isOpen, onClose, currentMysteryName: _currentM
                 language={language}
             />
 
-            {/* Windows for stored data */}
+            {/* Windows of their own */}
+            {dataWindow === 'voices' && <VoiceSettings onClose={() => setDataWindow(null)} language={language} />}
+            {dataWindow === 'offline' && <OfflineAudio onClose={() => setDataWindow(null)} language={language} />}
             {dataWindow === 'import' && <ImportBackupModal onClose={() => setDataWindow(null)} language={language} />}
             {dataWindow === 'restore-points' && <RestorePoints onClose={() => setDataWindow(null)} onRestored={handleRestored} language={language} />}
             {dataWindow === 'past-journeys' && <PastJourneys onClose={() => setDataWindow(null)} language={language} />}

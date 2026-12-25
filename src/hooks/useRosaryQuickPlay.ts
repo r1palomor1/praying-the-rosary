@@ -6,8 +6,8 @@ import { PrayerFlowEngine } from '../utils/prayerFlowEngine';
 import { todaysStep } from '../utils/storage';
 
 const WORDS = {
-    en: { reflection: 'Reflection', fruit: 'Fruit', of: 'of' },
-    es: { reflection: 'Reflexión', fruit: 'Fruto', of: 'de' },
+    en: { fruit: 'Fruit', of: 'of' },
+    es: { fruit: 'Fruto', of: 'de' },
 };
 
 /** What is being prayed, in one line under the title of the card. */
@@ -19,9 +19,8 @@ function describe(mysteryType: MysterySetType, stepIndex: number, language: Lang
     const words = WORDS[language];
     const fruit = engine.getCurrentDecadeInfo()?.fruit;
     const parts = [step.title];
-    if (step.type === 'decade_announcement') parts.push(words.reflection);
     if (step.hailMaryNumber) parts.push(`${step.hailMaryNumber} ${words.of} 10`);
-    if (fruit && parts.length > 1) parts.push(`${words.fruit}: ${fruit}`);
+    if (fruit && (step.type === 'decade_announcement' || step.hailMaryNumber)) parts.push(`${words.fruit}: ${fruit}`);
     return parts.join(' • ');
 }
 

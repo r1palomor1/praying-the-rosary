@@ -1,30 +1,35 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { SpeechPlayer } from '../audio/speechPlayer';
+import { ClipPlayer } from '../audio/clipPlayer';
 import { subscribeToData } from '../data-safety/dataEvents';
 import { PrayerSession } from '../engine/prayerSession';
 import { openRosaryScript } from '../engine/rosaryScript';
 import { useInUse } from '../pwa/inUse';
 import { recordRosaryCompletion } from '../services/completions';
 import { todaysStep, savePrayerProgress } from '../utils/storage';
-import { wakeLockManager } from '../utils/wakeLock';
+import { useScreenOn } from '../utils/wakeLock';
 import { useApp } from './AppContext';
 import { PrayerSessionContext, useSessionState } from './prayerSessionContext';
 
 /** Holds the prayer session above all screens. */
 export function PrayerSessionProvider({ children }: { children: ReactNode }) {
-    const { language, speechRate, audioEnabled } = useApp();
-    const [player] = useState(() => new SpeechPlayer('rosary'));
+    const { language, speechRate, audioEnabled, announcement, prayerVoice } = useApp();
+    const [player] = useState(() => new ClipPlayer('rosary'));
     const [session] = useState(() => new PrayerSession({
         player,
         openScript: openRosaryScript,
         loadStep: todaysStep,
         saveStep: (mysteryType, currentStepIndex, savedIn) => savePrayerProgress({ mysteryType, currentStepIndex, language: savedIn }),
         onFinished: (mysteryType) => recordRosaryCompletion(mysteryType),
-    }, language, speechRate));
+    }, language, speechRate, announcement));
 
     useEffect(() => player.setEnabled(audioEnabled), [player, audioEnabled]);
+    useEffect(() => {
+        player.setRecorded(prayerVoice === 'recorded');
+        player.prepare(language);
+    }, [player, prayerVoice, language]);
     useEffect(() => session.setLanguage(language), [session, language]);
     useEffect(() => session.setRate(speechRate), [session, speechRate]);
+    useEffect(() => session.setAnnouncement(announcement), [session, announcement]);
 
     // Before stored data is changed the audio stops; after a reset or its undo, the prayer starts from what is stored now
     useEffect(() => subscribeToData(['audio'], () => session.pause()), [session]);
@@ -42,15 +47,6 @@ export function PrayerSessionProvider({ children }: { children: ReactNode }) {
 function WhilePraying() {
     const isPlaying = useSessionState().status === 'playing';
     useInUse(isPlaying);
-    useEffect(() => {
-        if (!isPlaying) return;
-        let isOver = false;
-        const release = () => void wakeLockManager.release();
-        void wakeLockManager.request().then(() => { if (isOver) release(); });
-        return () => {
-            isOver = true;
-            release();
-        };
-    }, [isPlaying]);
+    useScreenOn(isPlaying);
     return null;
 }

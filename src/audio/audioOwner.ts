@@ -7,6 +7,7 @@
  * It keeps its place, and does not go on by itself afterwards.
  */
 import { ttsManager, type SpokenSegment } from '../utils/ttsManager';
+import { clipDeck, type Clip, type ClipEvents } from './clipDeck';
 
 export type AudioOwner = 'rosary' | 'sacred' | 'sacred-quick-play' | 'bible' | 'readings' | 'ai-chat' | 'inspiration' | 'app';
 
@@ -33,20 +34,50 @@ export class AudioToken {
      */
     speak(segments: SpokenSegment[], onEnd?: () => void, { continues = false } = {}): boolean {
         if (!this.isValid) return false;
+        clipDeck.stop();
         ttsManager.setOnEnd(() => { if (this.isValid) onEnd?.(); });
         void ttsManager.speakSegments(segments, { continues });
         return true;
+    }
+
+    /** Plays a recording. Like `speak`, only with a valid token. */
+    playClip(clip: Clip, { onEnd, onFailed }: Omit<ClipEvents, 'onInterrupted'>): void {
+        if (!this.isValid) return;
+        clipDeck.play(clip, {
+            onEnd: () => {
+                // The prayer was heard, so what the voice of the phone missed before was not everything
+                ttsManager.forgetFailures();
+                if (this.isValid) onEnd();
+            },
+            onFailed: () => { if (this.isValid) onFailed(); },
+            onInterrupted: () => { if (this.isValid) tell(this); },
+        });
+    }
+
+    /** Loads the recording that comes next. */
+    prepareClip(address: string): void {
+        if (this.isValid) clipDeck.prepare(address);
+    }
+
+    /** See `ClipDeck.wake`. */
+    wakeClips(): void {
+        if (this.isValid) clipDeck.wake();
     }
 
     /** Does nothing when someone else has the audio. */
     stop(): void {
         if (!this.isValid) return;
         current = null;
-        ttsManager.stop();
+        stopSound();
     }
 }
 
 let current: AudioToken | null = null;
+
+function stopSound(): void {
+    ttsManager.stop();
+    clipDeck.stop();
+}
 
 /** Takes the audio. Whoever had it stops. The same owner may ask again, for example for its next text. */
 export function requestAudio(owner: AudioOwner, { onLost }: AudioClaim): AudioToken {
@@ -54,7 +85,7 @@ export function requestAudio(owner: AudioOwner, { onLost }: AudioClaim): AudioTo
     const token = new AudioToken(owner, onLost);
     current = token;
     if (previous && previous.owner !== owner) {
-        ttsManager.stop();
+        stopSound();
         tell(previous);
     }
     return token;
@@ -69,7 +100,7 @@ export function stopAudioOf(owner: AudioOwner): void {
 export function silenceEveryone(): void {
     const previous = current;
     current = null;
-    ttsManager.stop();
+    stopSound();
     if (previous) tell(previous);
 }
 

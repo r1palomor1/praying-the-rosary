@@ -1,4 +1,6 @@
-import type { Language } from '../types';
+import type { Language, VoiceNames } from '../types';
+import { pickVoice, voicesFor, type SpeakerRole } from './phoneVoices';
+import { speechChunks } from './speechChunks';
 import { sanitizeTextForSpeech } from './textSanitizer';
 
 /** Use it through src/audio/audioOwner.ts, so that only one part of the app speaks at a time. */
@@ -12,16 +14,33 @@ export interface SpokenSegment {
 }
 
 const MAX_FAILURES = 3;
+const VOICES_COME_WITHIN = 2_000;
+/** Of an ordinary voice at its own speed. */
+const WORDS_PER_SECOND = 3;
+
+/** Long texts are spoken in parts. What belongs to a text happens at its first and its last part. */
+function utterancesOf(segments: SpokenSegment[]): SpokenSegment[] {
+    return segments.flatMap(({ text, gender, rate, onStart, onEnd, postPause }) => {
+        const chunks = speechChunks(sanitizeTextForSpeech(text));
+        return chunks.map((chunk, index): SpokenSegment => ({
+            text: chunk,
+            gender,
+            rate,
+            ...(index === 0 && { onStart }),
+            ...(index === chunks.length - 1 && { onEnd, postPause }),
+        }));
+    });
+}
 
 class UnifiedTTSManager {
     private language: Language = 'en';
     private volume: number = 0.8;
     private speechRate: number = 0.85;
-    private synth: SpeechSynthesis;
+    private voiceNames: VoiceNames = {};
+    private readonly startedAt = Date.now();
+    private watchdog: ReturnType<typeof setTimeout> | undefined;
     private onEndCallback?: () => void;
-    private onBoundaryCallback?: (event: SpeechSynthesisEvent) => void;
     private playbackId: number = 0;
-    private segments: SpokenSegment[] = [];
     private activeUtterance: SpeechSynthesisUtterance | null = null;
     private failuresInARow: number = 0;
     private onVoiceFailed?: () => void;
@@ -31,8 +50,35 @@ class UnifiedTTSManager {
         return this.activeUtterance;
     }
 
-    constructor() {
-        this.synth = window.speechSynthesis;
+    /** Some places where the app can run have no voice at all. */
+    private get synth(): SpeechSynthesis | undefined {
+        return window.speechSynthesis;
+    }
+
+    get available(): boolean {
+        return this.synth !== undefined;
+    }
+
+    /**
+     * Use these voices where the device has them
+     */
+    setVoiceNames(voiceNames: VoiceNames) {
+        this.voiceNames = voiceNames;
+    }
+
+    /** The voices of this device for one language, the best one first. */
+    listVoices(language: Language, role: SpeakerRole): SpeechSynthesisVoice[] {
+        return voicesFor(this.synth?.getVoices() ?? [], language, role);
+    }
+
+    /** The voice that speaks when nobody has chosen one for this role. */
+    automaticVoice(language: Language, role: SpeakerRole): SpeechSynthesisVoice | null {
+        return pickVoice(this.synth?.getVoices() ?? [], language, role, { [language]: { ...this.voiceNames[language], [role]: undefined } });
+    }
+
+    /** Something else was heard in the meantime, so what failed before is not "in a row" any more. */
+    forgetFailures() {
+        this.failuresInARow = 0;
     }
 
     /**
@@ -71,13 +117,6 @@ class UnifiedTTSManager {
     }
 
     /**
-     * Set boundary callback
-     */
-    setOnBoundary(callback: (event: SpeechSynthesisEvent) => void) {
-        this.onBoundaryCallback = callback;
-    }
-
-    /**
      * Get current engine (always Web Speech API now)
      */
     getCurrentEngine(): 'webspeech' {
@@ -89,62 +128,103 @@ class UnifiedTTSManager {
      * text has to be loaded first, so that it may still be spoken afterwards.
      */
     prepareInTap() {
-        if (!this.synth.speaking) this.synth.speak(new SpeechSynthesisUtterance(''));
+        if (this.synth && !this.synth.speaking) this.synth.speak(new SpeechSynthesisUtterance(''));
     }
 
     /**
      * Speak segments using Web Speech API
      */
     async speakSegments(segments: SpokenSegment[], { continues = false } = {}): Promise<void> {
-        this.segments = segments;
-
         // Stop previous playback and increment ID to invalidate any pending async operations.
         // Nothing is left to stop when this follows a text that has just ended.
         if (continues) this.playbackId++;
         else this.stop();
         const currentId = this.playbackId;
 
-        this.speakWithWebSpeech(currentId, continues);
+        const { synth } = this;
+        if (!synth) {
+            // There is no voice at all, so there is nothing to pass over either
+            setTimeout(() => { if (this.playbackId === currentId) this.onVoiceFailed?.(); });
+            return;
+        }
+        // Without a wait where possible: some phones only speak in the tap itself
+        if (!this.hasVoices(synth)) await this.waitForVoices(synth);
+        if (this.playbackId === currentId) this.speakWithWebSpeech(synth, utterancesOf(segments), currentId, continues);
+    }
+
+    /** Some browsers only know their voices a moment after the app has started. */
+    private hasVoices(synth: SpeechSynthesis): boolean {
+        return synth.getVoices().length > 0 || Date.now() - this.startedAt >= VOICES_COME_WITHIN;
+    }
+
+    private waitForVoices(synth: SpeechSynthesis): Promise<void> {
+        return new Promise((resolve) => {
+            const done = () => {
+                clearTimeout(timer);
+                synth.removeEventListener?.('voiceschanged', done);
+                resolve();
+            };
+            const timer = setTimeout(done, VOICES_COME_WITHIN - (Date.now() - this.startedAt));
+            synth.addEventListener?.('voiceschanged', done);
+        });
     }
 
     /**
      * Speak using Web Speech API
      */
-    private speakWithWebSpeech(playbackId: number, continues: boolean) {
+    private speakWithWebSpeech(synth: SpeechSynthesis, parts: SpokenSegment[], playbackId: number, continues: boolean) {
         let currentIndex = 0;
 
         const speakNext = () => {
             // Check cancellation
             if (this.playbackId !== playbackId) return;
 
-            if (currentIndex >= this.segments.length) {
+            if (currentIndex >= parts.length) {
                 if (this.onEndCallback) {
                     this.onEndCallback();
                 }
                 return;
             }
 
-            const segment = this.segments[currentIndex];
-            let sanitized = sanitizeTextForSpeech(segment.text);
+            const segment = parts[currentIndex];
+            let { text } = segment;
 
             // Hardware Wake-up Buffer Note: We previously used ", , " here to wake up Bluetooth 
             // devices, but that caused audible clicks/glitches on initial startup with some voices. 
             // We now pass the clean string and rely on the OS to handle the audio buffer gracefully.
             if (currentIndex === 0 && !continues) {
-                sanitized = "\u200B " + sanitized; // Zero-width space instead of commas
+                text = "\u200B " + text; // Zero-width space instead of commas
             }
 
-            const utterance = new SpeechSynthesisUtterance(sanitized);
+            const utterance = new SpeechSynthesisUtterance(text);
             this.activeUtterance = utterance; // Prevent GC
-            utterance.lang = this.language === 'en' ? 'en-US' : 'es-ES';
+            const voice = pickVoice(synth.getVoices(), this.language, segment.gender === 'female' ? 'leader' : 'response', this.voiceNames);
+            if (voice) utterance.voice = voice;
+            utterance.lang = voice?.lang.replace('_', '-') ?? (this.language === 'en' ? 'en-US' : 'es-ES');
             utterance.volume = this.volume;
             utterance.rate = segment.rate || this.speechRate;
             utterance.pitch = 1.0;
 
-            const voice = this.getWebSpeechVoice(segment.gender);
-            if (voice) {
-                utterance.voice = voice;
-            }
+            /** Whatever happens to this part, only the first thing counts. */
+            const finish = (then: () => void) => {
+                if (this.playbackId !== playbackId || this.activeUtterance !== utterance) return;
+                clearTimeout(this.watchdog);
+                this.activeUtterance = null;
+                then();
+            };
+
+            // One text that fails is passed over
+            const fail = () => finish(() => {
+                this.failuresInARow++;
+                if (this.failuresInARow >= MAX_FAILURES) {
+                    this.failuresInARow = 0;
+                    this.stop();
+                    this.onVoiceFailed?.();
+                    return;
+                }
+                currentIndex++;
+                speakNext();
+            });
 
             utterance.onstart = () => {
                 // Call segment-specific onStart callback if provided
@@ -153,18 +233,10 @@ class UnifiedTTSManager {
                 }
             };
 
-            utterance.onboundary = (event) => {
-                if (this.playbackId === playbackId && this.onBoundaryCallback) {
-                    this.onBoundaryCallback(event);
-                }
-            };
-
             utterance.onend = () => {
                 this.failuresInARow = 0;
-                if (this.playbackId === playbackId) {
-                    if (segment.onEnd) {
-                        segment.onEnd();
-                    }
+                finish(() => {
+                    segment.onEnd?.();
                     const nextStep = () => {
                         currentIndex++;
                         speakNext();
@@ -176,7 +248,7 @@ class UnifiedTTSManager {
                     } else {
                         nextStep();
                     }
-                }
+                });
             };
 
             utterance.onerror = (event) => {
@@ -185,45 +257,22 @@ class UnifiedTTSManager {
                     return;
                 }
                 console.error('Speech synthesis error:', event);
-                if (this.playbackId === playbackId) {
-                    // One text that fails is passed over
-                    this.failuresInARow++;
-                    if (this.failuresInARow >= MAX_FAILURES) {
-                        this.failuresInARow = 0;
-                        this.stop();
-                        this.onVoiceFailed?.();
-                        return;
-                    }
-                    currentIndex++;
-                    speakNext();
-                }
+                fail();
             };
 
-            this.synth.speak(utterance);
+            // A voice that never answers has failed too
+            const words = text.trim().split(/\s+/).length;
+            this.watchdog = setTimeout(() => {
+                if (this.playbackId !== playbackId || this.activeUtterance !== utterance) return;
+                console.error('The voice did not finish this text:', text);
+                synth.cancel();
+                fail();
+            }, ((words / (WORDS_PER_SECOND * utterance.rate)) * 3 + 5) * 1000);
+
+            synth.speak(utterance);
         };
 
         speakNext();
-    }
-
-    /**
-     * Get Web Speech API voice
-     */
-    private getWebSpeechVoice(gender: 'female' | 'male'): SpeechSynthesisVoice | null {
-        const voices = this.synth.getVoices();
-        const targetLang = this.language === 'en' ? 'en' : 'es';
-        const languageVoices = voices.filter(v => v.lang.startsWith(targetLang));
-
-        if (languageVoices.length === 0) return null;
-
-        const femaleKeywords = ['female', 'woman', 'samantha', 'victoria', 'monica', 'lucia'];
-        const maleKeywords = ['male', 'man', 'david', 'daniel', 'diego', 'jorge'];
-        const keywords = gender === 'female' ? femaleKeywords : maleKeywords;
-
-        const match = languageVoices.find(v =>
-            keywords.some(k => v.name.toLowerCase().includes(k))
-        );
-
-        return match || languageVoices[0];
     }
 
     /**
@@ -232,7 +281,8 @@ class UnifiedTTSManager {
     stop() {
         // Increment playback ID to invalidate any pending operations
         this.playbackId++;
-        this.synth.cancel();
+        clearTimeout(this.watchdog);
+        this.synth?.cancel();
         this.activeUtterance = null;
     }
 }

@@ -76,7 +76,6 @@ export interface ClosingPrayers {
     hailHolyQueen: Prayer;
     litany: Prayer;
     finalPrayer: Prayer;
-    sacredFinalPrayer: Prayer;
     signOfTheCross: Prayer;
 }
 
@@ -90,6 +89,15 @@ export interface UserSession {
     language: Language;
 }
 
+/** How much of a mystery is shown and said: title and fruit; with the Scripture; with the Scripture and the meditation. */
+export type Announcement = 'short' | 'standard' | 'full';
+
+/** The Rosary is said by the recorded voices or by those of the phone. */
+export type PrayerVoice = 'recorded' | 'phone';
+
+/** The voices of the phone that someone chose, by name. A phone that does not have one uses its own best voice. */
+export type VoiceNames = Partial<Record<Language, Partial<Record<'leader' | 'response', string>>>>;
+
 // App settings
 export interface AppSettings {
     language: Language;
@@ -101,6 +109,10 @@ export interface AppSettings {
     femaleVoiceName?: string; // Name of preferred female voice
     maleVoiceName?: string; // Name of preferred male voice
     mysteryLayout?: 'classic' | 'cinematic'; // Visual style for mystery pages
+    announcement?: Announcement; // Since Phase 2.2
+    prayerVoice?: PrayerVoice; // Since Phase 2.2
+    voiceNames?: VoiceNames; // Since Phase 2.2
+    keepScreenOn?: boolean; // Since Phase 2.2, default true
     bibleStartDate?: string; // ISO date string for Bible in a Year start
     bibleCompletedDays?: number[]; // Array of completed day numbers (1-365)
 }

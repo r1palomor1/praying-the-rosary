@@ -16,6 +16,7 @@ import { useAppNavigation } from './navigation/useAppNavigation';
 import { useInUse } from './pwa/inUse';
 import { useAppUpdate } from './pwa/useAppUpdate';
 import { recordRosaryCompletion, recordSacredCompletion } from './services/completions';
+import { useLockScreen } from './hooks/useLockScreen';
 import { stopEverythingPlaying } from './services/dataRefresh';
 import { loadPrayerProgress, hasValidPrayerProgress } from './utils/storage';
 import { subscribeToData, useDataVersion } from './data-safety/dataEvents';
@@ -92,6 +93,8 @@ function AppContent() {
     isSayingLastNights.current = false;
     setCurrentMysterySet(getTodaysMystery());
   }, [isPraying, setCurrentMysterySet]);
+
+  useLockScreen(SCREENS_WITH_VOICE.includes(currentScreen));
 
   // Everything but the first screen counts as praying or reading: no update may interrupt it
   useInUse(currentScreen !== FIRST_SCREEN);

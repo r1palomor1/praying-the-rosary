@@ -53,7 +53,10 @@ function installInstantSpeech() {
         speaking: false,
         paused: false,
         pending: false,
-        getVoices: () => [],
+        getVoices: () => [
+            { name: 'Test Zira', lang: 'en-US', localService: true }, { name: 'Test David', lang: 'en-US', localService: true },
+            { name: 'Test Helena', lang: 'es-ES', localService: true }, { name: 'Test Pablo', lang: 'es-ES', localService: true },
+        ],
         pause() {},
         resume() {},
         cancel() {
@@ -68,6 +71,8 @@ function installInstantSpeech() {
         },
     };
     Object.defineProperty(window, 'speechSynthesis', { value: speech, configurable: true });
+    // The real one only takes the voices of this computer
+    Object.assign(window, { SpeechSynthesisUtterance: class { text: string; constructor(text: string) { this.text = text; } } });
 }
 
 /** Someone who has used the app before, in this language. A test may still bring its own settings. */
@@ -77,16 +82,20 @@ function saveLanguage(language: string) {
     localStorage.setItem('rosary_settings', JSON.stringify({ language }));
 }
 
-async function prepare(context: BrowserContext, unexpected: string[], savedLanguage: string | null) {
+async function prepare(context: BrowserContext, unexpected: string[], savedLanguage: string | null, recordings = false) {
     if (savedLanguage) await context.addInitScript(saveLanguage, savedLanguage);
     await context.clock.install({ time: MORNING });
     await context.addInitScript(installInstantSpeech);
     await replaceTheOutsideWorld(context, unexpected);
+    // Without the recordings the voice of the phone says everything, and a test can decide when it has finished
+    if (!recordings) await context.route('**/audio/v1/**', (route) => route.abort());
 }
 
 interface Fixtures {
     /** `null`: the app was never opened before, so it starts in the language of the phone. */
     savedLanguage: string | null;
+    /** The recorded prayers can be loaded. */
+    recordings: boolean;
     unexpectedCalls: string[];
     preparedApp: void;
     /** Opens a second, empty browser profile: what is left after clearing the site data. */
@@ -95,14 +104,15 @@ interface Fixtures {
 
 export const test = base.extend<Fixtures>({
     savedLanguage: ['en', { option: true }],
+    recordings: [false, { option: true }],
     unexpectedCalls: async ({ browserName }, provide) => {
         const calls: string[] = [];
         await provide(calls);
         expect(calls, `calls that no test should make (${browserName})`).toEqual([]);
     },
     preparedApp: [
-        async ({ context, unexpectedCalls, savedLanguage }, provide) => {
-            await prepare(context, unexpectedCalls, savedLanguage);
+        async ({ context, unexpectedCalls, savedLanguage, recordings }, provide) => {
+            await prepare(context, unexpectedCalls, savedLanguage, recordings);
             await provide();
         },
         { auto: true },
@@ -197,6 +207,10 @@ export async function takeOverSpeech(page: Page) {
         }),
         /** What is being said at this moment, or null. */
         now: () => page.evaluate(() => (window as unknown as Heard).heard.now?.text.replace(/[\u200B\u200C]/g, '').trim() ?? null),
+        /** A long text is spoken in parts. This finishes all of them that begin before `next` does. */
+        async finishUntil(next: RegExp) {
+            for (let part = 0; part < 30 && !next.test((await this.now()) ?? ''); part++) await this.finish();
+        },
         /** The present phrase ends, and what follows it begins. */
         async finish() {
             await page.evaluate(() => {

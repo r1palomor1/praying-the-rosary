@@ -121,12 +121,12 @@ test.describe('the introduction', () => {
         await openRosaryHome(page);
         const voice = await takeOverSpeech(page);
         await page.locator('.play-all-btn-large').click();
-        await voice.finish();
+        await voice.finishUntil(/^By the sign/);
         await expect(page).toHaveURL(at('prayer'));
         await expect(audioButton(page)).toHaveAccessibleName('Stop');
-        const [, first] = await voice.said();
+        const first = (await voice.said()).at(-1)!;
         expect(await stepOnScreen(page).then(({ text }) => text)).toContain(first.slice(0, 30));
-        expect(await voice.said()).toHaveLength(2);
+        expect((await voice.said()).filter((text) => text === first)).toHaveLength(1);
 
         await page.goBack();
         await page.locator('.play-all-btn-large').click();
@@ -233,7 +233,9 @@ test('the player of before can be switched on in the debug menu, and off again',
     await expect.poll(() => voice.now(), 'it stops when the prayer is left, as before').toBeNull();
     await page.goBack();
     await button(page, 'Play Rosary').click();
-    await expect.poll(() => voice.now()).toMatch(/^Hail Mary.*Holy Mary/s);
+    await expect.poll(() => voice.now()).toMatch(/^Hail Mary/);
+    await voice.finish();
+    expect(await voice.now()).toMatch(/^Holy Mary/);
     await voice.finish();
     expect(await step(page)).toBe(14);
 });

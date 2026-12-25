@@ -107,7 +107,11 @@ it('phrases of one prayer follow each other without interrupting the voice', () 
 });
 
 it('nothing in the app speaks past the owner of the audio', () => {
-    const allowed = ['src/audio/audioOwner.ts', 'src/audio/speechPlayer.ts', 'src/context/AppContext.tsx', 'src/utils/ttsManager.ts'];
+    const allowed = ['src/audio/audioOwner.ts', 'src/audio/speechPlayer.ts', 'src/context/AppContext.tsx', 'src/utils/ttsManager.ts',
+        'src/components/settings/VoiceSettings.tsx']; // Only lists the voices
     const others = listSourceFiles().filter((file) => /ttsManager\.|speechSynthesis/.test(readFileSync(file, 'utf8')) && !allowed.includes(file));
     expect(others).toEqual([]);
+
+    const plays = listSourceFiles().filter((file) => /new Audio\(|<audio|AudioContext|clipDeck\./.test(readFileSync(file, 'utf8')));
+    expect(plays, 'recordings too').toEqual(['src/audio/audioOwner.ts', 'src/audio/clipDeck.ts']);
 });

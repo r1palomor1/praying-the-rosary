@@ -113,8 +113,7 @@
    CRITICAL: Only hide body text and scripture, NOT titles/fruit
    ======================================== */
 
-.cinematic-content.text-hidden .cinematic-text,
-.cinematic-content.text-hidden .cinematic-scripture {
+.cinematic-content.text-hidden .cinematic-text {
     display: none;
     /* Use display:none instead of opacity:0 to collapse space */
 }
@@ -191,34 +190,6 @@
     color: #FBBF24;
     /* Bright amber - matches litany response */
     font-weight: 600;
-}
-
-/* Scripture - Can be hidden */
-.cinematic-scripture {
-    border-left: 2px solid rgba(255, 215, 0, 0.3);
-    padding-left: 1rem;
-    margin-top: 0.5rem;
-}
-
-.cinematic-scripture-text {
-    font-size: 1.25rem;
-    /* 20px - EXACT */
-    font-style: italic;
-    text-align: center;
-    margin: var(--spacing-sm) 0;
-    line-height: 1.6;
-    color: #d1d5db;
-    /* Gray-300 */
-}
-
-.cinematic-scripture-ref {
-    font-size: 1.25rem;
-    /* 20px - EXACT */
-    font-style: italic;
-    color: #9ca3af;
-    /* Gray-400 */
-    text-align: right;
-    margin-top: 0.25rem;
 }
 
 /* ========================================
@@ -353,11 +324,6 @@
 
     .cinematic-text {
         font-size: 1.25rem;
-    }
-
-    .cinematic-scripture-text,
-    .cinematic-scripture-ref {
-        font-size: 1.125rem;
     }
 
     .bead {

@@ -1,9 +1,8 @@
-
-
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { CheckCircle, Home } from 'lucide-react';
+import { ClipPlayer } from '../audio/clipPlayer';
 import { useApp } from '../context/AppContext';
-import { prayerData } from '../data/prayerData';
+import { completionWords } from '../engine/rosaryScript';
 import type { MysterySetType } from '../types';
 import './CompletionScreen.css';
 
@@ -14,40 +13,22 @@ interface CompletionScreenProps {
     autoPlayAudio?: boolean;
 }
 
+const HOME = { en: 'Return Home', es: 'Volver al Inicio' };
+
 export function CompletionScreen({ onHome, mysteryType, autoPlayAudio = false }: CompletionScreenProps) {
-    const { language, playAudio } = useApp();
+    const { language, speechRate, audioEnabled, prayerVoice } = useApp();
+    const { title, mystery, blessing, phrase } = completionWords(mysteryType, language);
+    const [player] = useState(() => new ClipPlayer('app'));
 
-    // Get the mystery name safely
-    const mysteryData = prayerData[language]?.mysteries_data?.[mysteryType];
-    const mysteryName = mysteryData ? mysteryData.name : '';
-
-    const translations = {
-        en: {
-            title: 'Rosary Completed',
-            subtitle: 'May God bless you for your faithful prayer',
-            home: 'Return Home'
-        },
-        es: {
-            title: 'Rosario Completado',
-            subtitle: 'Que Dios te bendiga por tu fiel oración',
-            home: 'Volver al Inicio'
-        }
-    };
-
-    const t = translations[language];
-
-    const hasPlayedRef = useRef(false);
-
-    // Play completion audio only if autoPlayAudio is true
+    // Said once, in the voice in which the Rosary was prayed. A change of language does not say it again.
+    const sayRef = useRef(autoPlayAudio && audioEnabled ? () => {
+        player.setRecorded(prayerVoice === 'recorded');
+        player.say(phrase, { language, rate: speechRate, continues: false }, { onEnd: () => player.stop(), onLost: () => player.stop() });
+    } : null);
     useEffect(() => {
-        if (autoPlayAudio && !hasPlayedRef.current) {
-            const text = mysteryName
-                ? `${t.title}. ${mysteryName}. ${t.subtitle}`
-                : `${t.title}. ${t.subtitle}`;
-            playAudio([{ text, gender: 'female' }]);
-            hasPlayedRef.current = true;
-        }
-    }, [autoPlayAudio, language, playAudio, t.title, t.subtitle, mysteryName]);
+        sayRef.current?.();
+        sayRef.current = null;
+    }, []);
 
     return (
         <div className="completion-container">
@@ -56,13 +37,13 @@ export function CompletionScreen({ onHome, mysteryType, autoPlayAudio = false }:
                     <CheckCircle size={80} />
                 </div>
 
-                <h1 className="completion-title">{t.title}: {mysteryName}</h1>
-                <p className="completion-subtitle">{t.subtitle}</p>
+                <h1 className="completion-title">{title}: {mystery}</h1>
+                <p className="completion-subtitle">{blessing}</p>
 
                 <div className="completion-actions">
                     <button className="btn btn-outline" onClick={onHome}>
                         <Home size={20} />
-                        {t.home}
+                        {HOME[language]}
                     </button>
                 </div>
             </div>

@@ -1825,6 +1825,17 @@ body:has(.immersive-mystery-container) .mystery-screen-header {
     box-shadow: 0 2px 8px rgba(255, 215, 0, 0.4);
 }
 
+/* With a recording only the words that are heard are marked, so the row itself keeps its colour */
+.litany-row-exact {
+    border-left: 4px solid #FFD700 !important;
+}
+
+.litany-row-new.litany-row-exact .highlighted-sentence {
+    font-weight: inherit;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+}
+
 /* Light Mode Classic Tweaks for Warm Paper Background */
 /* Override bright gold/yellow with darker orange-gold for better contrast */
 [data-theme='light'] .mystery-screen-container .prayer-name,

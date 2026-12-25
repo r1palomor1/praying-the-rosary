@@ -5,15 +5,23 @@
  * It knows nothing of React, of the browser's speech, or of storage. What it
  * needs is given to it, which is also how the tests pray a whole Rosary at once.
  */
-import type { Language, MysterySetType } from '../types';
+import type { Announcement, Language, MysterySetType } from '../types';
 
 /** Sacred Prayers join in Phase 3.1. */
 export type PrayerId = MysterySetType;
 
+/** The parts of an announced mystery, in the order in which they are shown and said. */
+export type AnnouncementPart = 'title' | 'reference' | 'scripture' | 'heading' | 'reflection' | 'fruit';
+
 export interface Phrase {
     /** The same in both languages, so that a change of language keeps the place. */
     id: string;
+    /** As it is on screen. */
     text: string;
+    /** What the voice says, when that is not the same: "Luke, chapter 1" for "Luke 1:26-28". */
+    say?: string;
+    /** Only in the announcement of a mystery. */
+    part?: AnnouncementPart;
     voice: 'female' | 'male';
     /** Only when it is not said at the person's own speed. */
     rate?: number;
@@ -35,21 +43,38 @@ export interface PrayerScript {
 
 export interface PhraseOptions {
     language: Language;
+    /** The person's own speed. A phrase may have another one for the voice of the phone. */
     rate: number;
     /** It follows at once what was just said. */
     continues: boolean;
+    /** What will be said after it, so that it can be made ready. */
+    upcoming?: () => Phrase[];
+}
+
+/** A part of what is said, counted in letters. */
+export interface SpokenPart {
+    from: number;
+    to: number;
+}
+
+export interface PlayerEvents {
+    onEnd: () => void;
+    /** Something else in the app began to speak, or the phone stopped the sound. */
+    onLost: () => void;
+    /** This part of a recording begins now. Null: the voice of the phone, which does not tell where it is. */
+    onPart?: (part: SpokenPart | null) => void;
 }
 
 export interface AudioPlayer {
-    /** Says one phrase, then calls `onEnd`. `onLost`: something else in the app began to speak. */
-    say(phrase: Phrase, options: PhraseOptions, events: { onEnd: () => void; onLost: () => void }): void;
+    /** Says one phrase, then calls `onEnd`. */
+    say(phrase: Phrase, options: PhraseOptions, events: PlayerEvents): void;
     /** After this, neither `onEnd` nor `onLost` is called any more. */
     stop(): void;
 }
 
 export interface SessionServices {
     player: AudioPlayer;
-    openScript(prayerId: PrayerId, language: Language): PrayerScript;
+    openScript(prayerId: PrayerId, language: Language, announcement: Announcement): PrayerScript;
     /** Where this prayer was left today. */
     loadStep(prayerId: PrayerId): number;
     saveStep(prayerId: PrayerId, stepIndex: number, language: Language): void;
@@ -64,16 +89,24 @@ export interface SessionState {
     phraseIndex: number;
     /** What is being said: the introduction before the first prayer, the prayers, or the closing blessing. */
     part: 'intro' | 'prayers' | 'blessing';
+    /** A recording is heard, which also goes on while the phone is locked. */
+    isRecorded: boolean;
+    /** The part of the present phrase that is heard now. Only known for a recording. */
+    spoken: SpokenPart | null;
 }
 
 const PAUSE_BETWEEN_PRAYERS = 500;
 
+/** Enough phrases for the player to look ahead. */
+const UPCOMING = 10;
+
 export class PrayerSession {
     private readonly services: SessionServices;
-    private state: SessionState = { prayerId: null, stepIndex: 0, status: 'idle', phraseIndex: 0, part: 'prayers' };
+    private state: SessionState = { prayerId: null, stepIndex: 0, status: 'idle', phraseIndex: 0, part: 'prayers', isRecorded: false, spoken: null };
     private readonly listeners = new Set<() => void>();
     private language: Language;
     private rate: number;
+    private announcement: Announcement;
     private script: PrayerScript | null = null;
     private phrases: Phrase[] = [];
     /** Changes whenever the audio stops, so that nothing from before goes on. */
@@ -81,10 +114,11 @@ export class PrayerSession {
     private timer: ReturnType<typeof setTimeout> | undefined;
     private saysBlessing = true;
 
-    constructor(services: SessionServices, language: Language, rate: number) {
+    constructor(services: SessionServices, language: Language, rate: number, announcement: Announcement = 'standard') {
         this.services = services;
         this.language = language;
         this.rate = rate;
+        this.announcement = announcement;
     }
 
     readonly getState = (): SessionState => this.state;
@@ -115,7 +149,7 @@ export class PrayerSession {
         if (this.isPlaying && this.state.prayerId === prayerId) return;
         this.silence();
         const isSame = this.state.prayerId === prayerId;
-        this.script = this.services.openScript(prayerId, this.language);
+        this.script = this.services.openScript(prayerId, this.language, this.announcement);
         const stepIndex = Math.min(Math.max(0, this.services.loadStep(prayerId)), this.totalSteps - 1);
         // The place within a prayer is only known here, not in storage.
         if (isSame && stepIndex === this.state.stepIndex && this.state.status !== 'complete') {
@@ -194,9 +228,13 @@ export class PrayerSession {
     setLanguage(language: Language): void {
         if (language === this.language) return;
         this.language = language;
-        const { prayerId } = this.state;
-        if (!prayerId) return;
-        this.script = this.services.openScript(prayerId, language);
+        this.loadPhrases();
+    }
+
+    /** How much is said at each mystery. The voice finishes its phrase and goes on from there. */
+    setAnnouncement(announcement: Announcement): void {
+        if (announcement === this.announcement) return;
+        this.announcement = announcement;
         this.loadPhrases();
     }
 
@@ -213,7 +251,7 @@ export class PrayerSession {
     // ─── What happens by itself ────────────────────────────────────────────
 
     private change(change: Partial<SessionState>): void {
-        this.state = { ...this.state, ...change };
+        this.state = { ...this.state, ...('phraseIndex' in change && { spoken: null }), ...change };
         for (const listener of [...this.listeners]) listener();
     }
 
@@ -226,10 +264,18 @@ export class PrayerSession {
     private say(phrase: Phrase, continues: boolean, onSaid: () => void): void {
         const run = ++this.run;
         const { language, rate } = this;
-        this.services.player.say(phrase, { language, rate: phrase.rate ?? rate, continues }, {
+        this.services.player.say(phrase, { language, rate, continues, upcoming: () => this.upcoming() }, {
             onEnd: () => { if (run === this.run) onSaid(); },
             onLost: () => { if (this.isPlaying) this.pause(); },
+            onPart: (spoken) => { if (run === this.run) this.change({ spoken, isRecorded: spoken !== null }); },
         });
+    }
+
+    private upcoming(): Phrase[] {
+        const { stepIndex, phraseIndex, part } = this.state;
+        const phrases = this.phrases.slice(part === 'intro' ? phraseIndex : phraseIndex + 1);
+        for (let step = stepIndex + 1; phrases.length < UPCOMING && step < this.totalSteps - 1; step++) phrases.push(...this.script!.phrases(step));
+        return phrases;
     }
 
     private wait(milliseconds: number, then: () => void): void {
@@ -287,11 +333,15 @@ export class PrayerSession {
         });
     }
 
-    /** After a change of language: the same phrase in the other one. */
+    /** After a change of language or of a setting: the same phrase, or the last one before it that is still said. */
     private loadPhrases(): void {
-        const id = this.phrase?.id;
-        this.phrases = this.script?.phrases(this.state.stepIndex) ?? [];
-        const phraseIndex = Math.max(0, this.phrases.findIndex((phrase) => phrase.id === id));
-        this.change({ phraseIndex });
+        const { prayerId, stepIndex, phraseIndex } = this.state;
+        if (!prayerId) return;
+        const said = this.phrases.slice(0, phraseIndex + 1).map(({ id }) => id);
+        this.script = this.services.openScript(prayerId, this.language, this.announcement);
+        this.phrases = this.script.phrases(stepIndex);
+        const ids = this.phrases.map(({ id }) => id);
+        const last = said.reverse().find((id) => ids.includes(id));
+        this.change({ phraseIndex: last === undefined ? 0 : ids.indexOf(last) });
     }
 }

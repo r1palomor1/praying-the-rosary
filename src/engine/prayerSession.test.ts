@@ -3,17 +3,17 @@ import { recordRosaryCompletion } from '../services/completions';
 import type { Language, MysterySetType } from '../types';
 import { PrayerFlowEngine } from '../utils/prayerFlowEngine';
 import { savePrayerProgress, todaysStep } from '../utils/storage';
-import { PrayerSession, type AudioPlayer, type Phrase, type PhraseOptions } from './prayerSession';
+import { PrayerSession, type AudioPlayer, type Phrase, type PhraseOptions, type PlayerEvents } from './prayerSession';
 import { openRosaryScript } from './rosaryScript';
 
 /** Remembers what it was asked to say. A test decides when each phrase ends. */
 class FakePlayer implements AudioPlayer {
     said: (Phrase & PhraseOptions)[] = [];
     stops = 0;
-    private events: { onEnd: () => void; onLost: () => void } | null = null;
+    private events: PlayerEvents | null = null;
 
-    say(phrase: Phrase, options: PhraseOptions, events: { onEnd: () => void; onLost: () => void }) {
-        this.said.push({ ...phrase, ...options });
+    say(phrase: Phrase, options: PhraseOptions, events: PlayerEvents) {
+        this.said.push({ ...options, ...phrase });
         this.events = events;
     }
     stop() {
@@ -30,6 +30,7 @@ class FakePlayer implements AudioPlayer {
         vi.runOnlyPendingTimers();
     }
     lose() { this.events?.onLost(); }
+    hear(part: { from: number; to: number } | null) { this.events?.onPart?.(part); }
 }
 
 const LAST = 91;
@@ -51,6 +52,36 @@ beforeEach(() => {
         onFinished: (mysteryType) => recordRosaryCompletion(mysteryType),
     }, 'en', 0.85);
     return () => vi.useRealTimers();
+});
+
+describe('recordings', () => {
+    it('tell which part is heard, until the next phrase begins', () => {
+        at(12);
+        session.open('glorious');
+        session.play();
+        expect(state()).toMatchObject({ isRecorded: false, spoken: null });
+        player.hear({ from: 0, to: 20 });
+        expect(state()).toMatchObject({ isRecorded: true, spoken: { from: 0, to: 20 } });
+        player.end();
+        expect(state(), 'between two phrases it is still a recorded prayer').toMatchObject({ phraseIndex: 1, isRecorded: true, spoken: null });
+        player.hear(null);
+        expect(state()).toMatchObject({ isRecorded: false, spoken: null });
+    });
+
+    it('are announced to the player before they are needed, also in the next prayers and up to the last one', () => {
+        at(12);
+        session.open('glorious');
+        session.play();
+        const upcoming = player.last.upcoming!();
+        expect(upcoming.length).toBeGreaterThanOrEqual(10);
+        expect(upcoming.slice(0, 2).map(({ id }) => id)).toEqual(['answer', 'call']);
+        session.goTo(90);
+        session.play();
+        expect(player.last.upcoming!()).toEqual([]);
+        session.goTo(0);
+        session.play({ intro: 'The Glorious Mysteries.' });
+        expect(player.last.upcoming!()[0].text).toMatch(/^By the sign/);
+    });
 });
 
 describe('a whole Rosary', () => {
@@ -127,7 +158,10 @@ describe('a whole Rosary', () => {
                 const { type, text, title } = engine.getCurrentStep();
                 const said = words((language === 'en' ? en : es).phrases(step).map((phrase) => phrase.text).join(' '));
                 if (type === 'litany_of_loreto') expect(said.length).toBeGreaterThan(1000);
-                else if (type === 'decade_announcement') expect(said).toContain(words(`${title}. ${language === 'en' ? 'Reflection' : 'Reflexión'}. ${text}`));
+                else if (type === 'decade_announcement') {
+                    const { scripture, fruit } = engine.getCurrentDecadeInfo()!;
+                    expect(said).toBe(words(`${title} ${scripture!.reference} ${scripture!.text} ${language === 'en' ? 'Fruit' : 'Fruto'}: ${fruit}`));
+                }
                 else expect(said, `step ${step}`).toBe(words(text));
             }
         }
@@ -255,6 +289,33 @@ describe('the introduction', () => {
         expect(state()).toMatchObject({ status: 'playing', part: 'prayers' });
         expect(player.last.id).toBe('call');
     });
+});
+
+it('the announcement of a mystery can be made shorter or longer while it is being said', () => {
+    session = new PrayerSession({ player, openScript: openRosaryScript, loadStep: () => 6, saveStep: () => {}, onFinished: () => {} }, 'en', 0.85, 'full');
+    session.open('glorious');
+    session.play();
+    const said = () => player.last.part;
+    for (const part of ['title', 'reference', 'scripture', 'heading', 'reflection'] as const) {
+        expect(said()).toBe(part);
+        if (part !== 'reflection') player.end();
+    }
+    // The meditation is being said. It is heard to its end, and then the fruit, but nothing again.
+    session.setAnnouncement('standard');
+    expect(said()).toBe('reflection');
+    player.end();
+    expect(said()).toBe('fruit');
+    session.setLanguage('es');
+    expect(session.phrase).toMatchObject({ part: 'fruit', text: 'Fruto: Fe' });
+    player.end();
+    expect(state().stepIndex).toBe(7);
+
+    session.goTo(6);
+    session.setAnnouncement('short');
+    session.play();
+    expect(said()).toBe('title');
+    player.end();
+    expect(said()).toBe('fruit');
 });
 
 it('the fruit is announced at every second Hail Mary, and turning it on keeps the place', () => {

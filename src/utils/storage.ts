@@ -1,4 +1,4 @@
-import type { UserSession, AppSettings, Language } from '../types';
+import type { UserSession, AppSettings, Language, VoiceNames } from '../types';
 import { PROGRESS_ARCHIVE_KEY, UNREADABLE_MARK } from '../data-safety/keyRegistry';
 import { readJson, writeJson, writeText } from '../data-safety/safeStorage';
 import { addDays, localISODate, utcISODate } from './dates';
@@ -78,7 +78,13 @@ export function loadSettings(): AppSettings | null {
 }
 
 /** The settings the app itself uses. What else is stored with them is only kept. */
-export type UsedSettings = Required<Pick<AppSettings, 'language' | 'theme' | 'audioEnabled' | 'volume' | 'speechRate' | 'fontSize' | 'mysteryLayout'>>;
+export type UsedSettings = Required<Pick<AppSettings, 'language' | 'theme' | 'audioEnabled' | 'volume' | 'speechRate' | 'fontSize' | 'mysteryLayout' | 'announcement' | 'prayerVoice' | 'voiceNames' | 'keepScreenOn'>>;
+
+const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/** For example { en: { leader: 'Samantha' } } */
+export const isVoiceNames = (value: unknown): value is VoiceNames =>
+    isObject(value) && Object.values(value).every((names) => isObject(names) && Object.values(names).every((name) => typeof name === 'string'));
 
 /** The saved settings. Whatever is missing or cannot be used comes from `other`. */
 export function loadUsedSettings(other: UsedSettings): UsedSettings {
@@ -93,6 +99,10 @@ export function loadUsedSettings(other: UsedSettings): UsedSettings {
         speechRate: isNumber(saved.speechRate) && saved.speechRate > 0 ? saved.speechRate : other.speechRate,
         fontSize: oneOf(saved.fontSize, ['normal', 'large', 'xl'], other.fontSize),
         mysteryLayout: oneOf(saved.mysteryLayout, ['classic', 'cinematic'], other.mysteryLayout),
+        announcement: oneOf(saved.announcement, ['short', 'standard', 'full'], other.announcement),
+        prayerVoice: oneOf(saved.prayerVoice, ['recorded', 'phone'], other.prayerVoice),
+        voiceNames: isVoiceNames(saved.voiceNames) ? saved.voiceNames : other.voiceNames,
+        keepScreenOn: oneOf(saved.keepScreenOn, [true, false], other.keepScreenOn),
     };
 }
 
@@ -108,6 +118,10 @@ export function getDefaultSettings(): UsedSettings {
         speechRate: 0.85,
         fontSize: 'normal',
         mysteryLayout: 'cinematic',
+        announcement: 'standard',
+        prayerVoice: 'recorded',
+        voiceNames: {},
+        keepScreenOn: true,
     };
 }
 

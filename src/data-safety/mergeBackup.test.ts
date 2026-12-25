@@ -163,6 +163,17 @@ describe('merge', () => {
         expect(read(result, 'rosary_settings')).toEqual({ language: 'es', volume: 0.8, mine: 1, theirs: 2 });
         expect(result.rosary_reminder_enabled).toBe('false');
         expect(result.rosary_language).toBeUndefined();
+
+        const announcement = (chosen: unknown) => read(after(device, { rosary_settings: { announcement: chosen } }), 'rosary_settings').announcement;
+        expect(announcement('full')).toBe('full');
+        expect(announcement('loud')).toBeUndefined();
+
+        const settings = (more: object) => read(after(device, { rosary_settings: more }), 'rosary_settings');
+        const voices = { prayerVoice: 'phone', keepScreenOn: false, voiceNames: { en: { leader: 'Samantha' }, es: { response: 'Jorge' } } };
+        expect(settings(voices)).toMatchObject(voices);
+        for (const field of ['prayerVoice', 'keepScreenOn', 'voiceNames']) {
+            for (const unusable of ['loud', 7, null, ['x'], { en: 'Samantha' }, { en: { leader: 3 } }]) expect(settings({ [field]: unusable })[field]).toBeUndefined();
+        }
     });
 
     it('your own text for an inspiration stays; the file is used when there is none', () => {

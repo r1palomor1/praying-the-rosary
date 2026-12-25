@@ -12,7 +12,7 @@ export type PrayerStepType =
     | 'apostles_creed'
     | 'invocation_holy_spirit'
     | 'intention_placeholder'
-    | 'decade_announcement' // Shows mystery title and reflection
+    | 'decade_announcement' // The mystery: its title, Scripture, meditation and fruit
     | 'decade_our_father'
     | 'decade_hail_mary' // Repeats 10 times
     | 'decade_glory_be'
@@ -130,12 +130,12 @@ export class PrayerFlowEngine {
             const mystery = mysterySet?.mysteries.find(m => m.number === decadeNum);
             const imageUrl = mystery?.imageUrl;
 
-            // Decade announcement (mystery title + reflection)
+            // Decade announcement. Its text is the meditation; the Scripture and the fruit are in getCurrentDecadeInfo()
             // Use full ordinal word for better audio (e.g., "First Mystery" instead of "1st Mystery")
             const ordinal = this.getOrdinal(decadeNum);
             this.steps.push({
                 type: 'decade_announcement',
-                text: decade.reflection,
+                text: mystery?.reflection[this.language] ?? '',
                 title: `${ordinal} ${t.mystery}: ${decade.title}`,
                 decadeNumber: decadeNum,
                 imageUrl: imageUrl
@@ -386,7 +386,7 @@ export class PrayerFlowEngine {
             return {
                 number: step.decadeNumber,
                 title: decade.title,
-                reflection: decade.reflection,
+                reflection: mystery?.reflection[this.language] ?? '',
                 imageUrl: mystery?.imageUrl,
                 fruit,
                 scripture

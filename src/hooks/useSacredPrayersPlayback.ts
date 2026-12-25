@@ -4,6 +4,7 @@ import { useApp } from '../context/AppContext';
 import { subscribeToData, dataVersion } from '../data-safety/dataEvents';
 import { recordSacredCompletion } from '../services/completions';
 import { loadPrayerProgress, savePrayerProgress, hasValidPrayerProgress } from '../utils/storage';
+import { useScreenOn } from '../utils/wakeLock';
 
 interface UseSacredPrayersPlaybackOptions {
     onComplete?: () => void;
@@ -47,32 +48,7 @@ export function useSacredPrayersPlayback(options: UseSacredPrayersPlaybackOption
         }
     }, [language, currentStepIndex]);
 
-    // Wake Lock: Keep screen on during playback
-    useEffect(() => {
-        let wakeLock: any = null;
-
-        const requestWakeLock = async () => {
-            if ('wakeLock' in navigator) {
-                try {
-                    // @ts-ignore - Navigator type might not include wakeLock yet
-                    wakeLock = await navigator.wakeLock.request('screen');
-                } catch (err) {
-                    console.log('Wake Lock denied/error:', err);
-                }
-            }
-        };
-
-        if (isPlaying) {
-            requestWakeLock();
-        }
-
-        return () => {
-            if (wakeLock) {
-                wakeLock.release().catch(console.error);
-                wakeLock = null;
-            }
-        };
-    }, [isPlaying]);
+    useScreenOn(isPlaying);
 
     // Get audio segments for a step (handle call/response prayers)
     const getAudioSegments = useCallback((step: any): { text: string; gender: 'female' | 'male' }[] => {

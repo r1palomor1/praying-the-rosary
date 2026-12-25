@@ -112,7 +112,7 @@ export function PrayersScreen({ onNavigateHome, onNavigateToMysteries, onStartPr
                         const parts = line.split(new RegExp(`(${phrase})`, 'gi'));
                         content = parts.map((part, index) =>
                             part.toLowerCase() === phrase ?
-                                <span key={index} style={{ color: '#FBBF24', fontStyle: 'italic' }}>{part}</span> :
+                                <span key={index} style={{ color: '#FBBF24', fontStyle: 'italic', textTransform: parts[0] ? 'lowercase' : undefined }}>{part}</span> :
                                 part
                         );
                     }
@@ -249,9 +249,7 @@ export function PrayersScreen({ onNavigateHome, onNavigateToMysteries, onStartPr
                     </div>
                 </div>
 
-                {renderPrayerSection(t.sections.closing, Object.fromEntries(
-                    Object.entries(prayers.closing).filter(([key]) => key !== 'sacredFinalPrayer')
-                ))}
+                {renderPrayerSection(t.sections.closing, prayers.closing)}
 
                 {/* Completion Section */}
                 {onNavigateToCompletion && (

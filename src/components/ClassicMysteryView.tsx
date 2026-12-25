@@ -1,5 +1,8 @@
 import { Volume2, VolumeX } from 'lucide-react';
+import type { AnnouncementPart } from '../engine/prayerSession';
+import type { Announcement } from '../types';
 import './ClassicMysteryView.css';
+import { LitanyRow, type HeardInLitany } from './shared/LitanyRow';
 
 interface ClassicMysteryViewProps {
     currentStep: any;
@@ -12,6 +15,12 @@ interface ClassicMysteryViewProps {
     revealedRows: number[];
     announceFruitDuringDecades: boolean;
     onAnnounceFruitToggle: (enabled: boolean) => void;
+    /** How much of the mystery is shown. The older player shows and says all of it. */
+    announcement?: Announcement;
+    /** The part of the announcement that is being said. */
+    spokenPart?: AnnouncementPart;
+    /** The words of the Litany that a recording says now. */
+    heardInLitany?: HeardInLitany | null;
 }
 
 export function ClassicMysteryView({
@@ -24,7 +33,10 @@ export function ClassicMysteryView({
     spokenIndex,
     revealedRows,
     announceFruitDuringDecades,
-    onAnnounceFruitToggle
+    onAnnounceFruitToggle,
+    announcement = 'full',
+    spokenPart = 'reflection',
+    heardInLitany = null
 }: ClassicMysteryViewProps) {
     // CRITICAL: Use correct prayer type strings (fixed from original implementation)
     const isIntroPrayer = ['sign_of_cross_start', 'opening_invocation', 'act_of_contrition',
@@ -58,28 +70,13 @@ export function ClassicMysteryView({
         // Helper to render a row with alternating background (full call and response)
         const renderRow = (call: string, response: string, index: number, globalIndex: number) => {
             if (!revealedRows.includes(globalIndex)) return null;
-            return (
-                <div
-                    key={`${index}-${globalIndex}`}
-                    className={`litany-row-new litany-row-fade-in ${globalIndex % 2 === 0 ? 'litany-row-highlight' : ''} ${spokenIndex === globalIndex ? 'litany-row-active' : ''}`}
-                >
-                    <div className="litany-call-new">{call}</div>
-                    <div className="litany-response-new">{response}</div>
-                </div>
-            );
+            return <LitanyRow key={`${index}-${globalIndex}`} row={globalIndex} call={call} response={response} isSpoken={spokenIndex === globalIndex} heard={heardInLitany} />;
         };
 
         // Helper to render call-only row (for Mary invocations after the first)
         const renderCallOnly = (call: string, index: number, globalIndex: number) => {
             if (!revealedRows.includes(globalIndex)) return null;
-            return (
-                <div
-                    key={`${index}-${globalIndex}`}
-                    className={`litany-row-new litany-row-fade-in ${globalIndex % 2 === 0 ? 'litany-row-highlight' : ''} ${spokenIndex === globalIndex ? 'litany-row-active' : ''}`}
-                >
-                    <div className="litany-call-new">{call}</div>
-                </div>
-            );
+            return <LitanyRow key={`${index}-${globalIndex}`} row={globalIndex} call={call} isSpoken={spokenIndex === globalIndex} heard={heardInLitany} />;
         };
 
         let globalCount = 0;
@@ -113,6 +110,8 @@ export function ClassicMysteryView({
                             })}
 
                             {data.agnus_dei.map((item: any, i: number) => renderRow(item.call, item.response, i, globalCount++))}
+
+                            {data.closing.map((item: { call: string; response: string }, i: number) => renderRow(item.call, item.response, i, globalCount++))}
                         </div>
                     </div>
                 </div>
@@ -120,33 +119,33 @@ export function ClassicMysteryView({
         );
     }
 
-    // REFLECTION (Decade Announcement)
+    // The announced mystery: Scripture, meditation and fruit, in the order in which they are said
     if (isReflection) {
         return (
             <div className="classic-container">
                 <div className="classic-card">
-                    {/* Title always visible */}
-                    <h3 className="classic-card-title">{t.reflection}</h3>
-
-                    {/* Reflection text always visible (exception to text toggle) */}
-                    <p className="classic-text">{renderTextWithHighlighting(currentStep.text)}</p>
+                    {/* All of it is always visible (exception to text toggle) */}
+                    {announcement !== 'short' && decadeInfo?.scripture && (
+                        <>
+                            <h3 className="classic-card-title">{decadeInfo.scripture.reference}</h3>
+                            <p className="classic-text">{spokenPart === 'scripture' ? renderTextWithHighlighting(decadeInfo.scripture.text) : decadeInfo.scripture.text}</p>
+                        </>
+                    )}
+                    {announcement === 'full' && (
+                        <>
+                            <h3 className="classic-card-title mt-4">{t.reflection}</h3>
+                            <p className="classic-text">{spokenPart === 'reflection' ? renderTextWithHighlighting(currentStep.text) : currentStep.text}</p>
+                        </>
+                    )}
 
                     {/* Fruit always visible with divider line above */}
                     {decadeInfo?.fruit && (
-                        <div className="classic-meditation-footer">
+                        <div className={announcement === 'short' ? undefined : 'classic-meditation-footer'}>
                             <div className="classic-fruit-container">
                                 <h3 className="classic-fruit-label">
                                     {t.fruit} {decadeInfo.fruit}
                                 </h3>
                             </div>
-                        </div>
-                    )}
-
-                    {/* Scripture always visible (exception to text toggle) */}
-                    {decadeInfo?.scripture && (
-                        <div className="classic-scripture-container">
-                            <p className="classic-scripture-text">"{decadeInfo.scripture.text}"</p>
-                            <p className="classic-scripture-ref">{decadeInfo.scripture.reference}</p>
                         </div>
                     )}
                 </div>

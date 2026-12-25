@@ -242,7 +242,7 @@ The agent must **NEVER** run destructive Git commands that erase work without **
 ### Audio Highlighting
 - Sentence-based synchronization only
 - Last sentence stays highlighted until step changes
-- **Litany highlighting is DISABLED** (timing unreliable - don't re-enable)
+- **Litany: exact highlighting ONLY with recorded audio** (`LitanyRow.tsx`; approved by the owner on 2026-12-25). With the voice of the phone the timing is unreliable: only the whole row is marked - don't change that
 - Test both light mode (yellow background) and dark mode (gold text)
 
 ### Audio State Management
@@ -361,7 +361,7 @@ The agent must **NEVER** run destructive Git commands that erase work without **
 ### Feature Quality Rules:
 1. **No feature is better than a broken feature**
    - Disable unreliable features rather than ship them
-   - Example: Litany highlighting disabled due to TTS timing issues
+   - Example: exact Litany highlighting stays off with the voice of the phone, due to TTS timing issues
 
 2. **Test cross-language before enabling**
    - If it only works in English, it's broken

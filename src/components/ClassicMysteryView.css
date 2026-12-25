@@ -158,35 +158,6 @@
     margin-top: 0;
 }
 
-/* Scripture */
-.classic-scripture-container {
-    margin-top: var(--spacing-md);
-    text-align: left;
-    width: 100%;
-    border-left: 2px solid #FBBF24;
-    padding-left: var(--spacing-md);
-}
-
-.classic-scripture-text {
-    font-size: 1.25rem;
-    /* 20px */
-    font-style: italic;
-    text-align: center;
-    margin: var(--spacing-md) 0;
-    line-height: 1.6;
-    width: 100%;
-    word-wrap: break-word;
-}
-
-.classic-scripture-ref {
-    font-size: 1.25rem;
-    /* 20px */
-    font-style: italic;
-    color: var(--color-text-secondary);
-    text-align: center;
-    margin-top: var(--spacing-sm);
-}
-
 /* Meditation Footer */
 .classic-meditation-footer {
     margin-top: var(--spacing-md);

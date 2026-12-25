@@ -26,6 +26,7 @@ import { AITopicSelectionModal, type TopicOption } from './AITopicSelectionModal
 import { formatCitation } from '../utils/textSanitizer';
 import './BibleInYearScreen.css';
 import { useBackToClose } from '../navigation/useBack';
+import { useScreenOn } from '../utils/wakeLock';
 
 interface BibleDay {
     day: number;
@@ -411,32 +412,7 @@ export default function BibleInYearScreen({ onBack }: Props) {
         fetchReadings(currentDay);
     }, [currentDay, language]);
 
-    // Wake Lock: Keep screen on during playback
-    useEffect(() => {
-        let wakeLock: any = null;
-
-        const requestWakeLock = async () => {
-            if ('wakeLock' in navigator) {
-                try {
-                    // @ts-ignore - Navigator type might not include wakeLock yet
-                    wakeLock = await navigator.wakeLock.request('screen');
-                } catch (err) {
-                    console.log('Wake Lock denied/error:', err);
-                }
-            }
-        };
-
-        if (isPlaying) {
-            requestWakeLock();
-        }
-
-        return () => {
-            if (wakeLock) {
-                wakeLock.release().catch(console.error);
-                wakeLock = null;
-            }
-        };
-    }, [isPlaying]);
+    useScreenOn(isPlaying);
 
     // Audio Logic
     // ChunkText and ParseChapters removed and imported instead

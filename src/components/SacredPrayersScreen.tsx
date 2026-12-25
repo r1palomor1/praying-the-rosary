@@ -6,7 +6,7 @@ import { SettingsModalV2 as SettingsModal } from './settings/SettingsModalV2';
 import { SacredProgressModal } from './SacredProgressModal';
 import { SacredPrayerFlowEngine } from '../utils/SacredPrayerFlowEngine';
 import { savePrayerProgress, loadPrayerProgress, hasValidPrayerProgress, clearPrayerProgress } from '../utils/storage';
-import { wakeLockManager } from '../utils/wakeLock';
+import { useScreenOn } from '../utils/wakeLock';
 
 import { sanitizeTextForSpeech } from '../utils/textSanitizer';
 import { ClassicMysteryView } from './ClassicMysteryView';
@@ -143,6 +143,7 @@ export default function SacredPrayersScreen({ onComplete, onBack, startWithConti
     const [continuousMode, setContinuousMode] = useState(isPlaying);
     const contentRef = useRef<HTMLDivElement>(null);
     const continuousModeRef = useRef(continuousMode);
+    useScreenOn(continuousMode);
     const playbackIdRef = useRef(0);
 
     // --- Effects ---
@@ -316,7 +317,6 @@ export default function SacredPrayersScreen({ onComplete, onBack, startWithConti
             continuousModeRef.current = false;
             playbackIdRef.current++;
             stopAudio('sacred');
-            wakeLockManager.release();
             showToast(language === 'es' ? 'Audio detenido' : 'Audio stopped', 'info');
         } else {
             hasActedRef.current = true;
@@ -324,7 +324,6 @@ export default function SacredPrayersScreen({ onComplete, onBack, startWithConti
             setContinuousMode(true);
             continuousModeRef.current = true;
             if (!userDisabledHighlighting) setHighlightingEnabled(true);
-            wakeLockManager.request();
             playSequence(currentStep);
         }
     };

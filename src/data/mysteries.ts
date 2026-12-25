@@ -1,5 +1,17 @@
-import type { MysterySet } from '../types';
+import type { MysterySet, MysterySetType } from '../types';
+import { prayerData } from './prayerData';
 
+/** The names are those of the guided Rosary, so that they are the same everywhere. */
+const titleOf = (type: MysterySetType, number: number) => ({
+    en: prayerData.en.mysteries_data[type].decades[number - 1].title,
+    es: prayerData.es.mysteries_data[type].decades[number - 1].title,
+});
+
+/**
+ * Scripture is in the public domain, so that it may be recorded: the Douay-Rheims Bible (drbo.org), and the
+ * Bible of Félix Torres Amat, New Testament of 1894 (iterfidei.com), in the spelling of today and without the
+ * explanations that he added in four places ("o el niño Juan", "o la venida del Mesías", "u Osario" twice).
+ */
 export const mysterySets: MysterySet[] = [
     {
         type: 'joyful',
@@ -11,18 +23,15 @@ export const mysterySets: MysterySet[] = [
         mysteries: [
             {
                 number: 1,
-                title: {
-                    en: 'The Annunciation',
-                    es: 'La Anunciación'
-                },
+                title: titleOf('joyful', 1),
                 scripture: {
                     en: {
-                        reference: 'Luke 1:26-38',
-                        text: 'The angel Gabriel was sent from God to a town of Galilee called Nazareth, to a virgin betrothed to a man named Joseph, of the house of David, and the virgin\'s name was Mary. And coming to her, he said, "Hail, favored one! The Lord is with you."'
+                        reference: 'Luke 1:26-28',
+                        text: 'And in the sixth month, the angel Gabriel was sent from God into a city of Galilee, called Nazareth, to a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin\'s name was Mary. And the angel being come in, said unto her: Hail, full of grace, the Lord is with thee: blessed art thou among women.'
                     },
                     es: {
-                        reference: 'Lucas 1:26-38',
-                        text: 'El ángel Gabriel fue enviado por Dios a una ciudad de Galilea llamada Nazaret, a una virgen desposada con un hombre llamado José, de la casa de David; el nombre de la virgen era María. Y entrando, le dijo: "Alégrate, llena de gracia, el Señor está contigo."'
+                        reference: 'Lucas 1:26-28',
+                        text: 'Estando ya Isabel en su sexto mes, envió Dios al ángel Gabriel a Nazaret, ciudad de Galilea, a una virgen desposada con cierto varón de la casa de David, llamado José, y el nombre de la Virgen era María, y habiendo entrado el ángel a donde ella estaba, le dijo: Dios te salve, ¡oh llena de gracia!, el Señor es contigo; bendita tú eres entre todas las mujeres.'
                     }
                 },
                 reflection: {
@@ -41,18 +50,15 @@ export const mysterySets: MysterySet[] = [
             },
             {
                 number: 2,
-                title: {
-                    en: 'The Visitation',
-                    es: 'La Visitación'
-                },
+                title: titleOf('joyful', 2),
                 scripture: {
                     en: {
-                        reference: 'Luke 1:39-45',
-                        text: 'Mary set out and traveled to the hill country in haste to a town of Judah, where she entered the house of Zechariah and greeted Elizabeth. When Elizabeth heard Mary\'s greeting, the infant leaped in her womb, and Elizabeth, filled with the Holy Spirit, cried out in a loud voice and said, "Most blessed are you among women, and blessed is the fruit of your womb."'
+                        reference: 'Luke 1:39-42',
+                        text: 'And Mary rising up in those days, went into the hill country with haste into a city of Juda. And she entered into the house of Zachary, and saluted Elizabeth. And it came to pass, that when Elizabeth heard the salutation of Mary, the infant leaped in her womb. And Elizabeth was filled with the Holy Ghost: and she cried out with a loud voice, and said: Blessed art thou among women, and blessed is the fruit of thy womb.'
                     },
                     es: {
-                        reference: 'Lucas 1:39-45',
-                        text: 'María se puso en camino y fue de prisa a la montaña, a una ciudad de Judá; entró en casa de Zacarías y saludó a Isabel. Y sucedió que, en cuanto Isabel oyó el saludo de María, saltó de gozo el niño en su seno, e Isabel, llena del Espíritu Santo, exclamó a grandes voces: "Bendita tú entre las mujeres y bendito el fruto de tu seno."'
+                        reference: 'Lucas 1:39-42',
+                        text: 'Por aquellos días partió María y se fue apresuradamente a las montañas de Judea, a una ciudad de la tribu de Judá; y habiendo entrado en la casa de Zacarías, saludó a Isabel. Lo mismo fue oír Isabel la salutación de María, que la criatura dio saltos de placer en su vientre, e Isabel se sintió llena del Espíritu Santo; y exclamando en alta voz, dijo a María: Bendita tú eres entre todas las mujeres, y bendito es el fruto de tu vientre.'
                     }
                 },
                 reflection: {
@@ -71,18 +77,15 @@ export const mysterySets: MysterySet[] = [
             },
             {
                 number: 3,
-                title: {
-                    en: 'The Nativity',
-                    es: 'El Nacimiento de Jesús'
-                },
+                title: titleOf('joyful', 3),
                 scripture: {
                     en: {
                         reference: 'Luke 2:6-7',
-                        text: 'While they were there, the time came for her to have her child, and she gave birth to her firstborn son. She wrapped him in swaddling clothes and laid him in a manger, because there was no room for them in the inn.'
+                        text: 'And it came to pass, that when they were there, her days were accomplished, that she should be delivered. And she brought forth her firstborn son, and wrapped him up in swaddling clothes, and laid him in a manger; because there was no room for them in the inn.'
                     },
                     es: {
                         reference: 'Lucas 2:6-7',
-                        text: 'Y sucedió que, mientras ellos estaban allí, se cumplieron los días de su parto, y dio a luz a su hijo primogénito, lo envolvió en pañales y lo acostó en un pesebre, porque no había sitio para ellos en la posada.'
+                        text: 'Y sucedió que hallándose allí, le llegó la hora del parto, y parió a su Hijo primogénito, y envolvióle en pañales, y recostóle en un pesebre, porque no hubo lugar para ellos en el mesón.'
                     }
                 },
                 reflection: {
@@ -101,18 +104,15 @@ export const mysterySets: MysterySet[] = [
             },
             {
                 number: 4,
-                title: {
-                    en: 'The Presentation',
-                    es: 'La Presentación de Jesús en el Templo'
-                },
+                title: titleOf('joyful', 4),
                 scripture: {
                     en: {
-                        reference: 'Luke 2:22-32',
-                        text: 'When the days were completed for their purification according to the law of Moses, they took him up to Jerusalem to present him to the Lord. Simeon took him into his arms and blessed God, saying: "Now, Master, you may let your servant go in peace, according to your word, for my eyes have seen your salvation."'
+                        reference: 'Luke 2:22, 25, 28-30',
+                        text: 'And after the days of her purification, according to the law of Moses, were accomplished, they carried him to Jerusalem, to present him to the Lord. And behold there was a man in Jerusalem named Simeon, and this man was just and devout, waiting for the consolation of Israel; and the Holy Ghost was in him. He also took him into his arms, and blessed God, and said: Now thou dost dismiss thy servant, O Lord, according to thy word in peace; because my eyes have seen thy salvation.'
                     },
                     es: {
-                        reference: 'Lucas 2:22-32',
-                        text: 'Cuando se cumplieron los días de la purificación de ellos, según la Ley de Moisés, llevaron a Jesús a Jerusalén para presentarle al Señor. Simeón lo tomó en brazos y bendijo a Dios diciendo: "Ahora, Señor, puedes, según tu palabra, dejar que tu siervo se vaya en paz; porque han visto mis ojos tu salvación."'
+                        reference: 'Lucas 2:22, 25, 28-30',
+                        text: 'Cumplido asimismo el tiempo de la purificación de la madre, según la ley de Moisés, llevaron al niño a Jerusalén, para presentarle al Señor. Había a la sazón en Jerusalén un hombre justo, y temeroso de Dios, llamado Simeón, el cual esperaba de día en día la consolación de Israel, y el Espíritu Santo moraba en él. Tomándole Simeón en sus brazos, bendijo a Dios, diciendo: Ahora, Señor, ahora sí que sacas en paz de este mundo a tu siervo, según tu promesa. Porque ya mis ojos han visto al Salvador que nos has dado.'
                     }
                 },
                 reflection: {
@@ -131,18 +131,15 @@ export const mysterySets: MysterySet[] = [
             },
             {
                 number: 5,
-                title: {
-                    en: 'The Finding in the Temple',
-                    es: 'El Niño Jesús Perdido y Hallado en el Templo'
-                },
+                title: titleOf('joyful', 5),
                 scripture: {
                     en: {
-                        reference: 'Luke 2:46-50',
-                        text: 'After three days they found him in the temple, sitting in the midst of the teachers, listening to them and asking them questions. When his parents saw him, they were astonished. He said to them, "Why were you looking for me? Did you not know that I must be in my Father\'s house?"'
+                        reference: 'Luke 2:46, 48-49',
+                        text: 'And it came to pass, that, after three days, they found him in the temple, sitting in the midst of the doctors, hearing them, and asking them questions. And seeing him, they wondered. And his mother said to him: Son, why hast thou done so to us? behold thy father and I have sought thee sorrowing. And he said to them: How is it that you sought me? did you not know, that I must be about my father\'s business?'
                     },
                     es: {
-                        reference: 'Lucas 2:46-50',
-                        text: 'Y sucedió que, al cabo de tres días, le encontraron en el Templo sentado en medio de los maestros, escuchándoles y preguntándoles. Cuando le vieron, quedaron sorprendidos. Él les dijo: "¿Por qué me buscabais? ¿No sabíais que yo debía estar en la casa de mi Padre?"'
+                        reference: 'Lucas 2:46, 48-49',
+                        text: 'Y al cabo de tres días de haberle perdido, le hallaron en el templo, sentado en medio de los doctores, que ora los escuchaba, ora les preguntaba. Al verle, pues, sus padres, quedaron maravillados. Y su madre le dijo: Hijo, ¿por qué te has portado así con nosotros? Mira cómo tu padre y yo llenos de aflicción te hemos andado buscando. Y él les respondió: ¿Cómo es que me buscabais? ¿No sabíais que yo debo emplearme en las cosas que miran al servicio de mi Padre?'
                     }
                 },
                 reflection: {
@@ -171,18 +168,15 @@ export const mysterySets: MysterySet[] = [
         mysteries: [
             {
                 number: 1,
-                title: {
-                    en: 'The Baptism of Jesus',
-                    es: 'El Bautismo de Jesús'
-                },
+                title: titleOf('luminous', 1),
                 scripture: {
                     en: {
                         reference: 'Matthew 3:16-17',
-                        text: 'After Jesus was baptized, he came up from the water and behold, the heavens were opened for him, and he saw the Spirit of God descending like a dove and coming upon him. And a voice came from the heavens, saying, "This is my beloved Son, with whom I am well pleased."'
+                        text: 'And Jesus being baptized, forthwith came out of the water: and lo, the heavens were opened to him: and he saw the Spirit of God descending as a dove, and coming upon him. And behold a voice from heaven, saying: This is my beloved Son, in whom I am well pleased.'
                     },
                     es: {
                         reference: 'Mateo 3:16-17',
-                        text: 'Bautizado Jesús, salió luego del agua; y en esto se abrieron los cielos y vio al Espíritu de Dios que bajaba en forma de paloma y venía sobre él. Y una voz que salía de los cielos decía: "Este es mi Hijo amado, en quien me complazco."'
+                        text: 'Bautizado, pues, Jesús, al instante que salió del agua, se le abrieron los cielos, y vio bajar al Espíritu de Dios a manera de paloma, y posar sobre él. Y oyóse una voz del cielo que decía: Este es mi querido Hijo, en quien tengo puesta toda mi complacencia.'
                     }
                 },
                 reflection: {
@@ -201,18 +195,15 @@ export const mysterySets: MysterySet[] = [
             },
             {
                 number: 2,
-                title: {
-                    en: 'The Wedding at Cana',
-                    es: 'Las Bodas de Caná'
-                },
+                title: titleOf('luminous', 2),
                 scripture: {
                     en: {
-                        reference: 'John 2:1-11',
-                        text: 'There was a wedding in Cana in Galilee, and the mother of Jesus was there. Jesus and his disciples were also invited to the wedding. When the wine ran short, the mother of Jesus said to him, "They have no wine." Jesus did this as the beginning of his signs in Cana in Galilee and so revealed his glory, and his disciples began to believe in him.'
+                        reference: 'John 2:1-3, 11',
+                        text: 'And the third day, there was a marriage in Cana of Galilee: and the mother of Jesus was there. And Jesus also was invited, and his disciples, to the marriage. And the wine failing, the mother of Jesus saith to him: They have no wine. This beginning of miracles did Jesus in Cana of Galilee; and manifested his glory, and his disciples believed in him.'
                     },
                     es: {
-                        reference: 'Juan 2:1-11',
-                        text: 'Se celebraba una boda en Caná de Galilea y estaba allí la madre de Jesús. Fue invitado también a la boda Jesús con sus discípulos. Y, como faltara vino, la madre de Jesús le dice: "No tienen vino." Jesús realizó este primer signo en Caná de Galilea. Así manifestó su gloria y creyeron en él sus discípulos.'
+                        reference: 'Juan 2:1-3, 11',
+                        text: 'Tres días después se celebraron unas bodas en Caná de Galilea, donde se hallaba la madre de Jesús. Fue también convidado a las bodas Jesús con sus discípulos. Y como viniese a faltar el vino, dijo a Jesús su madre: No tienen vino. Así en Caná de Galilea hizo Jesús el primero de sus milagros, con que manifestó su gloria, y sus discípulos creyeron más en él.'
                     }
                 },
                 reflection: {
@@ -231,18 +222,15 @@ export const mysterySets: MysterySet[] = [
             },
             {
                 number: 3,
-                title: {
-                    en: 'The Proclamation of the Kingdom',
-                    es: 'El Anuncio del Reino de Dios'
-                },
+                title: titleOf('luminous', 3),
                 scripture: {
                     en: {
                         reference: 'Mark 1:14-15',
-                        text: 'After John had been arrested, Jesus came to Galilee proclaiming the gospel of God: "This is the time of fulfillment. The kingdom of God is at hand. Repent, and believe in the gospel."'
+                        text: 'And after that John was delivered up, Jesus came into Galilee, preaching the gospel of the kingdom of God, and saying: The time is accomplished, and the kingdom of God is at hand: repent, and believe the gospel.'
                     },
                     es: {
                         reference: 'Marcos 1:14-15',
-                        text: 'Después que Juan fue entregado, marchó Jesús a Galilea; y proclamaba la Buena Nueva de Dios: "El tiempo se ha cumplido y el Reino de Dios está cerca; convertíos y creed en la Buena Nueva."'
+                        text: 'Pero después que Juan fue puesto en la cárcel, vino Jesús a la alta Galilea, predicando el Evangelio del reino de Dios, y diciendo: Se ha cumplido ya el tiempo, y el reino de Dios está cerca; haced penitencia, y creed al Evangelio.'
                     }
                 },
                 reflection: {
@@ -261,18 +249,15 @@ export const mysterySets: MysterySet[] = [
             },
             {
                 number: 4,
-                title: {
-                    en: 'The Transfiguration',
-                    es: 'La Transfiguración'
-                },
+                title: titleOf('luminous', 4),
                 scripture: {
                     en: {
                         reference: 'Matthew 17:1-2',
-                        text: 'Jesus took Peter, James, and John his brother, and led them up a high mountain by themselves. And he was transfigured before them; his face shone like the sun and his clothes became white as light.'
+                        text: 'And after six days Jesus taketh unto him Peter and James, and John his brother, and bringeth them up into a high mountain apart: and he was transfigured before them. And his face did shine as the sun: and his garments became white as snow.'
                     },
                     es: {
                         reference: 'Mateo 17:1-2',
-                        text: 'Jesús toma consigo a Pedro, a Santiago y a Juan, su hermano, y los lleva aparte a un monte alto. Y se transfiguró delante de ellos: su rostro se puso brillante como el sol y sus vestidos se volvieron blancos como la luz.'
+                        text: 'Seis días después tomó Jesús consigo a Pedro, y a Santiago, y a Juan su hermano, y subiendo con ellos solos a un alto monte, se transfiguró en su presencia, de modo que su rostro se puso resplandeciente como el sol, y sus vestidos blancos como la nieve.'
                     }
                 },
                 reflection: {
@@ -291,18 +276,15 @@ export const mysterySets: MysterySet[] = [
             },
             {
                 number: 5,
-                title: {
-                    en: 'The Institution of the Eucharist',
-                    es: 'La Institución de la Eucaristía'
-                },
+                title: titleOf('luminous', 5),
                 scripture: {
                     en: {
                         reference: 'Luke 22:19-20',
-                        text: 'Then he took the bread, said the blessing, broke it, and gave it to them, saying, "This is my body, which will be given for you; do this in memory of me." And likewise the cup after they had eaten, saying, "This cup is the new covenant in my blood, which will be shed for you."'
+                        text: 'And taking bread, he gave thanks, and brake; and gave to them, saying: This is my body, which is given for you. Do this for a commemoration of me. In like manner the chalice also, after he had supped, saying: This is the chalice, the new testament in my blood, which shall be shed for you.'
                     },
                     es: {
                         reference: 'Lucas 22:19-20',
-                        text: 'Tomó luego pan, y, dadas las gracias, lo partió y se lo dio diciendo: "Este es mi cuerpo que es entregado por vosotros; haced esto en recuerdo mío." De igual modo, después de cenar, tomó el cáliz, diciendo: "Este cáliz es la Nueva Alianza en mi sangre, que es derramada por vosotros."'
+                        text: 'Después de acabada la cena tomó el pan, dio de nuevo gracias, le partió, y diósele, diciendo: Este es mi cuerpo, el cual se da por vosotros; haced esto en memoria mía. Del mismo modo tomó el cáliz, después que hubo cenado, diciendo: Este cáliz es la nueva alianza sellada con mi sangre, que se derramará por vosotros.'
                     }
                 },
                 reflection: {
@@ -331,18 +313,15 @@ export const mysterySets: MysterySet[] = [
         mysteries: [
             {
                 number: 1,
-                title: {
-                    en: 'The Agony in the Garden',
-                    es: 'La Oración de Jesús en el Huerto'
-                },
+                title: titleOf('sorrowful', 1),
                 scripture: {
                     en: {
                         reference: 'Luke 22:41-44',
-                        text: 'He withdrew about a stone\'s throw from them and knelt down and prayed, "Father, if you are willing, take this cup away from me; still, not my will but yours be done." And to strengthen him an angel from heaven appeared to him. He was in such agony and he prayed so fervently that his sweat became like drops of blood falling on the ground.'
+                        text: 'And he was withdrawn away from them a stone\'s cast; and kneeling down, he prayed, saying: Father, if thou wilt, remove this chalice from me: but yet not my will, but thine be done. And there appeared to him an angel from heaven, strengthening him. And being in an agony, he prayed the longer. And his sweat became as drops of blood, trickling down upon the ground.'
                     },
                     es: {
                         reference: 'Lucas 22:41-44',
-                        text: 'Se apartó de ellos como un tiro de piedra, y puesto de rodillas oraba diciendo: "Padre, si quieres, aparta de mí este cáliz; pero no se haga mi voluntad, sino la tuya." Entonces, se le apareció un ángel venido del cielo que le confortaba. Y sumido en agonía, insistía más en su oración. Su sudor se hizo como gotas espesas de sangre que caían en tierra.'
+                        text: 'Y apartándose de ellos como la distancia de un tiro de piedra, hincadas las rodillas, hacía oración, diciendo: Padre mío, si es de tu agrado, aleja de mí este cáliz. No obstante, no se haga mi voluntad, sino la tuya. En esto se le apareció un ángel del cielo, confortándole. Y entrando en agonía, oraba con mayor intensión. Y vínole un sudor como de gotas de sangre, que chorreaba hasta el suelo.'
                     }
                 },
                 reflection: {
@@ -361,18 +340,15 @@ export const mysterySets: MysterySet[] = [
             },
             {
                 number: 2,
-                title: {
-                    en: 'The Scourging at the Pillar',
-                    es: 'La Flagelación de Jesús'
-                },
+                title: titleOf('sorrowful', 2),
                 scripture: {
                     en: {
                         reference: 'John 19:1',
-                        text: 'Then Pilate took Jesus and had him scourged.'
+                        text: 'Then therefore, Pilate took Jesus, and scourged him.'
                     },
                     es: {
                         reference: 'Juan 19:1',
-                        text: 'Entonces Pilato tomó a Jesús y mandó azotarle.'
+                        text: 'Tomó entonces Pilato a Jesús, y mandó azotarle.'
                     }
                 },
                 reflection: {
@@ -391,18 +367,15 @@ export const mysterySets: MysterySet[] = [
             },
             {
                 number: 3,
-                title: {
-                    en: 'The Crowning with Thorns',
-                    es: 'La Coronación de Espinas'
-                },
+                title: titleOf('sorrowful', 3),
                 scripture: {
                     en: {
                         reference: 'Matthew 27:28-29',
-                        text: 'They stripped off his clothes and threw a scarlet military cloak about him. Weaving a crown out of thorns, they placed it on his head, and a reed in his right hand. And kneeling before him, they mocked him, saying, "Hail, King of the Jews!"'
+                        text: 'And stripping him, they put a scarlet cloak about him. And platting a crown of thorns, they put it upon his head, and a reed in his right hand. And bowing the knee before him, they mocked him, saying: Hail, king of the Jews.'
                     },
                     es: {
                         reference: 'Mateo 27:28-29',
-                        text: 'Y, desnudándole, le echaron encima un manto de púrpura; y, trenzando una corona de espinas, se la pusieron sobre su cabeza, y en su mano derecha una caña; y doblando la rodilla delante de él, le hacían burla diciendo: "¡Salve, Rey de los judíos!"'
+                        text: 'Y desnudándole, le cubrieron con un manto de grana; y entretejiendo una corona de espinas, se la pusieron sobre la cabeza, y una caña por cetro en su mano derecha. Y con la rodilla hincada en tierra, le escarnecían, diciendo: Dios te salve, rey de los judíos.'
                     }
                 },
                 reflection: {
@@ -421,18 +394,15 @@ export const mysterySets: MysterySet[] = [
             },
             {
                 number: 4,
-                title: {
-                    en: 'The Carrying of the Cross',
-                    es: 'Jesús Carga con la Cruz'
-                },
+                title: titleOf('sorrowful', 4),
                 scripture: {
                     en: {
                         reference: 'John 19:17',
-                        text: 'So they took Jesus, and carrying the cross himself he went out to what is called the Place of the Skull, in Hebrew, Golgotha.'
+                        text: 'And bearing his own cross, he went forth to that place which is called Calvary, but in Hebrew Golgotha.'
                     },
                     es: {
                         reference: 'Juan 19:17',
-                        text: 'Y él, cargando con su cruz, salió hacia el lugar llamado Calvario, que en hebreo se llama Gólgota.'
+                        text: 'Y llevando él mismo a cuestas su cruz, fue caminando hacia el sitio llamado el Calvario, y en hebreo Gólgota.'
                     }
                 },
                 reflection: {
@@ -451,18 +421,15 @@ export const mysterySets: MysterySet[] = [
             },
             {
                 number: 5,
-                title: {
-                    en: 'The Crucifixion',
-                    es: 'La Crucifixión y Muerte de Jesús'
-                },
+                title: titleOf('sorrowful', 5),
                 scripture: {
                     en: {
                         reference: 'Luke 23:33-34, 46',
-                        text: 'When they came to the place called the Skull, they crucified him and the criminals there, one on his right, the other on his left. Then Jesus said, "Father, forgive them, they know not what they do." Jesus cried out in a loud voice, "Father, into your hands I commend my spirit"; and when he had said this he breathed his last.'
+                        text: 'And when they were come to the place which is called Calvary, they crucified him there; and the robbers, one on the right hand, and the other on the left. And Jesus said: Father, forgive them, for they know not what they do. And Jesus crying out with a loud voice, said: Father, into thy hands I commend my spirit. And saying this, he gave up the ghost.'
                     },
                     es: {
                         reference: 'Lucas 23:33-34, 46',
-                        text: 'Cuando llegaron al lugar llamado Calvario, le crucificaron allí a él y a los malhechores, uno a la derecha y otro a la izquierda. Jesús decía: "Padre, perdónales, porque no saben lo que hacen." Jesús, dando un fuerte grito, dijo: "Padre, en tus manos encomiendo mi espíritu" y, dicho esto, expiró.'
+                        text: 'Llegados que fueron al lugar llamado Calvario, allí le crucificaron; y con él a los ladrones, uno a la diestra, y otro a la izquierda. Entre tanto Jesús decía: Padre mío, perdónales, porque no saben lo que hacen. Entonces Jesús, clamando con una voz muy grande, dijo: Padre mío, en tus manos encomiendo mi espíritu. Y diciendo esto, expiró.'
                     }
                 },
                 reflection: {
@@ -491,18 +458,15 @@ export const mysterySets: MysterySet[] = [
         mysteries: [
             {
                 number: 1,
-                title: {
-                    en: 'The Resurrection',
-                    es: 'La Resurrección de Jesús'
-                },
+                title: titleOf('glorious', 1),
                 scripture: {
                     en: {
                         reference: 'Matthew 28:5-6',
-                        text: 'Then the angel said to the women in reply, "Do not be afraid! I know that you are seeking Jesus the crucified. He is not here, for he has been raised just as he said."'
+                        text: 'And the angel answering, said to the women: Fear not you; for I know that you seek Jesus who was crucified. He is not here, for he is risen, as he said.'
                     },
                     es: {
                         reference: 'Mateo 28:5-6',
-                        text: 'El ángel se dirigió a las mujeres y les dijo: "Vosotras no temáis, pues sé que buscáis a Jesús, el crucificado; no está aquí, ha resucitado, como lo había dicho."'
+                        text: 'Mas el ángel, dirigiéndose a las mujeres, les dijo: Vosotras no tenéis que temer; que bien sé que venís en busca de Jesús, que fue crucificado; ya no está aquí, porque ha resucitado, según predijo.'
                     }
                 },
                 reflection: {
@@ -521,18 +485,15 @@ export const mysterySets: MysterySet[] = [
             },
             {
                 number: 2,
-                title: {
-                    en: 'The Ascension',
-                    es: 'La Ascensión de Jesús'
-                },
+                title: titleOf('glorious', 2),
                 scripture: {
                     en: {
                         reference: 'Acts 1:9-11',
-                        text: 'When he had said this, as they were looking on, he was lifted up, and a cloud took him from their sight. While they were looking intently at the sky as he was going, suddenly two men dressed in white garments stood beside them. They said, "Men of Galilee, why are you standing there looking at the sky? This Jesus who has been taken up from you into heaven will return in the same way as you have seen him going into heaven."'
+                        text: 'And when he had said these things, while they looked on, he was raised up: and a cloud received him out of their sight. And while they were beholding him going up to heaven, behold two men stood by them in white garments. Who also said: Ye men of Galilee, why stand you looking up to heaven? This Jesus who is taken up from you into heaven, shall so come, as you have seen him going into heaven.'
                     },
                     es: {
                         reference: 'Hechos 1:9-11',
-                        text: 'Y dicho esto, fue levantado en presencia de ellos, y una nube le ocultó a sus ojos. Estando ellos mirando fijamente al cielo mientras él se iba, se les aparecieron dos hombres vestidos de blanco que les dijeron: "Galileos, ¿qué hacéis ahí mirando al cielo? Este que os ha sido llevado, este mismo Jesús, vendrá así tal como le habéis visto subir al cielo."'
+                        text: 'Dicho esto, se fue elevando a vista de ellos por los aires, hasta que una nube le encubrió a sus ojos. Y estando atentos a mirar cómo iba subiéndose al cielo, he aquí que aparecieron cerca de ellos dos personajes con vestiduras blancas, los cuales les dijeron: Varones de Galilea, ¿por qué estáis ahí parados mirando al cielo? Este Jesús, que separándose de vosotros se ha subido al cielo, vendrá de la misma suerte que le acabáis de ver subir allá.'
                     }
                 },
                 reflection: {
@@ -551,18 +512,15 @@ export const mysterySets: MysterySet[] = [
             },
             {
                 number: 3,
-                title: {
-                    en: 'The Descent of the Holy Spirit',
-                    es: 'La Venida del Espíritu Santo'
-                },
+                title: titleOf('glorious', 3),
                 scripture: {
                     en: {
                         reference: 'Acts 2:1-4',
-                        text: 'When the time for Pentecost was fulfilled, they were all in one place together. And suddenly there came from the sky a noise like a strong driving wind, and it filled the entire house in which they were. Then there appeared to them tongues as of fire, which parted and came to rest on each one of them. And they were all filled with the Holy Spirit.'
+                        text: 'And when the days of the Pentecost were accomplished, they were all together in one place: and suddenly there came a sound from heaven, as of a mighty wind coming, and it filled the whole house where they were sitting. And there appeared to them parted tongues as it were of fire, and it sat upon every one of them: and they were all filled with the Holy Ghost.'
                     },
                     es: {
                         reference: 'Hechos 2:1-4',
-                        text: 'Al llegar el día de Pentecostés, estaban todos reunidos en un mismo lugar. De repente vino del cielo un ruido como el de una ráfaga de viento impetuoso, que llenó toda la casa en la que se encontraban. Se les aparecieron unas lenguas como de fuego que se repartieron y se posaron sobre cada uno de ellos; quedaron todos llenos del Espíritu Santo.'
+                        text: 'Al cumplirse, pues, los días de Pentecostés, estaban todos juntos en un mismo lugar, cuando de repente sobrevino del cielo un ruido, como de viento impetuoso que soplaba, y llenó toda la casa donde estaban. Al mismo tiempo vieron aparecer unas como lenguas de fuego, que se repartieron y se asentaron sobre cada uno de ellos; entonces fueron llenados todos del Espíritu Santo.'
                     }
                 },
                 reflection: {
@@ -581,18 +539,15 @@ export const mysterySets: MysterySet[] = [
             },
             {
                 number: 4,
-                title: {
-                    en: 'The Assumption of Mary',
-                    es: 'La Asunción de María'
-                },
+                title: titleOf('glorious', 4),
                 scripture: {
                     en: {
                         reference: 'Revelation 12:1',
-                        text: 'A great sign appeared in the sky, a woman clothed with the sun, with the moon under her feet, and on her head a crown of twelve stars.'
+                        text: 'And a great sign appeared in heaven: A woman clothed with the sun, and the moon under her feet, and on her head a crown of twelve stars.'
                     },
                     es: {
                         reference: 'Apocalipsis 12:1',
-                        text: 'Una gran señal apareció en el cielo: una Mujer, vestida del sol, con la luna bajo sus pies, y una corona de doce estrellas sobre su cabeza.'
+                        text: 'En esto apareció un gran prodigio en el cielo, una mujer vestida del sol, y la luna debajo de sus pies, y en su cabeza una corona de doce estrellas.'
                     }
                 },
                 reflection: {
@@ -611,18 +566,15 @@ export const mysterySets: MysterySet[] = [
             },
             {
                 number: 5,
-                title: {
-                    en: 'The Coronation of Mary',
-                    es: 'La Coronación de María'
-                },
+                title: titleOf('glorious', 5),
                 scripture: {
                     en: {
                         reference: 'Revelation 12:1',
-                        text: 'A great sign appeared in the sky, a woman clothed with the sun, with the moon under her feet, and on her head a crown of twelve stars.'
+                        text: 'And a great sign appeared in heaven: A woman clothed with the sun, and the moon under her feet, and on her head a crown of twelve stars.'
                     },
                     es: {
                         reference: 'Apocalipsis 12:1',
-                        text: 'Una gran señal apareció en el cielo: una Mujer, vestida del sol, con la luna bajo sus pies, y una corona de doce estrellas sobre su cabeza.'
+                        text: 'En esto apareció un gran prodigio en el cielo, una mujer vestida del sol, y la luna debajo de sus pies, y en su cabeza una corona de doce estrellas.'
                     }
                 },
                 reflection: {

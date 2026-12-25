@@ -1,74 +1,72 @@
 /**
- * Wake Lock Manager
- * Prevents screen from turning off during continuous prayer mode
+ * Keeps the screen on while something is being said. Everyone who needs it holds
+ * it, and the last one to let go lets the screen turn off again.
  */
+import { useEffect } from 'react';
 
-class WakeLockManager {
-    private wakeLock: WakeLockSentinel | null = null;
-    private isSupported: boolean = false;
+let holders = 0;
+let isAllowed = true;
+let lock: WakeLockSentinel | null = null;
+let isAsking = false;
 
-    constructor() {
-        // Check if Wake Lock API is supported
-        this.isSupported = 'wakeLock' in navigator;
-
-        // Re-acquire wake lock when page becomes visible again
-        document.addEventListener('visibilitychange', () => {
-            if (document.visibilityState === 'visible' && this.wakeLock !== null) {
-                this.request();
-            }
-        });
-    }
-
-    /**
-     * Request wake lock to keep screen on
-     */
-    async request(): Promise<boolean> {
-        if (!this.isSupported) {
-            return false;
+async function update(): Promise<void> {
+    const isWanted = holders > 0 && isAllowed && document.visibilityState === 'visible';
+    if (isWanted === (lock !== null && !lock.released) || isAsking || !('wakeLock' in navigator)) return;
+    isAsking = true;
+    try {
+        if (isWanted) {
+            lock = await navigator.wakeLock.request('screen');
+        } else {
+            const released = lock;
+            lock = null;
+            await released?.release();
         }
-
-        try {
-            // Release existing lock if any
-            await this.release();
-
-            // Request new wake lock
-            this.wakeLock = await navigator.wakeLock.request('screen');
-
-            return true;
-        } catch (err) {
-            console.error('Failed to acquire Wake Lock:', err);
-            return false;
-        }
+    } catch (error) {
+        // A phone that saves power refuses it. The prayer goes on without it, and it is asked for at the next occasion.
+        console.warn('The screen may turn off:', error);
+        isAsking = false;
+        return;
     }
-
-    /**
-     * Release wake lock to allow screen to turn off
-     */
-    async release(): Promise<void> {
-        if (this.wakeLock !== null) {
-            try {
-                await this.wakeLock.release();
-                this.wakeLock = null;
-            } catch (err) {
-                console.error('Failed to release Wake Lock:', err);
-            }
-        }
-    }
-
-    /**
-     * Check if wake lock is currently active
-     */
-    isActive(): boolean {
-        return this.wakeLock !== null && !this.wakeLock.released;
-    }
-
-    /**
-     * Check if Wake Lock API is supported
-     */
-    isWakeLockSupported(): boolean {
-        return this.isSupported;
-    }
+    isAsking = false;
+    // What was wanted may have changed in the meantime
+    void update();
 }
 
-// Export singleton instance
-export const wakeLockManager = new WakeLockManager();
+// The phone lets go of it whenever the app is hidden
+document.addEventListener('visibilitychange', () => void update());
+
+/** Returns how to let go. */
+export function holdScreen(): () => void {
+    let isHeld = true;
+    holders++;
+    void update();
+    return () => {
+        if (!isHeld) return;
+        isHeld = false;
+        holders--;
+        void update();
+    };
+}
+
+/** The setting "Keep screen on while praying". */
+export function allowScreenOn(allow: boolean): void {
+    isAllowed = allow;
+    void update();
+}
+
+export function useScreenOn(isNeeded: boolean): void {
+    useEffect(() => (isNeeded ? holdScreen() : undefined), [isNeeded]);
+}
+
+/** For the player of before (src/legacy). */
+let letGo: (() => void) | null = null;
+export const wakeLockManager = {
+    async request(): Promise<boolean> {
+        letGo ??= holdScreen();
+        return 'wakeLock' in navigator;
+    },
+    async release(): Promise<void> {
+        letGo?.();
+        letGo = null;
+    },
+};

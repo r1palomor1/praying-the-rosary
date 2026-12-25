@@ -1,4 +1,4 @@
-/** The items of the Rosary gate that need a voice, in both languages. The voice is simulated. */
+/** The items of the Rosary gate that need a voice, in both languages, with the voices of the phone. They are simulated. With recordings: recorded.spec.ts */
 import type { Page } from '@playwright/test';
 import { expect, progressAt, startWithData, stored, takeOverSpeech, test } from './app';
 
@@ -15,7 +15,7 @@ const WORDS = {
 for (const language of ['en', 'es'] as const) {
     const t = WORDS[language];
     const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
-    const settings = { rosary_settings: JSON.stringify({ language }) };
+    const settings = { rosary_settings: JSON.stringify({ language, prayerVoice: 'phone' }) };
     const pray = async (page: Page) => {
         await page.goto('/#/home');
         await button(page, t.pray).click();

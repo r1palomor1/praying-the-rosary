@@ -32,7 +32,7 @@ describe('test environment', () => {
     });
 
     it('stubs speech', () => {
-        expect(window.speechSynthesis.getVoices()).toEqual([]);
+        expect(window.speechSynthesis.getVoices().map(({ lang }) => lang)).toEqual(['en-US', 'en-US', 'es-ES', 'es-ES']);
         expect(new SpeechSynthesisUtterance('Ave').text).toBe('Ave');
     });
 });

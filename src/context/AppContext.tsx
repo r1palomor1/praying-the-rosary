@@ -1,6 +1,6 @@
 import { createContext, useContext, useState, useEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
-import type { Language, MysterySetType, UserSession } from '../types';
+import type { Announcement, Language, MysterySetType, PrayerVoice, UserSession, VoiceNames } from '../types';
 import { getTodaysMystery } from '../utils/mysterySelector';
 import { localISODate } from '../utils/dates';
 import { subscribeToData } from '../data-safety/dataEvents';
@@ -11,6 +11,7 @@ import { hasNoLanguageYet } from '../utils/firstLanguage';
 import { putAwayOtherMysteries } from '../utils/unfinishedRosary';
 import { requestAudio, stopAudioOf, type AudioOwner } from '../audio/audioOwner';
 import { ttsManager } from '../utils/ttsManager';
+import { allowScreenOn } from '../utils/wakeLock';
 import { PrayerFlowEngine } from '../utils/prayerFlowEngine';
 
 /** Who speaks, and what to do when something else begins to speak. */
@@ -35,6 +36,14 @@ interface AppContextType {
     setFontSize: (size: 'normal' | 'large' | 'xl') => void;
     mysteryLayout: 'classic' | 'cinematic';
     setMysteryLayout: (layout: 'classic' | 'cinematic') => void;
+    announcement: Announcement;
+    setAnnouncement: (announcement: Announcement) => void;
+    prayerVoice: PrayerVoice;
+    setPrayerVoice: (voice: PrayerVoice) => void;
+    voiceNames: VoiceNames;
+    setVoiceNames: (names: VoiceNames) => void;
+    keepScreenOn: boolean;
+    setKeepScreenOn: (keep: boolean) => void;
 
     // Debug
     debugOpen: boolean;
@@ -74,6 +83,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const [speechRate, setSpeechRateState] = useState(firstSettings.speechRate);
     const [fontSize, setFontSizeState] = useState(firstSettings.fontSize);
     const [mysteryLayout, setMysteryLayout] = useState(firstSettings.mysteryLayout);
+    const [announcement, setAnnouncement] = useState(firstSettings.announcement);
+    const [prayerVoice, setPrayerVoice] = useState(firstSettings.prayerVoice);
+    const [voiceNames, setVoiceNames] = useState(firstSettings.voiceNames);
+    const [keepScreenOn, setKeepScreenOn] = useState(firstSettings.keepScreenOn);
     const [debugOpen, setDebugOpen] = useState(false);
 
     // Session state
@@ -122,7 +135,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const [isPlaying, setIsPlaying] = useState(false);
     const [currentEngine, setCurrentEngine] = useState('initializing');
 
-    const settings: UsedSettings = { language, theme, audioEnabled, volume, speechRate, fontSize, mysteryLayout };
+    const settings: UsedSettings = { language, theme, audioEnabled, volume, speechRate, fontSize, mysteryLayout, announcement, prayerVoice, voiceNames, keepScreenOn };
     const latestSettings = useRef(settings);
     useEffect(() => { latestSettings.current = settings; });
 
@@ -141,6 +154,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
         setSpeechRateState(stored.speechRate);
         setFontSizeState(stored.fontSize);
         setMysteryLayout(stored.mysteryLayout);
+        setAnnouncement(stored.announcement);
+        setPrayerVoice(stored.prayerVoice);
+        setVoiceNames(stored.voiceNames);
+        setKeepScreenOn(stored.keepScreenOn);
     }), []);
 
     // Whatever was playing has been stopped, because stored data is about to change
@@ -183,6 +200,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
         ttsManager.setVolume(volume);
         ttsManager.setSpeechRate(speechRate);
     }, [language, volume, speechRate]);
+    useEffect(() => ttsManager.setVoiceNames(voiceNames), [voiceNames]);
+    useEffect(() => allowScreenOn(keepScreenOn), [keepScreenOn]);
 
     // Apply font size to document whenever it changes
     useEffect(() => {
@@ -350,6 +369,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
         fontSize,
         setFontSize: setFontSizeState,
         mysteryLayout,
+        announcement,
+        setAnnouncement,
+        prayerVoice,
+        setPrayerVoice,
+        voiceNames,
+        setVoiceNames,
+        keepScreenOn,
+        setKeepScreenOn,
         setMysteryLayout,
         debugOpen,
         setDebugOpen,
