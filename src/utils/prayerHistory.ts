@@ -5,6 +5,8 @@ import { addDays, diffDays, localISODate } from './dates';
 export interface PrayerCompletion {
     date: string; // ISO date format "2025-12-05"
     mysteryType: MysterySetType;
+    /** Added by hand in the calendar. Entries may also have fields this version does not know. */
+    source?: 'manual';
 }
 
 export interface PrayerStats {
@@ -29,21 +31,20 @@ export function getPrayerHistory(): PrayerCompletion[] {
 }
 
 /**
- * Save a new prayer completion
+ * Save a new prayer completion. To record a finished Rosary, use `recordRosaryCompletion`.
  */
-export function savePrayerCompletion(mysteryType: MysterySetType): void {
+export function savePrayerCompletion(mysteryType: MysterySetType, date = localISODate()): void {
     try {
         const history = getPrayerHistory();
-        const today = localISODate();
 
-        // Check if already completed today
+        // Check if already completed that day
         const alreadyCompleted = history.some(
-            completion => completion.date === today && completion.mysteryType === mysteryType
+            completion => completion.date === date && completion.mysteryType === mysteryType
         );
 
         if (!alreadyCompleted) {
             history.push({
-                date: today,
+                date,
                 mysteryType
             });
             writeJson(STORAGE_KEY, history);

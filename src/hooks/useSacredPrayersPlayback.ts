@@ -2,10 +2,13 @@ import { useState, useRef, useCallback, useEffect } from 'react';
 import { SacredPrayerFlowEngine } from '../utils/SacredPrayerFlowEngine';
 import { useApp } from '../context/AppContext';
 import { subscribeToData, dataVersion } from '../data-safety/dataEvents';
+import { recordSacredCompletion } from '../services/completions';
 import { loadPrayerProgress, savePrayerProgress, hasValidPrayerProgress } from '../utils/storage';
 
 interface UseSacredPrayersPlaybackOptions {
     onComplete?: () => void;
+    /** Something else began to speak. */
+    onLost?: () => void;
     autoStart?: boolean;
 }
 
@@ -16,7 +19,7 @@ const STOP_ON = ['progress', 'audio'] as const;
 
 export function useSacredPrayersPlayback(options: UseSacredPrayersPlaybackOptions = {}) {
     const { language, playAudio, stopAudio } = useApp();
-    const { onComplete, autoStart = false } = options;
+    const { onComplete, onLost, autoStart = false } = options;
 
     const [isPlaying, setIsPlaying] = useState(false);
     const [currentSubtitle, setCurrentSubtitle] = useState<string | null>(null);
@@ -118,6 +121,15 @@ export function useSacredPrayersPlayback(options: UseSacredPrayersPlaybackOption
         savePrayerProgress(progress);
     }, [language]);
 
+    // Something else began to speak. The place is saved already, at the beginning of each prayer.
+    const handleLost = useCallback(() => {
+        setIsPlaying(false);
+        isPlayingRef.current = false;
+        playbackIdRef.current++;
+        setCurrentSubtitle(null);
+        onLost?.();
+    }, [onLost]);
+
     // Recursive playback function
     const playSequence = useCallback((stepIndex: number) => {
         if (!isPlayingRef.current) return;
@@ -140,6 +152,8 @@ export function useSacredPrayersPlayback(options: UseSacredPrayersPlaybackOption
 
         // Check if complete
         if (step.type === 'complete') {
+            // Before the blessing: whatever happens during it, the prayers count
+            recordSacredCompletion();
             setCurrentSubtitle(null);
             const completionText = language === 'es'
                 ? 'Has completado las Oraciones Sagradas. Que Dios te bendiga por tu fiel devoción.'
@@ -149,7 +163,7 @@ export function useSacredPrayersPlayback(options: UseSacredPrayersPlaybackOption
                 setIsPlaying(false);
                 isPlayingRef.current = false;
                 onComplete?.();
-            });
+            }, { owner: 'sacred-quick-play', onLost: handleLost });
             return;
         }
 
@@ -181,8 +195,8 @@ export function useSacredPrayersPlayback(options: UseSacredPrayersPlaybackOption
                 setCurrentSubtitle(null);
                 onComplete?.();
             }
-        });
-    }, [playAudio, getAudioSegments, onComplete, saveProgress]);
+        }, { owner: 'sacred-quick-play', onLost: handleLost });
+    }, [playAudio, getAudioSegments, onComplete, saveProgress, handleLost]);
 
     // Start playback
     const play = useCallback(() => {
@@ -219,7 +233,7 @@ export function useSacredPrayersPlayback(options: UseSacredPrayersPlaybackOption
         setCurrentSubtitle(null);
         playbackIdRef.current++;
         saveProgress(currentStepIndex);
-        stopAudio();
+        stopAudio('sacred-quick-play');
     }, [stopAudio, saveProgress, currentStepIndex]);
 
     // After a reset, or before stored data is changed: stop, without saving, and show what is stored now
@@ -240,7 +254,7 @@ export function useSacredPrayersPlayback(options: UseSacredPrayersPlaybackOption
 
     // Check if completed
     const isComplete = currentStepIndex >= engineRef.current.getTotalSteps() - 1;
-    const progressPercentage = engineRef.current ? (currentStepIndex / engineRef.current.getTotalSteps()) * 100 : 0;
+    const progressPercentage = engineRef.current ? (currentStepIndex / (engineRef.current.getTotalSteps() - 1)) * 100 : 0;
 
     return {
         isPlaying,

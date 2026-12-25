@@ -1,7 +1,7 @@
 /* Toast Notification Styles */
 .toast-container {
     position: fixed;
-    bottom: 80px;
+    bottom: calc(80px + var(--safe-bottom));
     /* Above the bottom nav */
     left: 50%;
     transform: translateX(-50%);

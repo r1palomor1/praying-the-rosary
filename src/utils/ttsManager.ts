@@ -1,7 +1,8 @@
 import type { Language } from '../types';
 import { sanitizeTextForSpeech } from './textSanitizer';
 
-interface TTSSegment {
+/** Use it through src/audio/audioOwner.ts, so that only one part of the app speaks at a time. */
+export interface SpokenSegment {
     text: string;
     gender: 'female' | 'male';
     rate?: number;
@@ -9,6 +10,8 @@ interface TTSSegment {
     onStart?: () => void;
     onEnd?: () => void;
 }
+
+const MAX_FAILURES = 3;
 
 class UnifiedTTSManager {
     private language: Language = 'en';
@@ -18,8 +21,10 @@ class UnifiedTTSManager {
     private onEndCallback?: () => void;
     private onBoundaryCallback?: (event: SpeechSynthesisEvent) => void;
     private playbackId: number = 0;
-    private segments: TTSSegment[] = [];
+    private segments: SpokenSegment[] = [];
     private activeUtterance: SpeechSynthesisUtterance | null = null;
+    private failuresInARow: number = 0;
+    private onVoiceFailed?: () => void;
 
     // Getter to satisfy linter and potentially for debugging
     get activeUtteranceRef() {
@@ -52,6 +57,13 @@ class UnifiedTTSManager {
     }
 
     /**
+     * Called when the voice fails several times in a row. Going on would pass over the texts in silence.
+     */
+    setOnVoiceFailed(callback: () => void) {
+        this.onVoiceFailed = callback;
+    }
+
+    /**
      * Set end callback
      */
     setOnEnd(callback: () => void) {
@@ -73,13 +85,6 @@ class UnifiedTTSManager {
     }
 
     /**
-     * Check if currently speaking
-     */
-    isSpeaking(): boolean {
-        return this.synth.speaking;
-    }
-
-    /**
      * Some phones only let an app speak from a tap. Call this in the tap when the
      * text has to be loaded first, so that it may still be spoken afterwards.
      */
@@ -90,20 +95,22 @@ class UnifiedTTSManager {
     /**
      * Speak segments using Web Speech API
      */
-    async speakSegments(segments: TTSSegment[]): Promise<void> {
+    async speakSegments(segments: SpokenSegment[], { continues = false } = {}): Promise<void> {
         this.segments = segments;
 
-        // Stop previous playback and increment ID to invalidate any pending async operations
-        this.stop();
+        // Stop previous playback and increment ID to invalidate any pending async operations.
+        // Nothing is left to stop when this follows a text that has just ended.
+        if (continues) this.playbackId++;
+        else this.stop();
         const currentId = this.playbackId;
 
-        this.speakWithWebSpeech(currentId);
+        this.speakWithWebSpeech(currentId, continues);
     }
 
     /**
      * Speak using Web Speech API
      */
-    private speakWithWebSpeech(playbackId: number) {
+    private speakWithWebSpeech(playbackId: number, continues: boolean) {
         let currentIndex = 0;
 
         const speakNext = () => {
@@ -123,7 +130,7 @@ class UnifiedTTSManager {
             // Hardware Wake-up Buffer Note: We previously used ", , " here to wake up Bluetooth 
             // devices, but that caused audible clicks/glitches on initial startup with some voices. 
             // We now pass the clean string and rely on the OS to handle the audio buffer gracefully.
-            if (currentIndex === 0) {
+            if (currentIndex === 0 && !continues) {
                 sanitized = "\u200B " + sanitized; // Zero-width space instead of commas
             }
 
@@ -153,6 +160,7 @@ class UnifiedTTSManager {
             };
 
             utterance.onend = () => {
+                this.failuresInARow = 0;
                 if (this.playbackId === playbackId) {
                     if (segment.onEnd) {
                         segment.onEnd();
@@ -178,6 +186,14 @@ class UnifiedTTSManager {
                 }
                 console.error('Speech synthesis error:', event);
                 if (this.playbackId === playbackId) {
+                    // One text that fails is passed over
+                    this.failuresInARow++;
+                    if (this.failuresInARow >= MAX_FAILURES) {
+                        this.failuresInARow = 0;
+                        this.stop();
+                        this.onVoiceFailed?.();
+                        return;
+                    }
                     currentIndex++;
                     speakNext();
                 }
@@ -218,24 +234,6 @@ class UnifiedTTSManager {
         this.playbackId++;
         this.synth.cancel();
         this.activeUtterance = null;
-    }
-
-    /**
-     * Pause audio
-     */
-    pause() {
-        if (this.synth.speaking) {
-            this.synth.pause();
-        }
-    }
-
-    /**
-     * Resume audio
-     */
-    resume() {
-        if (this.synth.paused) {
-            this.synth.resume();
-        }
     }
 }
 

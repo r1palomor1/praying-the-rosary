@@ -12,7 +12,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { useDataVersion } from '../data-safety/dataEvents';
-import { ttsManager } from '../utils/ttsManager';
+import { speakerFor } from '../audio/audioOwner';
 import {
     killDailyReadingsPlayback,
     getDailyReadingsActiveId,
@@ -48,6 +48,9 @@ interface DailyReflection {
     content: string;
     date: string;
 }
+
+/** What is read here goes on when the screen is left. When something else begins to speak, it stops. */
+const speaker = speakerFor('readings', killDailyReadingsPlayback);
 
 export default function DailyReadingsScreen({ onBack }: { onBack: () => void }) {
     const { language } = useApp();
@@ -269,7 +272,7 @@ export default function DailyReadingsScreen({ onBack }: { onBack: () => void }) 
         // Church icon audio is tracked by the hook, not this screen's isPlaying state,
         // so it is intentionally preserved when user navigates in or changes date.
         if (isPlaying) {
-            ttsManager.stop();
+            speaker.stop();
             setIsPlaying(false);
             setCurrentlyPlayingId(null);
             setActiveChapterId(null);
@@ -325,7 +328,7 @@ export default function DailyReadingsScreen({ onBack }: { onBack: () => void }) 
         return () => clearTimeout(timer);
     }, [currentDate, language]);
 
-    // Audio lifecycle is owned by ttsManager singleton — no cleanup needed here.
+    // The reading goes on when this screen is left, so there is nothing to clean up here.
 
     // Listen for playState, readingActive, chunkActive, and readingComplete events
     useEffect(() => {
@@ -533,7 +536,7 @@ export default function DailyReadingsScreen({ onBack }: { onBack: () => void }) 
         killDailyReadingsPlayback();
 
         if (isPlaying && currentlyPlayingId === id) {
-            ttsManager.stop();
+            speaker.stop();
             setIsPlaying(false);
             setCurrentlyPlayingId(null);
             setActiveChapterId(null);
@@ -543,7 +546,7 @@ export default function DailyReadingsScreen({ onBack }: { onBack: () => void }) 
             window.dispatchEvent(new CustomEvent('dailyReading:chunkActive', { detail: { readingId: null, chunkIndex: null } }));
         } else {
             // Stop any current local playback first
-            ttsManager.stop();
+            speaker.stop();
 
             const normTitle = normalizeReadingTitle(title);
             const savedProgress = getReadingChunkProgress(id);
@@ -618,11 +621,10 @@ export default function DailyReadingsScreen({ onBack }: { onBack: () => void }) 
 
             setIsPlaying(true);
             setCurrentlyPlayingId(id);
-            await ttsManager.setLanguage(language);
 
             window.dispatchEvent(new CustomEvent('dailyReading:playState', { detail: { playing: true, id } }));
 
-            ttsManager.setOnEnd(() => {
+            const handleEnd = () => {
                 setIsPlaying(false);
                 setCurrentlyPlayingId(null);
                 setActiveChapterId(null);
@@ -630,10 +632,10 @@ export default function DailyReadingsScreen({ onBack }: { onBack: () => void }) 
                 window.dispatchEvent(new CustomEvent('dailyReading:playState', { detail: { playing: false } }));
                 window.dispatchEvent(new CustomEvent('dailyReading:readingActive', { detail: { id: null } }));
                 window.dispatchEvent(new CustomEvent('dailyReading:chunkActive', { detail: { readingId: null, chunkIndex: null } }));
-            });
+            };
 
             try {
-                await ttsManager.speakSegments(segments);
+                speaker.speak(segments, handleEnd);
             } catch (error) {
                 console.error("Audio error", error);
                 setIsPlaying(false);
@@ -652,7 +654,7 @@ export default function DailyReadingsScreen({ onBack }: { onBack: () => void }) 
         killDailyReadingsPlayback();
 
         if (isPlaying && currentlyPlayingId === 'all') {
-            ttsManager.stop();
+            speaker.stop();
             setIsPlaying(false);
             setCurrentlyPlayingId(null);
             setActiveChapterId(null);
@@ -838,11 +840,10 @@ export default function DailyReadingsScreen({ onBack }: { onBack: () => void }) 
 
         setIsPlaying(true);
         setCurrentlyPlayingId('all');
-        await ttsManager.setLanguage(language);
 
         window.dispatchEvent(new CustomEvent('dailyReading:playState', { detail: { playing: true, id: 'all' } }));
 
-        ttsManager.setOnEnd(() => {
+        const handleEnd = () => {
             setIsPlaying(false);
             setCurrentlyPlayingId(null);
             setActiveChapterId(null);
@@ -850,10 +851,10 @@ export default function DailyReadingsScreen({ onBack }: { onBack: () => void }) 
             window.dispatchEvent(new CustomEvent('dailyReading:playState', { detail: { playing: false } }));
             window.dispatchEvent(new CustomEvent('dailyReading:readingActive', { detail: { id: null } }));
             window.dispatchEvent(new CustomEvent('dailyReading:chunkActive', { detail: { readingId: null, chunkIndex: null } }));
-        });
+        };
 
         try {
-            await ttsManager.speakSegments(segments);
+            speaker.speak(segments, handleEnd);
         } catch (error) {
             console.error("Audio error", error);
             setIsPlaying(false);
@@ -901,7 +902,7 @@ export default function DailyReadingsScreen({ onBack }: { onBack: () => void }) 
                 <header className="sacred-header">
                     <div className="header-top-row">
                         <div className="header-side-group left">
-                            <button className="icon-btn-ghost" onClick={onBack} aria-label="Back">
+                            <button className="icon-btn-ghost" onClick={onBack} aria-label={language === 'es' ? 'Volver' : 'Back'}>
                                 <span className="material-symbols-outlined" style={{ fontSize: '24px' }}>family_home</span>
                             </button>
                         </div>
@@ -916,7 +917,7 @@ export default function DailyReadingsScreen({ onBack }: { onBack: () => void }) 
                                     className="icon-btn-ghost"
                                     onClick={() => setIsAITopicModalOpen(true)}
                                     style={{ color: '#d4af37' }}
-                                    aria-label="Ask AI Companion"
+                                    aria-label={language === 'es' ? 'Preguntar al Compañero IA' : 'Ask AI Companion'}
                                 >
                                     <Sparkles size={24} />
                                 </button>
@@ -924,7 +925,7 @@ export default function DailyReadingsScreen({ onBack }: { onBack: () => void }) 
                             <button
                                 className="icon-btn-ghost"
                                 onClick={() => setShowSettings(true)}
-                                aria-label="Settings"
+                                aria-label={language === 'es' ? 'Configuración' : 'Settings'}
                             >
                                 <SettingsIcon size={24} />
                             </button>
@@ -942,7 +943,7 @@ export default function DailyReadingsScreen({ onBack }: { onBack: () => void }) 
                                 className="icon-btn-ghost"
                                 style={{ width: '24px', height: '24px', color: 'var(--color-primary)' }}
                                 onClick={triggerDatePicker}
-                                aria-label="Select Date"
+                                aria-label={language === 'es' ? 'Elegir fecha' : 'Select Date'}
                             >
                                 <Calendar size={18} />
                             </button>
@@ -1016,7 +1017,7 @@ export default function DailyReadingsScreen({ onBack }: { onBack: () => void }) 
                                 <button
                                     className="play-all-btn-large"
                                     onClick={handlePlayAll}
-                                    aria-label={isPlaying && currentlyPlayingId === 'all' ? "Stop All" : (isAllComplete ? "Replay All" : "Play All")}
+                                    aria-label={isPlaying && currentlyPlayingId === 'all' ? (language === 'es' ? 'Detener todo' : 'Stop All') : (isAllComplete ? (language === 'es' ? 'Repetir todo' : 'Replay All') : (language === 'es' ? 'Reproducir todo' : 'Play All'))}
                                     disabled={loading || error !== null || (!readingsToRender?.length)}
                                     style={{ opacity: (loading || error || (!readingsToRender?.length)) ? 0.3 : 1, width: '3.5rem', height: '3.5rem' }}
                                 >
@@ -1062,7 +1063,7 @@ export default function DailyReadingsScreen({ onBack }: { onBack: () => void }) 
                                     <button
                                         className={`section-play-btn-small ${currentlyPlayingId === readingId ? 'active' : ''}`}
                                         onClick={(e) => handlePlayContent(e, readingId, normalizeReadingTitle(reading.title), reading.text)}
-                                        aria-label={currentlyPlayingId === readingId ? "Stop" : "Play"}
+                                        aria-label={currentlyPlayingId === readingId ? (language === 'es' ? 'Detener' : 'Stop') : (language === 'es' ? 'Reproducir' : 'Play')}
                                     >
                                         {currentlyPlayingId === readingId ? <Square size={14} fill="currentColor" /> : <Play size={14} fill="currentColor" style={{ marginLeft: '2px' }} />}
                                     </button>
@@ -1130,7 +1131,7 @@ export default function DailyReadingsScreen({ onBack }: { onBack: () => void }) 
                                                     <button
                                                         className="mark-read-btn"
                                                         onClick={(e) => { e.stopPropagation(); markSectionComplete(readingId); }}
-                                                        aria-label="Mark as read"
+                                                        aria-label={language === 'es' ? 'Marcar como leído' : 'Mark as read'}
                                                     >
                                                         <CheckCircle size={15} />
                                                         {language === 'es' ? 'Marcar como leído' : 'Mark as Read'}
@@ -1152,7 +1153,7 @@ export default function DailyReadingsScreen({ onBack }: { onBack: () => void }) 
                                 <button
                                     className={`section-play-btn-small ${currentlyPlayingId === 'reflection' ? 'active' : ''}`}
                                     onClick={(e) => handlePlayContent(e, 'reflection', reflection.title, reflection.content)}
-                                    aria-label={currentlyPlayingId === 'reflection' ? "Stop" : "Play"}
+                                    aria-label={currentlyPlayingId === 'reflection' ? (language === 'es' ? 'Detener' : 'Stop') : (language === 'es' ? 'Reproducir' : 'Play')}
                                 >
                                     {currentlyPlayingId === 'reflection' ? <Square size={14} fill="currentColor" /> : <Play size={14} fill="currentColor" style={{ marginLeft: '2px' }} />}
                                 </button>
@@ -1215,7 +1216,7 @@ export default function DailyReadingsScreen({ onBack }: { onBack: () => void }) 
                                                 <button
                                                     className="mark-read-btn"
                                                     onClick={(e) => { e.stopPropagation(); markSectionComplete('reflection'); }}
-                                                    aria-label="Mark reflection as read"
+                                                    aria-label={language === 'es' ? 'Marcar reflexión como leída' : 'Mark reflection as read'}
                                                 >
                                                     <CheckCircle size={15} />
                                                     {language === 'es' ? 'Marcar como leído' : 'Mark as Read'}
@@ -1291,7 +1292,7 @@ export default function DailyReadingsScreen({ onBack }: { onBack: () => void }) 
                                         <button
                                             className="info-icon-btn"
                                             onClick={() => setShowSourceInfo(!showSourceInfo)}
-                                            aria-label="Show source details"
+                                            aria-label={language === 'es' ? 'Ver la fuente' : 'Show source details'}
                                         >
                                             <Info size={14} />
                                         </button>

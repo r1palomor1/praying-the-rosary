@@ -1,11 +1,10 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Send, AlertCircle, ChevronDown, ChevronUp, Play, Square, Bookmark, BookmarkCheck, Trash2, Star } from 'lucide-react';
 import { useAI } from '../context/AIContext';
-import { ttsManager } from '../utils/ttsManager';
+import { requestAudio, stopAudioOf } from '../audio/audioOwner';
 import { sanitizeAIResponseForSpeech } from '../utils/textSanitizer';
 import { saveReflection, loadReflections, deleteReflection, updateReflectionFlags, updateReflectionTranslation, deriveCategory, type SavedReflection } from '../utils/savedReflections';
 
-import type { Language } from '../types';
 import './AIChatWindow.css';
 
 interface Message {
@@ -91,7 +90,8 @@ export function AIChatWindow({ contextStr, topicName, source = 'Daily Readings',
   }, []);
 
   useEffect(() => {
-    return () => { ttsManager.stop(); };
+    // Only its own speech: a Rosary or a reading may be going on
+    return () => stopAudioOf('ai-chat');
   }, []);
 
   // Refresh saved list, reset filter, and trigger lazy translation when switching to saved tab
@@ -210,16 +210,19 @@ export function AIChatWindow({ contextStr, topicName, source = 'Daily Readings',
     setIsGuideOpen(false);
   };
 
-  const handlePlayMessage = async (msgId: string, text: string) => {
+  /** The Rosary, if it was being said, pauses, and waits for the person after the answer. */
+  const speak = (segments: Parameters<ReturnType<typeof requestAudio>['speak']>[0]) => {
+    const isDone = () => setPlayingMsgId(null);
+    requestAudio('ai-chat', { onLost: isDone }).speak(segments, isDone);
+  };
+
+  const handlePlayMessage = (msgId: string, text: string) => {
     if (playingMsgId === msgId) {
-      ttsManager.stop();
+      stopAudioOf('ai-chat');
       setPlayingMsgId(null);
       return;
     }
-    ttsManager.stop();
     setPlayingMsgId(msgId);
-    await ttsManager.setLanguage(language as Language);
-    ttsManager.setOnEnd(() => setPlayingMsgId(null));
     const clean = sanitizeAIResponseForSpeech(text, language);
     const chunks = clean.match(/[^.!?]+[.!?]+|[^.!?]+$/g) || [clean];
     const segments = chunks.map((chunk, i) => ({
@@ -227,11 +230,7 @@ export function AIChatWindow({ contextStr, topicName, source = 'Daily Readings',
       gender: 'female' as const,
       postPause: i < chunks.length - 1 ? 150 : 0,
     }));
-    try {
-      await ttsManager.speakSegments(segments);
-    } catch {
-      setPlayingMsgId(null);
-    }
+    speak(segments);
   };
 
   const handleToggleBookmark = (msg: Message | { savedId?: string }) => {
@@ -277,17 +276,14 @@ export function AIChatWindow({ contextStr, topicName, source = 'Daily Readings',
     setSavedItems(loadReflections());
   };
 
-  const handlePlaySaved = async (item: SavedReflection) => {
+  const handlePlaySaved = (item: SavedReflection) => {
     const key = `saved-${item.id}`;
     if (playingMsgId === key) {
-      ttsManager.stop();
+      stopAudioOf('ai-chat');
       setPlayingMsgId(null);
       return;
     }
-    ttsManager.stop();
     setPlayingMsgId(key);
-    await ttsManager.setLanguage(language as Language);
-    ttsManager.setOnEnd(() => setPlayingMsgId(null));
     // Use translated content if available and current lang differs from origin
     const originLang = item.lang || 'en';
     const textToSpeak = (originLang !== language && item.response_translated)
@@ -296,14 +292,14 @@ export function AIChatWindow({ contextStr, topicName, source = 'Daily Readings',
     const clean = sanitizeAIResponseForSpeech(textToSpeak, language);
     const chunks = clean.match(/[^.!?]+[.!?]+|[^.!?]+$/g) || [clean];
     const segments = chunks.map((c, i) => ({ text: c.trim(), gender: 'female' as const, postPause: i < chunks.length - 1 ? 150 : 0 }));
-    try { await ttsManager.speakSegments(segments); } catch { setPlayingMsgId(null); }
+    speak(segments);
   };
 
 
   const handleSend = async (forcedText?: string) => {
     const textToSubmit = forcedText || inputValue;
     if (!textToSubmit.trim() || !aiEnabled || isLoading) return;
-    ttsManager.stop();
+    stopAudioOf('ai-chat');
     setPlayingMsgId(null);
     const userText = textToSubmit.trim();
     const userMsg: Message = { id: `user-${Date.now()}`, role: 'user', content: userText };
@@ -413,14 +409,14 @@ export function AIChatWindow({ contextStr, topicName, source = 'Daily Readings',
               <button
                 className={`ai-action-btn ai-play-btn-v2 ${isPlaying ? 'playing' : ''}`}
                 onClick={(e) => { e.stopPropagation(); handlePlaySaved(item); }}
-                aria-label="Play"
+                aria-label={language === 'es' ? 'Reproducir' : 'Play'}
               >
                 {isPlaying ? <Square size={13} fill="currentColor" /> : <Play size={13} fill="currentColor" style={{ marginLeft: '2px' }} />}
               </button>
               <button
                 className={`ai-action-btn ai-save-btn ${!item.isTemporary ? 'saved' : ''}`}
                 onClick={(e) => { e.stopPropagation(); handleToggleBookmark({ savedId: item.id } as Message); }}
-                aria-label={!item.isTemporary ? 'Saved' : 'Save reflection'}
+                aria-label={!item.isTemporary ? (language === 'es' ? 'Guardado' : 'Saved') : (language === 'es' ? 'Guardar reflexión' : 'Save reflection')}
                 title={!item.isTemporary ? (language === 'es' ? 'Guardado' : 'Saved') : (language === 'es' ? 'Guardar reflexión' : 'Save reflection')}
               >
                 {!item.isTemporary ? <BookmarkCheck size={13} /> : <Bookmark size={13} />}
@@ -516,14 +512,14 @@ export function AIChatWindow({ contextStr, topicName, source = 'Daily Readings',
                       <button
                         className={`ai-action-btn ai-play-btn ${playingMsgId === msg.id ? 'playing' : ''}`}
                         onClick={() => handlePlayMessage(msg.id, msg.content)}
-                        aria-label={playingMsgId === msg.id ? 'Stop audio' : 'Play audio'}
+                        aria-label={playingMsgId === msg.id ? (language === 'es' ? 'Detener audio' : 'Stop audio') : (language === 'es' ? 'Reproducir audio' : 'Play audio')}
                       >
                         {playingMsgId === msg.id ? <Square size={14} fill="currentColor" /> : <Play size={14} fill="currentColor" style={{ marginLeft: '2px' }} />}
                       </button>
                       <button
                         className={`ai-action-btn ai-save-btn ${msg.savedId && !savedItems.find(r => r.id === msg.savedId)?.isTemporary ? 'saved' : ''}`}
                         onClick={() => handleToggleBookmark(msg)}
-                        aria-label={msg.savedId && !savedItems.find(r => r.id === msg.savedId)?.isTemporary ? 'Saved' : 'Save reflection'}
+                        aria-label={msg.savedId && !savedItems.find(r => r.id === msg.savedId)?.isTemporary ? (language === 'es' ? 'Guardado' : 'Saved') : (language === 'es' ? 'Guardar reflexión' : 'Save reflection')}
                         title={msg.savedId && !savedItems.find(r => r.id === msg.savedId)?.isTemporary ? (language === 'es' ? 'Guardado' : 'Saved') : (language === 'es' ? 'Guardar reflexión' : 'Save reflection')}
                       >
                         {msg.savedId && !savedItems.find(r => r.id === msg.savedId)?.isTemporary ? <BookmarkCheck size={16} /> : <Bookmark size={16} />}
@@ -574,7 +570,7 @@ export function AIChatWindow({ contextStr, topicName, source = 'Daily Readings',
               onKeyDown={handleKeyDown}
               disabled={isLoading}
             />
-            <button className="ai-send-button" onClick={() => handleSend()} disabled={!inputValue.trim() || isLoading} aria-label="Send message">
+            <button className="ai-send-button" onClick={() => handleSend()} disabled={!inputValue.trim() || isLoading} aria-label={language === 'es' ? 'Enviar mensaje' : 'Send message'}>
               <Send size={18} />
             </button>
           </div>

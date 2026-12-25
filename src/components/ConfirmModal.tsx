@@ -8,6 +8,8 @@ interface ConfirmModalProps {
     message: string;
     confirmText: string;
     cancelText: string;
+    /** What a screen reader says for the X. */
+    closeLabel?: string;
     onConfirm: () => void;
     onCancel: () => void;
 }
@@ -18,6 +20,7 @@ export function ConfirmModal({
     message,
     confirmText,
     cancelText,
+    closeLabel = cancelText,
     onConfirm,
     onCancel
 }: ConfirmModalProps) {
@@ -27,7 +30,7 @@ export function ConfirmModal({
     return (
         <div className="confirm-modal-overlay" onClick={onCancel}>
             <div className="confirm-modal-content" onClick={(e) => e.stopPropagation()}>
-                <button className="confirm-modal-close" onClick={onCancel} aria-label="Close">
+                <button className="confirm-modal-close" onClick={onCancel} aria-label={closeLabel}>
                     <X size={24} />
                 </button>
 

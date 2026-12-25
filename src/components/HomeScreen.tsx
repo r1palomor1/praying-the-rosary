@@ -1,8 +1,12 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Settings as SettingsIcon, Lightbulb, Play, Square } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { usePrayerSession, useSessionState } from '../context/prayerSessionContext';
+import { silenceEveryone } from '../audio/audioOwner';
 import { mysterySets } from '../data/mysteries';
-import { hasActiveSession, loadPrayerProgress, hasValidPrayerProgress } from '../utils/storage';
+import { isSharedPlayer } from '../engine/engineVersion';
+import { rosaryIntro } from '../engine/rosaryScript';
+import { hasActiveSession, loadPrayerProgress, loadSession, hasValidPrayerProgress } from '../utils/storage';
 import { PrayerFlowEngine, type MysteryType } from '../utils/prayerFlowEngine';
 import { useBackupReminder } from '../services/backupReminder';
 import { BackupDot } from './settings/BackupReminder';
@@ -31,7 +35,10 @@ interface HomeScreenProps {
 }
 
 export function HomeScreen({ onStartPrayer, onStartPrayerWithContinuous, onContinueUnfinished, onStartTodays, onNavigateToMysteries, onNavigateToPrayers, onNavigateToProgress, onNavigateToSelection }: HomeScreenProps) {
-    const { language, currentMysterySet, startNewSession, resumeSession, playAudio, stopAudio, isPlaying } = useApp();
+    const { language, currentMysterySet, startNewSession, resumeSession, playAudio, isPlaying: isSpeaking } = useApp();
+    const session = usePrayerSession();
+    const { status, part } = useSessionState();
+    const isPlaying = isSharedPlayer ? status === 'playing' : isSpeaking;
     const [showSettings, setShowSettings] = useState(false);
     useBackToClose(showSettings, () => setShowSettings(false));
     const [showLearnMore, setShowLearnMore] = useState(false);
@@ -41,7 +48,6 @@ export function HomeScreen({ onStartPrayer, onStartPrayerWithContinuous, onConti
     useDataVersion(['progress', 'rosary']);
     const isBackupDue = useBackupReminder();
 
-    const hasSession = hasActiveSession();
     const mysterySet = mysterySets.find(m => m.type === currentMysterySet);
     const devotion = getTodaysDevotion();
 
@@ -117,6 +123,12 @@ export function HomeScreen({ onStartPrayer, onStartPrayerWithContinuous, onConti
 
     const t = translations[language];
 
+    /** A session of other mysteries stays stored, but the person prays those that this page shows. */
+    const continueSession = () => {
+        if (loadSession()?.mysterySetType === currentMysterySet && hasActiveSession()) resumeSession();
+        else startNewSession(currentMysterySet);
+    };
+
     const handleStart = () => {
         // Check if rosary is complete BEFORE session management
         // startNewSession/resumeSession will reset the state and wipe completion
@@ -133,18 +145,17 @@ export function HomeScreen({ onStartPrayer, onStartPrayerWithContinuous, onConti
             }
         }
 
-        if (hasSession) {
-            resumeSession();
-        } else {
-            startNewSession(currentMysterySet);
-        }
-        onStartPrayer();
+        continueSession();
+        // The voice goes on in the prayer
+        if (session.isPlaying) onStartPrayerWithContinuous();
+        else onStartPrayer();
     };
 
     const handleContinuousStart = () => {
         // Toggle Logic: If playing, STOP.
         if (isPlaying) {
-            stopAudio();
+            if (isSharedPlayer) session.pause();
+            else silenceEveryone();
             return;
         }
 
@@ -166,33 +177,29 @@ export function HomeScreen({ onStartPrayer, onStartPrayerWithContinuous, onConti
             }
 
             // Resume with continuous mode at saved position
-            if (hasSession) {
-                resumeSession();
-            }
+            continueSession();
             onStartPrayerWithContinuous();
         } else {
             // No progress - Play home page audio FIRST, then navigate
             startNewSession(currentMysterySet);
 
-            // Build complete audio: Mystery Name + Days + "Daily Devotion" + Devotion Title + Devotion Text
-            const mysteryName = mysterySet ? mysterySet.name[language] : '';
-            const daysText = getDaysText(); // e.g., "Monday & Saturday"
-            const forDays = t.forDays; // "For" in English, "Para" in Spanish
-            const dailyDevotionLabel = t.dailyDevotion;
-            const devotionTitle = devotion.title[language];
-            const devotionText = devotion.fullText[language];
-
-            const completeAudioText = `${mysteryName}. ${forDays} ${daysText}. ${dailyDevotionLabel}. ${devotionTitle}. ${devotionText}`;
-
-            // Play audio and wait for completion before navigating
-            playAudio(completeAudioText, () => {
-                // After home audio completes, navigate to prayer screen
-                onStartPrayerWithContinuous();
-            });
+            const intro = rosaryIntro(currentMysterySet, language).text;
+            if (isSharedPlayer) {
+                session.open(currentMysterySet);
+                session.play({ intro });
+            } else {
+                playAudio(intro, onStartPrayerWithContinuous);
+            }
         }
     };
 
-
+    // After the introduction the prayer opens, but only if this page is still there
+    const isInIntro = status === 'playing' && part === 'intro';
+    const wasInIntro = useRef(isInIntro);
+    useEffect(() => {
+        if (wasInIntro.current && status === 'playing' && part === 'prayers') onStartPrayerWithContinuous();
+        wasInIntro.current = isInIntro;
+    }, [isInIntro, status, part, onStartPrayerWithContinuous]);
 
     const getDaysText = () => {
         if (!mysterySet) return '';

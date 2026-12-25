@@ -457,7 +457,7 @@ export function useDailyReadingsPlayback(
                 if (!isPlayingRef.current) return;
                 if (segment.onComplete) segment.onComplete();
                 setTimeout(() => playNext(index + 1), segment.pause || 500);
-            });
+            }, { owner: 'readings', onLost: killDailyReadingsPlayback });
         };
 
         playNext(0);
@@ -486,7 +486,7 @@ export function useDailyReadingsPlayback(
         isPlayingRef.current = false;
         setCurrentSubtitle(null);
         setIsPlaying(false);
-        stopAudio();
+        stopAudio('readings');
         _activeReadingId = null;
         _activeChunkIndex = null;
         window.dispatchEvent(new CustomEvent('dailyReading:playState', { detail: { playing: false } }));

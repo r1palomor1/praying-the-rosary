@@ -120,6 +120,14 @@
 
     /* Font Scale */
     --font-scale: 1;
+
+    /* What the phone needs for its own bar or rounded corners */
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+    --safe-left: env(safe-area-inset-left, 0px);
+    --safe-right: env(safe-area-inset-right, 0px);
+
+    /* The bar with Previous, Play and Next: the Play button (48px), its label, and the space around them */
+    --prayer-nav-height: calc(48px + 1.5 * var(--font-size-xs) + 2 * var(--spacing-xs) + 2 * var(--spacing-xs) + var(--spacing-sm) + max(var(--spacing-sm), var(--safe-bottom)));
 }
 
 /* Font Scale Variants */
@@ -209,6 +217,7 @@ p {
 /* ===== LAYOUT ===== */
 .app-container {
     min-height: 100vh;
+    min-height: 100dvh;
     display: flex;
     flex-direction: column;
     background: linear-gradient(135deg, var(--color-bg-primary) 0%, var(--color-bg-secondary) 100%);

@@ -132,7 +132,7 @@
 .ai-input-container {
     display: flex;
     align-items: center;
-    padding: 10px 12px;
+    padding: 10px 12px max(10px, var(--safe-bottom));
     background-color: rgba(0, 0, 0, 0.2);
     border-top: 1px solid rgba(255, 255, 255, 0.05);
     gap: 8px;

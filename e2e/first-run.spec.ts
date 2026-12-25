@@ -1,56 +1,40 @@
-/** Phase 1.4: the language is asked once, and saved settings are never replaced by the defaults. */
+/** The app starts in the language of the phone, and saved settings are never replaced by the defaults. */
 import type { Page } from '@playwright/test';
 import { expect, heavyUser, startWithData, stored, test } from './app';
 
 const cards = (page: Page) => page.locator('button.prayer-card');
-const english = (page: Page) => page.getByRole('button', { name: 'English' });
-const spanish = (page: Page) => page.getByRole('button', { name: 'Español' });
+const TITLE = { en: 'CHOOSE PRAYER', es: 'ELEGIR ORACIÓN' };
 
 test.describe('the app was never opened before', () => {
     test.use({ savedLanguage: null });
 
-    for (const [locale, suggested, other, title] of [
-        ['es-MX', spanish, english, 'ELEGIR ORACIÓN'],
-        ['en-US', english, spanish, 'CHOOSE PRAYER'],
-        ['fr-FR', english, spanish, 'CHOOSE PRAYER'],
+    for (const [locale, language, other, inSettings] of [
+        ['es-MX', 'es', 'en', ['Ajustes', /^Idioma/]],
+        ['en-US', 'en', 'es', ['Settings', /^Language/]],
+        ['fr-FR', 'en', 'es', ['Settings', /^Language/]],
     ] as const) {
         test.describe(`a phone in ${locale}`, () => {
             test.use({ locale });
 
-            test('its language is marked, saved when chosen, and never asked again', async ({ page }) => {
-                await page.goto('/');
-                await expect(suggested(page)).toBeFocused();
-                await expect(suggested(page)).toHaveClass(/language-option-suggested/);
-                await expect(other(page)).not.toHaveClass(/language-option-suggested/);
-                expect(await stored(page, 'rosary_settings'), 'nothing is saved before the choice').toBeNull();
+            test('it starts at once in the right language, which can be changed in Settings', async ({ page }) => {
+                await page.goto('/#/language');
+                await expect(page.getByRole('heading', { name: TITLE[language] })).toBeVisible();
+                await expect(cards(page)).toHaveCount(5);
+                await expect.poll(() => stored(page, 'rosary_settings')).toMatchObject({ language });
 
-                // Reloading without choosing asks again.
-                await page.reload();
-                await expect(suggested(page)).toBeFocused();
-
-                await page.keyboard.press('Enter');
-                await expect(page.getByRole('heading', { name: title })).toBeFocused();
-                expect(await stored(page, 'rosary_settings')).toMatchObject({ language: suggested === spanish ? 'es' : 'en' });
+                const [settings, languageRow] = inSettings;
+                await page.getByRole('button', { name: settings, exact: true }).click();
+                await page.locator('.settings-modal-v2').last().getByRole('button', { name: languageRow }).click();
+                await expect(page.getByRole('heading', { name: TITLE[other] })).toBeAttached();
 
                 await page.reload();
-                await expect(page.getByRole('heading', { name: title })).toBeVisible();
-                await expect(english(page)).toHaveCount(0);
-            });
-
-            test('the other language can be chosen, and Back does not return to the question', async ({ page }) => {
-                await page.goto('/#/progress');
-                await other(page).click();
-                await expect(cards(page)).toHaveCount(5);
-                expect(await stored(page, 'rosary_settings')).toMatchObject({ language: other === spanish ? 'es' : 'en' });
-                await page.locator('button.prayer-card', { hasText: /ROSARY|ROSARIO/ }).click();
-                await expect(page.locator('.mystery-card-title')).toBeVisible();
-                await page.goBack();
-                await expect(cards(page)).toHaveCount(5);
+                await expect(page.getByRole('heading', { name: TITLE[other] })).toBeVisible();
+                expect(await stored(page, 'rosary_settings')).toMatchObject({ language: other });
             });
         });
     }
 
-    test('settings that cannot be read: not asked, and nothing is written over them', async ({ page, context }) => {
+    test('settings that cannot be read: nothing is written over them', async ({ page, context }) => {
         await startWithData(context, { rosary_settings: '{"language":"es","volume":0.' });
         await page.goto('/');
         await expect(cards(page)).toHaveCount(5);

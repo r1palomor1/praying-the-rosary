@@ -1,7 +1,7 @@
 /** The language before the app's settings are loaded, or when they cannot be. Never throws. */
 import type { Language } from '../types';
 
-/** The language in the saved settings, or `null` when none was ever chosen. */
+/** The language in the saved settings, or `null` when there is none. */
 export function savedLanguage(): Language | null {
     try {
         const settings: unknown = JSON.parse(localStorage.getItem('rosary_settings') ?? 'null');
@@ -14,9 +14,9 @@ export function savedLanguage(): Language | null {
 
 /**
  * True for someone who opens the app for the first time. Settings that are there
- * but cannot be read belong to someone who already uses it: nothing is asked then.
+ * but cannot be read belong to someone who already uses it, and are left alone.
  */
-export function needsLanguageChoice(): boolean {
+export function hasNoLanguageYet(): boolean {
     try {
         const saved = localStorage.getItem('rosary_settings');
         if (saved === null) return true;

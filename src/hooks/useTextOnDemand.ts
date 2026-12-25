@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { prepareAudioInTap } from '../audio/audioOwner';
 import { subscribeToData } from '../data-safety/dataEvents';
-import { ttsManager } from '../utils/ttsManager';
 
 /** `stopped`: tapped again while loading, or the screen was left. */
 export type LoadResult<T> = { status: 'loaded'; text: T } | { status: 'failed' } | { status: 'stopped' };
@@ -59,7 +59,7 @@ export function useTextOnDemand<T>(key: string, load: () => Promise<T>, isWhole:
     /** Call it in the tap itself. */
     const getText = useCallback(async (): Promise<LoadResult<T>> => {
         const mine = ++tap.current;
-        ttsManager.prepareInTap();
+        prepareAudioInTap();
         setIsLoading(true);
         for (;;) {
             const wanted = request();

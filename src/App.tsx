@@ -5,23 +5,23 @@
 import { useState, useEffect, useMemo, useRef, lazy, Suspense } from 'react';
 import { AppProvider, useApp } from './context/AppContext';
 import { ErrorBoundary } from './components/ErrorBoundary';
-import { LanguageSelector } from './components/LanguageSelector';
+import { silenceEveryone } from './audio/audioOwner';
+import { PrayerSessionProvider } from './context/PrayerSessionProvider';
+import { usePrayerSession, useSessionState } from './context/prayerSessionContext';
+import { isSharedPlayer } from './engine/engineVersion';
 import { finishAt, goBackTo, navigate, reloadAt } from './navigation/appHistory';
 import { ScreenReady } from './navigation/ScreenReady';
 import { FIRST_SCREEN, screenToOpen, type AppScreen } from './navigation/screens';
 import { useAppNavigation } from './navigation/useAppNavigation';
 import { useInUse } from './pwa/inUse';
 import { useAppUpdate } from './pwa/useAppUpdate';
+import { recordRosaryCompletion, recordSacredCompletion } from './services/completions';
 import { stopEverythingPlaying } from './services/dataRefresh';
-import { loadPrayerProgress, hasValidPrayerProgress, savePrayerProgress } from './utils/storage';
+import { loadPrayerProgress, hasValidPrayerProgress } from './utils/storage';
 import { subscribeToData, useDataVersion } from './data-safety/dataEvents';
-import { getBiblePlaying } from './hooks/useBiblePlayback';
-import { getDailyReadingsPlaying } from './hooks/useDailyReadingsPlayback';
 import { PrayerFlowEngine } from './utils/prayerFlowEngine';
 import { SacredPrayerFlowEngine } from './utils/SacredPrayerFlowEngine';
 import { cleanupPrayerHistory } from './utils/cleanupHistory';
-import { savePrayerCompletion } from './utils/prayerHistory';
-import { saveSacredCompletion } from './utils/sacredHistory';
 import { getTodaysMystery } from './utils/mysterySelector';
 import { continueUnfinishedRosary, declineUnfinishedRosary, isCarriedOver, type UnfinishedRosary } from './utils/unfinishedRosary';
 import type { MysterySetType } from './types';
@@ -29,7 +29,7 @@ import type { MysterySetType } from './types';
 // Lazy load screen components for code splitting
 const HomeScreen = lazy(() => import('./components/HomeScreen'));
 const MysteriesScreen = lazy(() => import('./components/MysteriesScreen'));
-const MysteryScreen = lazy(() => import('./components/MysteryScreen'));
+const MysteryScreen = lazy(() => (isSharedPlayer ? import('./components/MysteryScreen') : import('./legacy/MysteryScreenV1')));
 const CompletionScreen = lazy(() => import('./components/CompletionScreen'));
 const PrayersScreen = lazy(() => import('./components/PrayersScreen'));
 const ProgressScreen = lazy(() => import('./components/ProgressScreen'));
@@ -44,19 +44,27 @@ const DebugPanel = lazy(() => import('./components/DebugPanel').then(({ DebugPan
 
 import './styles/index.css';
 
+const SCREENS_WITH_VOICE: readonly AppScreen[] = ['prayer', 'home', FIRST_SCREEN];
+
 function AppContent() {
-  const { language, isLanguageChosen, clearSession, completeSession, currentMysterySet, setCurrentMysterySet, startNewSession, isPlaying, stopAudio } = useApp();
+  const { language, clearSession, completeSession, currentMysterySet, setCurrentMysterySet, startNewSession, stopAudio } = useApp();
+  const session = usePrayerSession();
+  const isPraying = useSessionState().status === 'playing';
   const [inspirationAIDate, setInspirationAIDate] = useState<Date | undefined>(undefined);
 
   const [startWithContinuous, setStartWithContinuous] = useState(false);
   const [autoPlayCompletion, setAutoPlayCompletion] = useState(false);
 
+  const isSayingLastNights = useRef(false);
+
   /** What leaving the Rosary always does, however it is left. */
   const leaveRosary = () => {
     clearSession();
     localStorage.removeItem('continuous_mode_active'); // Clear continuous mode flag
-    // After last night's Rosary, Home shows the one of today again
-    if (isCarriedOver(currentMysterySet)) setCurrentMysterySet(getTodaysMystery());
+    // After last night's Rosary, Home shows the one of today again. While it is still being said, Home shows that one.
+    if (!isCarriedOver(currentMysterySet)) return;
+    if (session.isPlaying) isSayingLastNights.current = true;
+    else setCurrentMysterySet(getTodaysMystery());
   };
 
   // The browser's Back and Forward do the same as the buttons on the screen they leave
@@ -71,7 +79,19 @@ function AppContent() {
     screenToOpen: (asked: AppScreen) => screenToOpen(asked, currentMysterySet),
     onLeave: (screen: AppScreen) => leaveByHistoryRef.current(screen),
   }), [currentMysterySet]);
-  const currentScreen = useAppNavigation(navigationRules, !isLanguageChosen);
+  const currentScreen = useAppNavigation(navigationRules);
+
+  // The voice goes on where it can be stopped: in the prayer, on the Rosary home and on the first screen.
+  // Anywhere else it waits at its place.
+  useEffect(() => {
+    if (!SCREENS_WITH_VOICE.includes(currentScreen)) session.pause();
+    if (currentScreen === 'prayer') isSayingLastNights.current = false;
+  }, [currentScreen, session]);
+  useEffect(() => {
+    if (isPraying || !isSayingLastNights.current) return;
+    isSayingLastNights.current = false;
+    setCurrentMysterySet(getTodaysMystery());
+  }, [isPraying, setCurrentMysterySet]);
 
   // Everything but the first screen counts as praying or reading: no update may interrupt it
   useInUse(currentScreen !== FIRST_SCREEN);
@@ -96,8 +116,9 @@ function AppContent() {
   useEffect(() => subscribeToData(['progress'], () => {
     setStartWithContinuous(false);
     // The audio of a reading is not part of the Rosary or Sacred Prayers
-    if (isPlaying && !getBiblePlaying() && !getDailyReadingsPlaying()) stopAudio();
-  }), [isPlaying, stopAudio]);
+    stopAudio('app');
+    stopAudio('sacred');
+  }), [stopAudio]);
 
   // The mystery is given by the caller: one chosen a moment ago is not in `currentMysterySet` yet.
   const startMystery = (mysteryType: MysterySetType) => {
@@ -110,7 +131,9 @@ function AppContent() {
       const progress = engine.getProgress();
 
       if (progress >= 99) {
-        // Already complete - go directly to completion screen (no audio)
+        // Already complete - go directly to completion screen (no audio).
+        // Older versions did not record a Rosary finished by quick play: it is recorded now.
+        recordRosaryCompletion(mysteryType);
         setAutoPlayCompletion(false);
         finishAt('complete', 'home');
         return;
@@ -125,7 +148,7 @@ function AppContent() {
   const handleStartPrayer = () => startMystery(currentMysterySet);
 
   const handleContinueUnfinished = (unfinished: UnfinishedRosary) => {
-    stopAudio();
+    silenceEveryone();
     clearSession();
     continueUnfinishedRosary(unfinished, language);
     setCurrentMysterySet(unfinished.mysteryType);
@@ -133,7 +156,7 @@ function AppContent() {
   };
 
   const handleStartTodaysRosary = (unfinished: UnfinishedRosary) => {
-    stopAudio();
+    silenceEveryone();
     declineUnfinishedRosary(unfinished);
     const todaysMystery = getTodaysMystery();
     startNewSession(todaysMystery);
@@ -164,14 +187,9 @@ function AppContent() {
     navigate('prayer');
   };
 
+  /** The Rosary has been recorded already, when its last prayer ended. */
   const handleCompletePrayer = () => {
-    // The completion screen does this too. But someone may go back before it is there, or it may fail.
-    savePrayerCompletion(currentMysterySet);
     completeSession();
-    // Save today's date as completed for the "glow" logic
-    const today = new Date();
-    const dateStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
-    localStorage.setItem('rosary_last_completed', dateStr);
 
     // Don't clear prayer progress - keep it saved at completion step
     // so we can detect it's complete when user presses Pray again
@@ -187,17 +205,7 @@ function AppContent() {
   };
 
   const handleCompleteFromPrayersTab = () => {
-    // Save prayer progress at final step so Mysteries tab shows completion
-    const flowEngine = new PrayerFlowEngine(currentMysterySet, language);
-    const totalSteps = flowEngine.getTotalSteps();
-
-    savePrayerProgress({
-      mysteryType: currentMysterySet,
-      currentStepIndex: totalSteps - 1, // Last step
-      language: language
-    });
-
-    // Then complete the session and navigate
+    recordRosaryCompletion(currentMysterySet);
     handleCompletePrayer();
   };
 
@@ -260,10 +268,7 @@ function AppContent() {
   };
 
   const handleCompleteSacredPrayers = () => {
-    saveSacredCompletion();
-    const today = new Date();
-    const dateStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
-    localStorage.setItem('sacred_last_completed', dateStr);
+    recordSacredCompletion();
 
     // Clear the continuous mode flag now that prayer is complete
     localStorage.removeItem('continuous_mode_active');
@@ -282,7 +287,6 @@ function AppContent() {
     <div className="app-container">
       <ErrorBoundary key={currentScreen} onGoHome={handleBackToSelection} onPrayRosary={handlePrayAfterError} onFailure={stopEverythingPlaying}>
       <Suspense fallback={<div className="loading-screen"><div className="loading-spinner"></div></div>}>
-        {currentScreen === 'language' && <LanguageSelector />}
         {currentScreen === 'home' && (
           <HomeScreen
             onStartPrayer={handleStartPrayer}
@@ -393,7 +397,9 @@ function App() {
       <AppProvider>
         <ToastProvider>
           <AIProvider>
-            <AppContent />
+            <PrayerSessionProvider>
+              <AppContent />
+            </PrayerSessionProvider>
             {isDebugMode && <Suspense fallback={null}><DebugPanel /></Suspense>}
           </AIProvider>
         </ToastProvider>

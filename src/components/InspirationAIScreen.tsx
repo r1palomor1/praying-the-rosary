@@ -21,7 +21,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { subscribeToData } from '../data-safety/dataEvents';
-import { ttsManager } from '../utils/ttsManager';
+import { speakerFor } from '../audio/audioOwner';
 import { sanitizeAIResponseForSpeech } from '../utils/textSanitizer';
 import { saveInspiration, updateSavedInspirationTranslation, updateSavedInspirationFlags, loadSavedInspirations, deleteSavedInspiration, type SavedInspiration } from '../utils/savedInspirations';
 import { SettingsModalV2 as SettingsModal } from './settings/SettingsModalV2';
@@ -157,12 +157,13 @@ export default function InspirationAIScreen({ onBack, initialDate }: { onBack: (
     return () => document.removeEventListener('mousedown', handleOutsideClick);
   }, [showInputModeOptions, showReadingOptions]);
 
-  // Cleanup audio on unmount
-  useEffect(() => {
-    return () => {
-      ttsManager.stop();
-    };
-  }, []);
+  const [speaker] = useState(() => speakerFor('inspiration', () => {
+    setIsPlaying(false);
+    setPlayingSavedId(null);
+  }));
+
+  // Leaving the screen stops its own speech, and no other
+  useEffect(() => () => speaker.stop(), [speaker]);
 
   const prevDeps = useRef([
     inputMode, 
@@ -276,7 +277,12 @@ export default function InspirationAIScreen({ onBack, initialDate }: { onBack: (
           citation: r.citation ?? '',
         }));
         setReadingOptions(opts);
-        setSelectedReadingIdx(prev => prev >= opts.length ? 0 : prev);
+        // A day with fewer readings: the first one is chosen. Nobody chose it here, so the last inspiration stays.
+        // Without any readings (offline, for example) the choice stays too.
+        if (opts.length > 0 && Number(prevDeps.current[2]) >= opts.length) {
+          prevDeps.current[2] = 0;
+          setSelectedReadingIdx(0);
+        }
       })
       .catch(() => { if (!cancelled) setReadingOptions([]); })
       .finally(() => { if (!cancelled) setLoadingReadings(false); });
@@ -302,7 +308,7 @@ export default function InspirationAIScreen({ onBack, initialDate }: { onBack: (
   const handleGenerate = async () => {
     const sourceText = getPromptValue();
     if (!sourceText) return;
-    if (isPlaying) { ttsManager.stop(); setIsPlaying(false); }
+    if (isPlaying) { speaker.stop(); setIsPlaying(false); }
     setIsGenerating(true);
     setOutput('');
     setTranslatedOutput('');
@@ -426,14 +432,13 @@ export default function InspirationAIScreen({ onBack, initialDate }: { onBack: (
 
   const handlePlaySaved = async (item: SavedInspiration) => {
     if (playingSavedId === item.id) {
-      ttsManager.stop();
+      speaker.stop();
       setPlayingSavedId(null);
       return;
     }
-    ttsManager.stop();
+    speaker.stop();
     setIsPlaying(false);
     setPlayingSavedId(item.id);
-    await ttsManager.setLanguage(language as any);
     
     const originLang = item.lang || 'en';
     const textToSpeak = (originLang !== language && item.response_translated) ? item.response_translated : item.response;
@@ -468,10 +473,10 @@ export default function InspirationAIScreen({ onBack, initialDate }: { onBack: (
       return;
     }
 
-    ttsManager.setOnEnd(() => setPlayingSavedId(null));
+    const handleEnd = () => setPlayingSavedId(null);
 
     try {
-      await ttsManager.speakSegments(segments);
+      speaker.speak(segments, handleEnd);
     } catch { 
       setPlayingSavedId(null); 
     }
@@ -515,17 +520,16 @@ export default function InspirationAIScreen({ onBack, initialDate }: { onBack: (
     const inspirationId = activeInspirationId || 'active';
 
     if (isPlaying) { 
-      ttsManager.stop(); 
+      speaker.stop(); 
       setIsPlaying(false); 
       return; 
     }
 
     if (playingSavedId) {
-      ttsManager.stop();
+      speaker.stop();
       setPlayingSavedId(null);
     }
 
-    await ttsManager.setLanguage(language);
     
     const textToSpeak = (originLang !== language && translatedOutput) ? translatedOutput : output;
     const spokenText = sanitizeAIResponseForSpeech(textToSpeak, language);
@@ -560,10 +564,10 @@ export default function InspirationAIScreen({ onBack, initialDate }: { onBack: (
     }
 
     setIsPlaying(true);
-    ttsManager.setOnEnd(() => setIsPlaying(false));
+    const handleEnd = () => setIsPlaying(false);
     
     try {
-      await ttsManager.speakSegments(segments);
+      speaker.speak(segments, handleEnd);
     } catch { 
       setIsPlaying(false); 
     }
@@ -702,7 +706,7 @@ export default function InspirationAIScreen({ onBack, initialDate }: { onBack: (
             {t.title}
           </h1>
         </div>
-        <button className="inspiration-help-btn-abs" onClick={() => setShowSettings(true)} aria-label="Settings">
+        <button className="inspiration-help-btn-abs" onClick={() => setShowSettings(true)} aria-label={language === 'es' ? 'Configuración' : 'Settings'}>
           <Settings size={22} />
         </button>
       </header>
@@ -773,7 +777,7 @@ export default function InspirationAIScreen({ onBack, initialDate }: { onBack: (
                   <button 
                     className="inspiration-inline-action-btn" 
                     onClick={triggerDatePicker}
-                    aria-label="Select date"
+                    aria-label={language === 'es' ? 'Elegir fecha' : 'Select date'}
                   >
                     <Calendar size={20} />
                   </button>
@@ -1001,7 +1005,7 @@ export default function InspirationAIScreen({ onBack, initialDate }: { onBack: (
                 </div>
 
                 <div className="inspiration-result-footer-actions">
-                  <button className="inspiration-icon-btn" onClick={handleSpeak} title={isPlaying ? 'Stop' : 'Listen'}>
+                  <button className="inspiration-icon-btn" onClick={handleSpeak} title={isPlaying ? (language === 'es' ? 'Detener' : 'Stop') : (language === 'es' ? 'Escuchar' : 'Listen')}>
                     {isPlaying ? <Square size={18} fill="currentColor" /> : <Volume2 size={18} />}
                   </button>
                   <button className={`inspiration-icon-btn ${activeInspirationRecord && !activeInspirationRecord.isTemporary ? 'saved' : ''}`} onClick={handleToggleBookmark} title={language === 'es' ? 'Guardar' : 'Save'}>

@@ -90,6 +90,8 @@ export function MysteryHeader({
         highlightingDisabled: 'Resaltado desactivado',
         cinematicMode: 'Modo inmersivo activado',
         classicMode: 'Modo clásico activado',
+        switchToCinematic: 'Cambiar al modo inmersivo',
+        switchToClassic: 'Cambiar al modo clásico',
         complete: 'completo'
     } : {
         stopContinuous: 'Stop',
@@ -101,6 +103,8 @@ export function MysteryHeader({
         highlightingDisabled: 'Highlighting disabled',
         cinematicMode: 'Cinematic mode enabled',
         classicMode: 'Classic mode enabled',
+        switchToCinematic: 'Switch to cinematic mode',
+        switchToClassic: 'Switch to classic mode',
         complete: 'complete'
     };
 
@@ -136,7 +140,7 @@ export function MysteryHeader({
                                     showToast(t.textHidden, 'info');
                                 }
                             }}
-                            aria-label={userWantsTextHidden ? "Show prayer text" : "Hide prayer text"}
+                            aria-label={userWantsTextHidden ? (language === 'es' ? 'Mostrar el texto de la oración' : 'Show prayer text') : (language === 'es' ? 'Ocultar el texto de la oración' : 'Hide prayer text')}
                         >
                             {userWantsTextHidden ? (
                                 <BookClosedIcon size={21} />
@@ -160,7 +164,7 @@ export function MysteryHeader({
                                 'info'
                             );
                         }}
-                        aria-label={highlightingEnabled ? "Disable highlighting" : "Enable highlighting"}
+                        aria-label={highlightingEnabled ? (language === 'es' ? 'Desactivar resaltado' : 'Disable highlighting') : (language === 'es' ? 'Activar resaltado' : 'Enable highlighting')}
                         disabled={!isPlaying || userWantsTextHidden}
                     >
                         <svg
@@ -192,7 +196,7 @@ export function MysteryHeader({
                                     'success'
                                 );
                             }}
-                            aria-label={`Switch to ${mysteryLayout === 'classic' ? 'cinematic' : 'classic'} mode`}
+                            aria-label={mysteryLayout === 'classic' ? t.switchToCinematic : t.switchToClassic}
                         >
                             <LayoutModeIcon size={21} />
                         </button>

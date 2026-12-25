@@ -255,3 +255,9 @@ export function hasValidPrayerProgress(mysteryType?: string): boolean {
     const progress = loadPrayerProgress(mysteryType);
     return progress !== null && isFromToday(progress);
 }
+
+/** Where a prayer was left today. One from an earlier day does not count, also when it was finished. */
+export function todaysStep(mysteryType: string): number {
+    const progress = loadPrayerProgress(mysteryType);
+    return progress && isFromToday(progress) ? progress.currentStepIndex : 0;
+}

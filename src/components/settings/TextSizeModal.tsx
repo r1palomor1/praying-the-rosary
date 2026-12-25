@@ -39,7 +39,7 @@ export function TextSizeModal({ isOpen, onClose, currentSize, onSelect, language
             <div className="settings-picker-modal" onClick={(e) => e.stopPropagation()}>
                 <div className="settings-picker-header">
                     <h2 className="settings-picker-title">{t.title}</h2>
-                    <button className="settings-picker-close" onClick={onClose} aria-label="Close">
+                    <button className="settings-picker-close" onClick={onClose} aria-label={language === 'es' ? 'Cerrar' : 'Close'}>
                         <X size={24} />
                     </button>
                 </div>

@@ -261,7 +261,7 @@ export function SettingsModalV2({ isOpen, onClose, currentMysteryName: _currentM
                             <button
                                 className="settings-version-button"
                                 onClick={() => setShowVersionModal(true)}
-                                aria-label="View version information"
+                                aria-label={language === 'es' ? 'Ver información de la versión' : 'View version information'}
                             >
                                 <span className="settings-version-text">
                                     {t.lastUpdated}: {formatDateTime(versionInfo.timestamp, language)}

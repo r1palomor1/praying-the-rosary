@@ -13,7 +13,7 @@ import {
     Sparkles
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import { ttsManager } from '../utils/ttsManager';
+import { speakerFor } from '../audio/audioOwner';
 import { useBibleProgress, archiveAndRestartBible } from '../hooks/useBibleProgress';
 import { killBiblePlayback, getBiblePlaying, getBiblePlayingId, getBibleActiveChapterId, getBibleActiveChapterTitle, getBibleActiveChunkIndex } from '../hooks/useBiblePlayback';
 import biblePlan from '../data/bibleInYearPlan.json';
@@ -40,6 +40,9 @@ interface BibleDay {
 interface Props {
     onBack: () => void;
 }
+
+/** What is read here goes on when the screen is left. When something else begins to speak, it stops. */
+const speaker = speakerFor('bible', killBiblePlayback);
 
 export default function BibleInYearScreen({ onBack }: Props) {
     const { language } = useApp();
@@ -358,7 +361,7 @@ export default function BibleInYearScreen({ onBack }: Props) {
     const fetchReadings = async (day: number) => {
         // Only stop if this screen itself started audio. Support background global handoff.
         if (isPlaying) {
-            ttsManager.stop();
+            speaker.stop();
             setIsPlaying(false);
             setCurrentlyPlayingId(null);
         }
@@ -534,7 +537,7 @@ export default function BibleInYearScreen({ onBack }: Props) {
         killBiblePlayback();
 
         if (isPlaying && currentlyPlayingId === 'all') {
-            ttsManager.stop();
+            speaker.stop();
             setIsPlaying(false);
             setCurrentlyPlayingId(null);
             setActiveChapterId(null);
@@ -612,15 +615,15 @@ export default function BibleInYearScreen({ onBack }: Props) {
 
         setIsPlaying(true);
         setCurrentlyPlayingId('all');
-        ttsManager.setOnEnd(() => {
+        const handleEnd = () => {
             setIsPlaying(false);
             setCurrentlyPlayingId(null);
             setActiveChapterId(null);
             window.dispatchEvent(new CustomEvent('bible:playState', { detail: { playing: false } }));
             window.dispatchEvent(new CustomEvent('bible:chapterActive', { detail: { id: null } }));
-        });
+        };
         window.dispatchEvent(new CustomEvent('bible:playState', { detail: { playing: true, type: 'all', id: 'all' } }));
-        await ttsManager.speakSegments(segments);
+        speaker.speak(segments, handleEnd);
     };
 
     const handlePlaySection = async (e: React.MouseEvent, id: string, reading: Reading) => {
@@ -628,7 +631,7 @@ export default function BibleInYearScreen({ onBack }: Props) {
         killBiblePlayback();
 
         if (isPlaying && currentlyPlayingId === id) {
-            ttsManager.stop();
+            speaker.stop();
             setIsPlaying(false);
             setCurrentlyPlayingId(null);
             setActiveChapterId(null);
@@ -652,15 +655,15 @@ export default function BibleInYearScreen({ onBack }: Props) {
 
         setIsPlaying(true);
         setCurrentlyPlayingId(id);
-        ttsManager.setOnEnd(() => {
+        const handleEnd = () => {
             setIsPlaying(false);
             setCurrentlyPlayingId(null);
             setActiveChapterId(null);
             window.dispatchEvent(new CustomEvent('bible:playState', { detail: { playing: false } }));
             window.dispatchEvent(new CustomEvent('bible:chapterActive', { detail: { id: null } }));
-        });
+        };
         window.dispatchEvent(new CustomEvent('bible:playState', { detail: { playing: true, type: 'section', id } }));
-        await ttsManager.speakSegments(segments);
+        speaker.speak(segments, handleEnd);
     };
 
     const handlePlayChapter = async (e: React.MouseEvent, id: string, reading: Reading, chapter: Chapter) => {
@@ -668,7 +671,7 @@ export default function BibleInYearScreen({ onBack }: Props) {
         killBiblePlayback();
 
         if (isPlaying && currentlyPlayingId === id) {
-            ttsManager.stop();
+            speaker.stop();
             setIsPlaying(false);
             setCurrentlyPlayingId(null);
             setActiveChapterId(null);
@@ -687,15 +690,15 @@ export default function BibleInYearScreen({ onBack }: Props) {
 
         setIsPlaying(true);
         setCurrentlyPlayingId(id);
-        ttsManager.setOnEnd(() => {
+        const handleEnd = () => {
             setIsPlaying(false);
             setCurrentlyPlayingId(null);
             setActiveChapterId(null);
             window.dispatchEvent(new CustomEvent('bible:playState', { detail: { playing: false } }));
             window.dispatchEvent(new CustomEvent('bible:chapterActive', { detail: { id: null } }));
-        });
+        };
         window.dispatchEvent(new CustomEvent('bible:playState', { detail: { playing: true, type: 'chapter', id } }));
-        await ttsManager.speakSegments(segments);
+        speaker.speak(segments, handleEnd);
     };
 
     const toggleSection = (id: string) => {
@@ -795,7 +798,7 @@ export default function BibleInYearScreen({ onBack }: Props) {
                         <button
                             className="icon-btn-ghost"
                             onClick={onBack}
-                            aria-label="Back"
+                            aria-label={language === 'es' ? 'Volver' : 'Back'}
                         >
                             <span className="material-symbols-outlined" style={{ fontSize: '24px' }}>family_home</span>
                         </button>
@@ -808,7 +811,7 @@ export default function BibleInYearScreen({ onBack }: Props) {
                                     className="icon-btn-ghost"
                                     onClick={handleOpenTopAI}
                                     style={{ color: '#d4af37' }}
-                                    aria-label="Ask AI Companion"
+                                    aria-label={language === 'es' ? 'Preguntar al Compañero IA' : 'Ask AI Companion'}
                                 >
                                     <Sparkles size={24} />
                                 </button>
@@ -816,7 +819,7 @@ export default function BibleInYearScreen({ onBack }: Props) {
                             <button
                                 className="icon-btn-ghost"
                                 onClick={() => setShowSettings(true)}
-                                aria-label="Settings"
+                                aria-label={language === 'es' ? 'Configuración' : 'Settings'}
                             >
                                 <Settings size={24} />
                             </button>
@@ -837,7 +840,7 @@ export default function BibleInYearScreen({ onBack }: Props) {
                             className="icon-btn-ghost"
                             style={{ width: 'auto', height: 'auto', padding: 0, position: 'relative' }}
                             onClick={() => setShowProgressModal(true)}
-                            aria-label="View Progress"
+                            aria-label={language === 'es' ? 'Ver progreso' : 'View Progress'}
                         >
                             <Calendar size={18} />
                             {missedDays.length > 0 && (
@@ -875,7 +878,7 @@ export default function BibleInYearScreen({ onBack }: Props) {
                         <button
                             className="play-all-btn-large"
                             onClick={handlePlayAll}
-                            aria-label={isPlaying && currentlyPlayingId === 'all' ? "Stop All" : (isCompleted ? "Replay All" : "Play All")}
+                            aria-label={isPlaying && currentlyPlayingId === 'all' ? (language === 'es' ? 'Detener todo' : 'Stop All') : (isCompleted ? (language === 'es' ? 'Repetir todo' : 'Replay All') : (language === 'es' ? 'Reproducir todo' : 'Play All'))}
                             style={{ width: '3.5rem', height: '3.5rem' }}
                         >
                             {isPlaying && currentlyPlayingId === 'all' ? (
@@ -985,7 +988,7 @@ export default function BibleInYearScreen({ onBack }: Props) {
                                             <button
                                                 className={`section-play-btn-small ${currentlyPlayingId === `reading-${idx}` ? 'active' : ''}`}
                                                 onClick={(e) => handlePlaySection(e, `reading-${idx}`, reading)}
-                                                aria-label={currentlyPlayingId === `reading-${idx}` ? "Stop" : "Play Section"}
+                                                aria-label={currentlyPlayingId === `reading-${idx}` ? (language === 'es' ? 'Detener' : 'Stop') : (language === 'es' ? 'Reproducir la sección' : 'Play Section')}
                                             >
                                                 {currentlyPlayingId === `reading-${idx}` ? <Square size={14} fill="currentColor" /> : <Play size={14} fill="currentColor" style={{ marginLeft: '2px' }} />}
                                             </button>
@@ -1059,7 +1062,7 @@ export default function BibleInYearScreen({ onBack }: Props) {
                                                                         markChapterComplete(currentDay, chapter.title);
                                                                         setExpandedSections(prev => ({ ...prev, [rowKey]: false }));
                                                                     }}
-                                                                    aria-label="Mark chapter as read"
+                                                                    aria-label={language === 'es' ? 'Marcar capítulo como leído' : 'Mark chapter as read'}
                                                                 >
                                                                     <CheckCircle size={15} />
                                                                     {language === 'es' ? 'Marcar como le�do' : 'Mark as Read'}
@@ -1107,7 +1110,7 @@ export default function BibleInYearScreen({ onBack }: Props) {
                                 <button
                                     className="info-icon-btn"
                                     onClick={() => setShowSourceInfo(!showSourceInfo)}
-                                    aria-label="Show source details"
+                                    aria-label={language === 'es' ? 'Ver la fuente' : 'Show source details'}
                                 >
                                     <Info size={14} />
                                 </button>

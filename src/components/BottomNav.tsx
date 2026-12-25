@@ -5,7 +5,7 @@ import './BottomNav.css';
 interface BottomNavProps {
     activeTab: 'home' | 'progress' | 'mysteries' | 'prayers' | 'settings';
     onTabChange?: (tab: 'home' | 'progress' | 'mysteries' | 'prayers' | 'settings') => void;
-    onStartPrayer?: () => void;
+    onStartPrayer: () => void;
     showProgress?: boolean; // true = show Progress icon, false = show Home icon
 }
 

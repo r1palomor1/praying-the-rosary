@@ -1,6 +1,7 @@
 /**
  * The Rosary gate from docs/Refactor Implementation Plan.md: what must work after every phase.
- * R1, R6, R9, R11, R12 and R13 are checked by hand.
+ * R6, R9, R11, R12 and R13 are in gate-voice.spec.ts and player.spec.ts, and R10 at every size in buttons.spec.ts.
+ * R1 without a connection is checked by hand, with a real build.
  *
  * `test.fail()` marks a known bug. It stands right before the one check that fails today,
  * so anything else that breaks is still reported. When the bug is fixed, Playwright says
@@ -89,11 +90,23 @@ test('R7: quick play from start to finish records the Rosary', async ({ page }) 
         await page.clock.runFor(3_000);
         expect(await page.evaluate(() => localStorage.getItem('rosary_last_completed'))).toBe(TODAY);
     }).toPass({ intervals: [0], timeout: 45_000 });
+    const once = [{ date: TODAY, mysteryType: 'glorious' }];
+    expect(await stored(page, HISTORY), 'recorded before the blessing is said').toEqual(once);
     expect(await stored(page, PROGRESS)).toMatchObject({ currentStepIndex: STEPS - 1 });
+    await page.clock.runFor(3_000);
     await expect(page.getByRole('button', { name: 'Play Rosary' })).toBeVisible();
 
-    test.fail(true, 'B-02: quick play never adds the Rosary to the history. Fixed in Phase 2.1.');
-    expect(await stored(page, HISTORY)).toEqual([{ date: TODAY, mysteryType: 'glorious' }]);
+    // Opening it, or finishing it again on screen the same day, does not count twice.
+    await openRosaryHome(page);
+    await page.getByRole('button', { name: 'Pray', exact: true }).click();
+    await expect(page.locator('.completion-title')).toBeVisible();
+    expect(await stored(page, HISTORY)).toEqual(once);
+    await page.evaluate((key) => localStorage.removeItem(key), PROGRESS);
+    await openRosaryHome(page);
+    await page.getByRole('button', { name: 'Prayers', exact: true }).click();
+    await page.getByRole('button', { name: 'I Completed the Rosary' }).click();
+    await expect(page.locator('.completion-title')).toBeVisible();
+    expect(await stored(page, HISTORY)).toEqual(once);
 });
 
 test('R8: finishing on screen records exactly one history entry', async ({ page, context }) => {
@@ -140,8 +153,6 @@ test.describe('R10: text, image and beads show, and nothing is cut off at the bo
                 all.map((button) => ({ name: button.getAttribute('aria-label'), bottom: Math.round(button.getBoundingClientRect().bottom) })),
             );
             const cutOff = bottoms.filter(({ bottom }) => bottom > page.viewportSize()!.height);
-
-            test.fail(true, 'B-06: Previous, Play and Next reach 9 px below the screen. Fixed in Phase 2.1.');
             expect(cutOff).toEqual([]);
         });
     }

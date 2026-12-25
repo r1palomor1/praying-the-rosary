@@ -152,6 +152,8 @@ export const KEY_REGISTRY: readonly KeyEntry[] = [
 
     // Leftovers from older versions. Never delete them silently.
     { key: 'app_settings', group: 'settings', kind: 'json', includeInBackup: false, merge: 'none', label: { en: 'Older settings', es: 'Configuración anterior' } },
+    // 'false' brings back the player of before Phase 2.1. It goes away with that player in Phase 7.3.
+    { key: 'prayer_engine_v2', group: 'settings', kind: 'text', includeInBackup: false, merge: 'none', label: { en: 'New prayer player (testing)', es: 'Nuevo reproductor de oraciones (pruebas)' } },
     { key: 'debug_base_opacity', group: 'settings', kind: 'text', includeInBackup: false, merge: 'none', label: { en: 'Image dimming, main (testing)', es: 'Atenuación de la imagen, principal (pruebas)' } },
     { key: 'debug_secondary_opacity', group: 'settings', kind: 'text', includeInBackup: false, merge: 'none', label: { en: 'Image dimming, second (testing)', es: 'Atenuación de la imagen, secundaria (pruebas)' } },
 ];

@@ -6,7 +6,8 @@
 .cinematic-container {
     position: relative;
     width: 100%;
-    height: calc(100vh - 80px);
+    height: calc(100vh - var(--prayer-nav-height));
+    height: calc(100dvh - var(--prayer-nav-height));
     /* Account for bottom nav bar */
     overflow: hidden;
 }
@@ -96,6 +97,15 @@
 .cinematic-main {
     width: 100%;
     max-width: 1200px;
+    /* The end of a long prayer can be scrolled above the buttons */
+    flex: none;
+    padding-bottom: var(--prayer-nav-height);
+}
+
+/* As high as the screen, or higher when the prayer is longer */
+.cinematic-main.h-full {
+    height: auto;
+    min-height: 100%;
 }
 
 /* ========================================

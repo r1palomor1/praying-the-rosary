@@ -5,7 +5,7 @@ import { SacredPrayerFlowEngine } from '../utils/SacredPrayerFlowEngine';
 import { hasValidPrayerProgress, loadPrayerProgress } from '../utils/storage';
 
 const SCREENS = [
-    'language', 'prayer-selection', 'home', 'mysteries', 'prayers', 'prayer', 'complete', 'progress',
+    'prayer-selection', 'home', 'mysteries', 'prayers', 'prayer', 'complete', 'progress',
     'sacred-prayers', 'sacred-complete', 'daily-readings', 'bible-in-year', 'inspiration-ai',
 ] as const;
 
@@ -55,7 +55,6 @@ export function screenToOpen(asked: AppScreen, mystery: MysterySetType): AppScre
         case 'sacred-prayers':
             return isBeingPrayed('sacred_prayers') ? 'sacred-prayers' : FIRST_SCREEN;
         case 'sacred-complete':
-        case 'language':
             return FIRST_SCREEN;
         default:
             return asked;

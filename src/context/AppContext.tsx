@@ -7,17 +7,22 @@ import { subscribeToData } from '../data-safety/dataEvents';
 import {
     loadUsedSettings, saveSettings, getDefaultSettings, loadSession, saveSession, clearSession as clearStoredSession, loadPrayerProgress, type UsedSettings,
 } from '../utils/storage';
-import { needsLanguageChoice } from '../utils/firstLanguage';
+import { hasNoLanguageYet } from '../utils/firstLanguage';
 import { putAwayOtherMysteries } from '../utils/unfinishedRosary';
+import { requestAudio, stopAudioOf, type AudioOwner } from '../audio/audioOwner';
 import { ttsManager } from '../utils/ttsManager';
 import { PrayerFlowEngine } from '../utils/prayerFlowEngine';
+
+/** Who speaks, and what to do when something else begins to speak. */
+interface Speaker {
+    owner: AudioOwner;
+    onLost?: () => void;
+}
 
 interface AppContextType {
     // Settings
     language: Language;
     setLanguage: (lang: Language) => void;
-    /** False only for someone new, until they choose. */
-    isLanguageChosen: boolean;
     theme: 'light' | 'dark';
     toggleTheme: () => void;
     audioEnabled: boolean;
@@ -38,10 +43,6 @@ interface AppContextType {
     // Session
     currentMysterySet: MysterySetType;
     setCurrentMysterySet: (type: MysterySetType) => void;
-    currentMysteryNumber: number;
-    setCurrentMysteryNumber: (num: number) => void;
-    currentBeadNumber: number;
-    setCurrentBeadNumber: (num: number) => void;
     isSessionActive: boolean;
     startNewSession: (mysteryType?: MysterySetType) => void;
     resumeSession: () => void;
@@ -52,10 +53,11 @@ interface AppContextType {
     isPlaying: boolean;
     playAudio: (
         textOrSegments: string | { text: string; gender: 'female' | 'male'; rate?: number; postPause?: number }[],
-        onEnd?: () => void
+        onEnd?: () => void,
+        speaker?: Speaker
     ) => void;
-    pauseAudio: () => void;
-    stopAudio: () => void;
+    /** Stops only what this owner says. */
+    stopAudio: (owner?: AudioOwner) => void;
     currentEngine: string;
 }
 
@@ -63,7 +65,7 @@ const AppContext = createContext<AppContextType | undefined>(undefined);
 
 export function AppProvider({ children }: { children: ReactNode }) {
     // Settings state. Read at once, so that the defaults can never be saved over what someone chose.
-    const [isLanguageChosen, setIsLanguageChosen] = useState(() => !needsLanguageChoice());
+    const [isFirstVisit] = useState(hasNoLanguageYet);
     const [firstSettings] = useState(() => loadUsedSettings(getDefaultSettings()));
     const [language, setLanguageState] = useState(firstSettings.language);
     const [theme, setTheme] = useState<'light' | 'dark'>(firstSettings.theme);
@@ -114,8 +116,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
         // Default to the canonical mystery of the day
         return todaysMystery;
     });
-    const [currentMysteryNumber, setCurrentMysteryNumber] = useState(1);
-    const [currentBeadNumber, setCurrentBeadNumber] = useState(0);
     const [isSessionActive, setIsSessionActive] = useState(false);
 
     // Audio state
@@ -128,8 +128,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
     // Read the settings again after an import, its undo or a restore
     useEffect(() => subscribeToData(['settings'], () => {
-        if (needsLanguageChoice()) {
-            // A restore point from before the first choice has no settings. The present ones stay.
+        if (hasNoLanguageYet()) {
+            // A restore point from before the first settings were saved has none. The present ones stay.
             saveSettings(latestSettings.current);
             return;
         }
@@ -158,8 +158,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
         if (session && session.date === localISODate() && !session.completed) {
             // Session is from today - restore it if it matches today's mystery
             if (session.mysterySetType === todaysMystery) {
-                setCurrentMysteryNumber(session.currentMysteryNumber);
-                setCurrentBeadNumber(session.currentBeadNumber);
                 setIsSessionActive(true);
             }
             // Note: We don't clear the session if it's a different mystery from today
@@ -170,14 +168,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
         // Old sessions will be cleared when today's mystery is completed
     }, []);
 
-    // Save settings whenever they change, but nothing before someone new has chosen a language
+    // Save settings whenever they change, and at once for someone new: they start in the language of their phone
     const settingsText = JSON.stringify(settings);
-    const savedText = useRef(isLanguageChosen ? settingsText : '');
+    const savedText = useRef(isFirstVisit ? '' : settingsText);
     useEffect(() => {
-        if (!isLanguageChosen || savedText.current === settingsText) return;
+        if (savedText.current === settingsText) return;
         savedText.current = settingsText;
         saveSettings(JSON.parse(settingsText) as UsedSettings);
-    }, [isLanguageChosen, settingsText]);
+    }, [settingsText]);
 
     // Configure audio player
     useEffect(() => {
@@ -214,31 +212,31 @@ export function AppProvider({ children }: { children: ReactNode }) {
     // Save session whenever it changes
     useEffect(() => {
         if (isSessionActive) {
+            // The app does not use these two numbers any more, but the app of before still reads them
+            const stored = loadSession();
+            const isSame = stored?.date === localISODate() && !stored.completed && stored.mysterySetType === currentMysterySet;
             const session: UserSession = {
                 date: localISODate(),
                 mysterySetType: currentMysterySet,
-                currentMysteryNumber: currentMysteryNumber as 1 | 2 | 3 | 4 | 5,
-                currentBeadNumber: currentBeadNumber as 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10,
+                currentMysteryNumber: isSame ? stored.currentMysteryNumber : 1,
+                currentBeadNumber: isSame ? stored.currentBeadNumber : 0,
                 completed: false,
                 language
             };
             saveSession(session);
         }
-    }, [isSessionActive, currentMysterySet, currentMysteryNumber, currentBeadNumber, language]);
+    }, [isSessionActive, currentMysterySet, language]);
 
     // After a reset or its Undo, follow what is stored now
     useEffect(() => subscribeToData(['progress'], () => {
         const session = loadSession();
         const isActive = session !== null && session.date === localISODate() && !session.completed && session.mysterySetType === currentMysterySet;
-        setCurrentMysteryNumber(isActive ? session.currentMysteryNumber : 1);
-        setCurrentBeadNumber(isActive ? session.currentBeadNumber : 0);
         setIsSessionActive(isActive);
     }), [currentMysterySet]);
 
     // Language setter
     const setLanguage = (lang: Language) => {
         setLanguageState(lang);
-        setIsLanguageChosen(true);
     };
 
     // Theme toggle - DISABLED: App is dark mode only
@@ -274,8 +272,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const startNewSession = (mysteryType?: MysterySetType) => {
         const type = mysteryType || getTodaysMystery();
         setCurrentMysterySet(type);
-        setCurrentMysteryNumber(1);
-        setCurrentBeadNumber(0);
         setIsSessionActive(true);
     };
 
@@ -283,8 +279,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
         const session = loadSession();
         if (session && session.date === localISODate() && !session.completed) {
             setCurrentMysterySet(session.mysterySetType);
-            setCurrentMysteryNumber(session.currentMysteryNumber);
-            setCurrentBeadNumber(session.currentBeadNumber);
             setIsSessionActive(true);
         }
     };
@@ -310,60 +304,41 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const clearSession = () => {
         clearStoredSession();
         setIsSessionActive(false);
-        setCurrentMysteryNumber(1);
-        setCurrentBeadNumber(0);
     };
 
     // Audio controls
     const playAudio = (
         textOrSegments: string | { text: string; gender: 'female' | 'male'; rate?: number; postPause?: number }[],
-        onEnd?: () => void
+        onEnd?: () => void,
+        { owner, onLost }: Speaker = { owner: 'app' }
     ) => {
         if (audioEnabled) {
-            // Configure with specific onEnd if provided, otherwise default
             ttsManager.setLanguage(language);
             ttsManager.setVolume(volume);
-            ttsManager.setOnEnd(() => {
-                setIsPlaying(false);
-                if (onEnd) onEnd();
+            const segments = typeof textOrSegments === 'string' ? [{ text: textOrSegments, gender: 'female' as const }] : textOrSegments;
+            const token = requestAudio(owner, {
+                onLost: () => {
+                    setIsPlaying(false);
+                    onLost?.();
+                }
             });
-
-            if (typeof textOrSegments === 'string') {
-                // For simple string, use default rate
-                ttsManager.speakSegments([{ text: textOrSegments, gender: 'female', rate: speechRate }]);
-            } else {
-                // For segments, inject default rate if missing
-                const segmentsWithRate = textOrSegments.map(s => ({
-                    ...s,
-                    rate: s.rate || speechRate
-                }));
-                ttsManager.speakSegments(segmentsWithRate);
-            }
+            // The person's speed, unless a segment has its own
+            token.speak(segments.map(s => ({ ...s, rate: ('rate' in s && s.rate) || speechRate })), () => {
+                setIsPlaying(false);
+                onEnd?.();
+            });
             setIsPlaying(true);
         }
     };
 
-    const pauseAudio = () => {
-        // Check if currently paused - if so, resume
-        if (!ttsManager.isSpeaking()) {
-            ttsManager.resume();
-            setIsPlaying(true);
-        } else {
-            // Otherwise, pause
-            ttsManager.pause();
-            setIsPlaying(false);
-        }
-    };
-
-    const stopAudio = () => {
-        ttsManager.stop();
+    const stopAudio = (owner: AudioOwner = 'app') => {
+        stopAudioOf(owner);
         setIsPlaying(false);
     };
 
     const value: AppContextType = {
         language,
         setLanguage,
-        isLanguageChosen,
         theme,
         toggleTheme,
         audioEnabled,
@@ -380,10 +355,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
         setDebugOpen,
         currentMysterySet,
         setCurrentMysterySet,
-        currentMysteryNumber,
-        setCurrentMysteryNumber,
-        currentBeadNumber,
-        setCurrentBeadNumber,
         isSessionActive,
         startNewSession,
         resumeSession,
@@ -391,7 +362,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
         clearSession,
         isPlaying,
         playAudio,
-        pauseAudio,
         stopAudio,
         currentEngine
     };

@@ -70,7 +70,7 @@ function installInstantSpeech() {
     Object.defineProperty(window, 'speechSynthesis', { value: speech, configurable: true });
 }
 
-/** Someone who has chosen a language before. A test may still bring its own settings. */
+/** Someone who has used the app before, in this language. A test may still bring its own settings. */
 function saveLanguage(language: string) {
     if (localStorage.getItem('e2e_language_saved')) return;
     localStorage.setItem('e2e_language_saved', 'yes');
@@ -85,7 +85,7 @@ async function prepare(context: BrowserContext, unexpected: string[], savedLangu
 }
 
 interface Fixtures {
-    /** `null`: the app was never opened before, so it asks for the language. */
+    /** `null`: the app was never opened before, so it starts in the language of the phone. */
     savedLanguage: string | null;
     unexpectedCalls: string[];
     preparedApp: void;
@@ -165,3 +165,47 @@ export const stored = (page: Page, key: string) =>
 export const progressAt = (step: number, date = TODAY) => ({
     rosary_prayer_progress_glorious: JSON.stringify({ mysteryType: 'glorious', currentStepIndex: step, date, language: 'en' }),
 });
+
+interface Heard {
+    /** `atOnce`: how often something was said while something else was still being said. */
+    heard: { said: string[]; cancels: number; atOnce: number; now: SpeechSynthesisUtterance | null };
+}
+
+/** From now on the test decides when the voice has finished each phrase. */
+export async function takeOverSpeech(page: Page) {
+    await page.evaluate(() => {
+        const heard: Heard['heard'] = { said: [], cancels: 0, atOnce: 0, now: null };
+        Object.assign(window, { heard });
+        window.speechSynthesis.speak = (utterance) => {
+            const text = utterance.text.replace(/[\u200B\u200C]/g, '').trim();
+            if (!text) return;
+            if (heard.now) heard.atOnce++;
+            heard.said.push(text);
+            heard.now = utterance;
+            utterance.onstart?.(new Event('start') as SpeechSynthesisEvent);
+        };
+        window.speechSynthesis.cancel = () => { heard.cancels++; heard.now = null; };
+    });
+    return {
+        said: () => page.evaluate(() => [...(window as unknown as Heard).heard.said]),
+        cancels: () => page.evaluate(() => (window as unknown as Heard).heard.cancels),
+        atOnce: () => page.evaluate(() => (window as unknown as Heard).heard.atOnce),
+        /** In which language and at which speed it is being said. */
+        manner: () => page.evaluate(() => {
+            const { now } = (window as unknown as Heard).heard;
+            return now && { lang: now.lang, rate: now.rate };
+        }),
+        /** What is being said at this moment, or null. */
+        now: () => page.evaluate(() => (window as unknown as Heard).heard.now?.text.replace(/[\u200B\u200C]/g, '').trim() ?? null),
+        /** The present phrase ends, and what follows it begins. */
+        async finish() {
+            await page.evaluate(() => {
+                const { heard } = window as unknown as Heard;
+                const utterance = heard.now;
+                heard.now = null;
+                utterance?.onend?.(new Event('end') as SpeechSynthesisEvent);
+            });
+            await page.waitForTimeout(700); // The app waits half a second between two prayers
+        },
+    };
+}

@@ -35,10 +35,6 @@
     align-items: center;
 }
 
-.text-visibility-btn-header {
-    margin-left: 12px;
-}
-
 .text-visibility-btn-header:disabled {
     opacity: 0.3;
     cursor: not-allowed;
@@ -46,10 +42,6 @@
 
 .text-visibility-btn-header.highlighting-off {
     color: var(--color-text-secondary);
-}
-
-.layout-mode-btn-header {
-    margin-right: 12px;
 }
 
 .mystery-progress {

@@ -7,7 +7,7 @@
 }
 
 .mystery-screen-content {
-    padding-bottom: 100px;
+    padding-bottom: calc(var(--prayer-nav-height) + 8px);
     /* Space for fixed bottom nav */
 }
 
@@ -503,7 +503,7 @@ body:has(.immersive-mystery-container) .mystery-screen-header {
 
     .mystery-screen-content {
         padding: 0;
-        padding-bottom: 80px;
+        padding-bottom: var(--prayer-nav-height);
         /* Space for fixed bottom nav */
     }
 
@@ -1116,8 +1116,10 @@ body:has(.immersive-mystery-container) .mystery-screen-header {
     align-items: center;
     justify-content: center;
     transition: all var(--transition-base);
-    width: 28px;
-    height: 28px;
+    /* Large enough for a finger; the icon itself stays 21px */
+    width: 44px;
+    height: 44px;
+    flex-shrink: 0;
 }
 
 @media (hover: hover) {
@@ -1230,9 +1232,11 @@ body:has(.immersive-mystery-container) .mystery-screen-header {
 /* Immersive Mystery Layout */
 .immersive-mystery-container {
     position: relative;
-    height: calc(100vh - 80px);
+    height: calc(100vh - var(--prayer-nav-height));
+    height: calc(100dvh - var(--prayer-nav-height));
     /* Reduced from 134px - accounts for header + bottom nav */
-    max-height: calc(100vh - 80px);
+    max-height: calc(100vh - var(--prayer-nav-height));
+    max-height: calc(100dvh - var(--prayer-nav-height));
     width: 100%;
     max-width: 600px;
     margin: 0 auto;

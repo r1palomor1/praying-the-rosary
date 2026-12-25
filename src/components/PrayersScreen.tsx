@@ -170,7 +170,7 @@ export function PrayersScreen({ onNavigateHome, onNavigateToMysteries, onStartPr
                             {`${mystery.number}. ${mystery.title[language]}`}
                             {mystery.fruit && (
                                 <span className="mystery-fruit">
-                                    {` ( Fruit: ${mystery.fruit[language]} )`}
+                                    {` ( ${language === 'es' ? 'Fruto' : 'Fruit'}: ${mystery.fruit[language]} )`}
                                 </span>
                             )}
                         </h4>

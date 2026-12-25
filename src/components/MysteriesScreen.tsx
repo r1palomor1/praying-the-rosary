@@ -21,6 +21,12 @@ interface MysteriesScreenProps {
     onStartPrayer: (mysteryType: MysterySetType) => void;
 }
 
+/** What the person is asked before progress is cleared. */
+interface ClearQuestion {
+    message: string;
+    types: MysterySetType[];
+}
+
 interface MysteryProgress {
     percentage: number;
     lastStep: string;
@@ -37,7 +43,7 @@ const orderedMysteries = [
 
 export function MysteriesScreen({ onNavigateHome, onNavigateToPrayers, onStartPrayer }: MysteriesScreenProps) {
     const { language, currentMysterySet, setCurrentMysterySet } = useApp();
-    const [showClearModal, setShowClearModal] = useState(false);
+    const [question, setQuestion] = useState<ClearQuestion | null>(null);
 
     const translations = {
         en: {
@@ -110,18 +116,16 @@ export function MysteriesScreen({ onNavigateHome, onNavigateToPrayers, onStartPr
                 ? `¿Borrar progreso de ${mysteryName}? Esto reiniciará tu oración actual.`
                 : `Clear progress for ${mysteryName}? This will reset your current prayer.`);
 
-        if (window.confirm(message)) {
-            clearProgressOf([mysteryType]);
-        }
+        setQuestion({ message, types: [mysteryType] });
     };
 
     const handleClearAllProgress = () => {
-        setShowClearModal(true);
+        setQuestion({ message: t.clearAllConfirm, types: orderedMysteries.map(({ type }) => type) });
     };
 
     const confirmClearProgress = () => {
-        clearProgressOf(orderedMysteries.map(({ type }) => type));
-        setShowClearModal(false);
+        if (question) clearProgressOf(question.types);
+        setQuestion(null);
     };
 
     const getDaysText = (days: string[]) => {
@@ -224,7 +228,7 @@ export function MysteriesScreen({ onNavigateHome, onNavigateToPrayers, onStartPr
                                         <button
                                             className="mystery-badge-clear"
                                             onClick={(e) => handleClearProgress(e, mysterySet.type, mysterySet.name[language], true)}
-                                            aria-label="Clear progress"
+                                            aria-label={language === 'es' ? 'Borrar progreso' : 'Clear progress'}
                                         >
                                             <X size={16} />
                                         </button>
@@ -236,7 +240,7 @@ export function MysteriesScreen({ onNavigateHome, onNavigateToPrayers, onStartPr
                                         <button
                                             className="mystery-badge-clear"
                                             onClick={(e) => handleClearProgress(e, mysterySet.type, mysterySet.name[language], false)}
-                                            aria-label="Clear progress"
+                                            aria-label={language === 'es' ? 'Borrar progreso' : 'Clear progress'}
                                         >
                                             <X size={16} />
                                         </button>
@@ -264,18 +268,19 @@ export function MysteriesScreen({ onNavigateHome, onNavigateToPrayers, onStartPr
                 <BottomNav
                     activeTab="mysteries"
                     onTabChange={handleTabChange}
+                    onStartPrayer={() => onStartPrayer(currentMysterySet)}
                     showProgress={false}
                 />
             </div>
 
             <ConfirmModal
-                isOpen={showClearModal}
+                isOpen={question !== null}
                 title={t.clearAllTitle}
-                message={t.clearAllConfirm}
+                message={question?.message ?? ''}
                 confirmText={t.confirm}
                 cancelText={t.cancel}
                 onConfirm={confirmClearProgress}
-                onCancel={() => setShowClearModal(false)}
+                onCancel={() => setQuestion(null)}
             />
         </div>
     );

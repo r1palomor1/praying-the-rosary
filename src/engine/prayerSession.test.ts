@@ -1,0 +1,278 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { recordRosaryCompletion } from '../services/completions';
+import type { Language, MysterySetType } from '../types';
+import { PrayerFlowEngine } from '../utils/prayerFlowEngine';
+import { savePrayerProgress, todaysStep } from '../utils/storage';
+import { PrayerSession, type AudioPlayer, type Phrase, type PhraseOptions } from './prayerSession';
+import { openRosaryScript } from './rosaryScript';
+
+/** Remembers what it was asked to say. A test decides when each phrase ends. */
+class FakePlayer implements AudioPlayer {
+    said: (Phrase & PhraseOptions)[] = [];
+    stops = 0;
+    private events: { onEnd: () => void; onLost: () => void } | null = null;
+
+    say(phrase: Phrase, options: PhraseOptions, events: { onEnd: () => void; onLost: () => void }) {
+        this.said.push({ ...phrase, ...options });
+        this.events = events;
+    }
+    stop() {
+        this.stops++;
+        this.events = null;
+    }
+    get last() { return this.said[this.said.length - 1]; }
+    get isSpeaking() { return this.events !== null; }
+    /** The phrase ends, and the silence after it passes. */
+    end() {
+        const events = this.events;
+        this.events = null;
+        events?.onEnd();
+        vi.runOnlyPendingTimers();
+    }
+    lose() { this.events?.onLost(); }
+}
+
+const LAST = 91;
+let player: FakePlayer;
+let session: PrayerSession;
+const state = () => session.getState();
+const history = () => JSON.parse(localStorage.getItem('rosary_prayer_history') ?? '[]');
+const at = (stepIndex: number, mysteryType: MysterySetType = 'glorious') => savePrayerProgress({ mysteryType, currentStepIndex: stepIndex, language: 'en' });
+
+beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-23T10:00:00'));
+    player = new FakePlayer();
+    session = new PrayerSession({
+        player,
+        openScript: openRosaryScript,
+        loadStep: todaysStep,
+        saveStep: (mysteryType, currentStepIndex, language) => savePrayerProgress({ mysteryType, currentStepIndex, language }),
+        onFinished: (mysteryType) => recordRosaryCompletion(mysteryType),
+    }, 'en', 0.85);
+    return () => vi.useRealTimers();
+});
+
+describe('a whole Rosary', () => {
+    it('is said from the first prayer to the blessing, with a change of language, a pause and Next on the way', () => {
+        session.open('glorious');
+        session.play();
+        const steps = new Set([0]);
+        const stop = session.subscribe(() => steps.add(state().stepIndex));
+        const sayUntil = (stepIndex: number) => { while (state().stepIndex < stepIndex) player.end(); };
+
+        sayUntil(10);
+        // The language changes while a prayer is being said: the next phrase is in Spanish, at the same place.
+        expect(player.last).toMatchObject({ id: 'call', language: 'en' });
+        const { text } = player.last;
+        session.setLanguage('es');
+        expect(player.last.text).toBe(text);
+        player.end();
+        expect(state().stepIndex).toBe(10);
+        expect(player.last).toMatchObject({ id: 'answer', language: 'es', voice: 'male' });
+        expect(player.last.text).toMatch(/^Santa María/);
+
+        session.setRate(1.2);
+        player.end();
+        expect(player.last).toMatchObject({ rate: 1.2, language: 'es' });
+
+        sayUntil(40);
+        session.pause();
+        expect(state()).toMatchObject({ status: 'paused', stepIndex: 40 });
+        const count = player.said.length;
+        vi.advanceTimersByTime(60_000);
+        expect(player.said).toHaveLength(count);
+        session.resume();
+        sayUntil(50);
+
+        // Next while playing: the audio stops, as it always has, and the next prayer is shown.
+        session.next();
+        expect(state()).toMatchObject({ status: 'paused', stepIndex: 51 });
+        expect(player.isSpeaking).toBe(false);
+        session.play();
+
+        sayUntil(LAST - 1);
+        expect(history()).toEqual([]);
+        let recordedBefore: unknown;
+        const say = player.say.bind(player);
+        player.say = (phrase, options, events) => {
+            if (phrase.id === 'blessing') recordedBefore = history();
+            say(phrase, options, events);
+        };
+        sayUntil(LAST);
+        expect(recordedBefore, 'recorded before the blessing').toEqual([{ date: '2026-12-23', mysteryType: 'glorious' }]);
+        expect(state()).toMatchObject({ status: 'playing', part: 'blessing' });
+        player.end();
+        expect(state()).toMatchObject({ status: 'complete', stepIndex: LAST });
+        expect(todaysStep('glorious')).toBe(LAST);
+        expect([...steps]).toEqual(Array.from({ length: LAST + 1 }, (_, step) => step));
+        stop();
+    });
+
+    it.each(['joyful', 'luminous', 'sorrowful', 'glorious'] as const)('%s: every word is said, by the same voices in both languages', (mysteryType) => {
+        const words = (text: string) => text.split(/\s+/).filter(Boolean).join(' ');
+        const en = openRosaryScript(mysteryType, 'en');
+        const es = openRosaryScript(mysteryType, 'es');
+        expect(en.totalSteps).toBe(LAST + 1);
+        for (let step = 0; step < LAST; step++) {
+            const voices = (language: Language) => (language === 'en' ? en : es).phrases(step).map(({ id, voice }) => `${id} ${voice}`);
+            // The litany has 63 rows in English and 64 in Spanish, which also says "Madre inmaculada"
+            const rows = Math.min(voices('en').length, voices('es').length);
+            if (rows > 2) expect(Math.abs(voices('en').length - voices('es').length)).toBeLessThanOrEqual(2);
+            else expect(voices('es').length, `step ${step}`).toBe(voices('en').length);
+            expect(voices('es').slice(0, rows), `step ${step}`).toEqual(voices('en').slice(0, rows));
+            for (const language of ['en', 'es'] as const) {
+                const engine = new PrayerFlowEngine(mysteryType, language);
+                engine.jumpToStep(step);
+                const { type, text, title } = engine.getCurrentStep();
+                const said = words((language === 'en' ? en : es).phrases(step).map((phrase) => phrase.text).join(' '));
+                if (type === 'litany_of_loreto') expect(said.length).toBeGreaterThan(1000);
+                else if (type === 'decade_announcement') expect(said).toContain(words(`${title}. ${language === 'en' ? 'Reflection' : 'Reflexión'}. ${text}`));
+                else expect(said, `step ${step}`).toBe(words(text));
+            }
+        }
+        const twoVoices = Array.from({ length: LAST }, (_, step) => en.phrases(step)).filter((phrases) => phrases.length === 2);
+        // In each decade the Our Father, ten Hail Marys, the Glory Be and the Fatima prayer; then three Hail Marys and the Hail Holy Queen.
+        expect(twoVoices).toHaveLength(5 * 13 + 4);
+    });
+});
+
+describe('Next, Previous and the end', () => {
+    it('Next at the last prayer finishes without a blessing, and counts', () => {
+        at(LAST - 1);
+        session.open('glorious');
+        session.next();
+        expect(state().status).toBe('complete');
+        expect(player.said).toEqual([]);
+        expect(history()).toHaveLength(1);
+        session.next();
+        expect(state().stepIndex).toBe(LAST);
+    });
+
+    it('leaves the blessing to the screen that follows', () => {
+        at(LAST - 1);
+        session.open('glorious');
+        session.leaveBlessingToScreen(true);
+        session.play();
+        player.end();
+        expect(state().status).toBe('complete');
+        expect(player.said.map(({ id }) => id)).toEqual(['call']);
+        expect(history()).toHaveLength(1);
+    });
+
+    it('Previous stops at the first prayer; opening and pausing store nothing', () => {
+        session.open('glorious');
+        session.previous();
+        session.play();
+        session.pause();
+        expect(state().stepIndex).toBe(0);
+        expect(localStorage.getItem('rosary_prayer_progress_glorious')).toBeNull();
+        session.next();
+        expect(todaysStep('glorious')).toBe(1);
+    });
+});
+
+describe('the place is kept', () => {
+    it('within the litany: it goes on with the interrupted row', () => {
+        const script = openRosaryScript('glorious', 'en');
+        const litany = Array.from({ length: LAST }, (_, step) => step).find((step) => script.phrases(step).length > 50)!;
+        at(litany);
+        session.open('glorious');
+        session.play();
+        for (let phrase = 0; phrase < 21; phrase++) player.end();
+        const interrupted = player.last;
+        expect(interrupted).toMatchObject({ rate: 1, row: 10 });
+        session.pause();
+        session.open('glorious'); // The prayer screen is opened again
+        session.play();
+        expect(player.last).toMatchObject({ id: interrupted.id, text: interrupted.text });
+    });
+
+    it('when something else begins to speak: it waits, and does not go on by itself', () => {
+        session.open('glorious');
+        session.play();
+        player.end();
+        player.lose();
+        const { stepIndex } = state();
+        expect(state().status).toBe('paused');
+        vi.advanceTimersByTime(60_000);
+        expect(state()).toMatchObject({ status: 'paused', stepIndex });
+    });
+
+    it('opening the prayer that is being said changes nothing; another one takes its place', () => {
+        at(20);
+        at(5, 'joyful');
+        session.open('glorious');
+        session.play();
+        const { stops } = player;
+        session.open('glorious');
+        expect(player.stops).toBe(stops);
+        expect(state()).toMatchObject({ status: 'playing', stepIndex: 20 });
+        session.open('joyful');
+        expect(player.isSpeaking).toBe(false);
+        expect(state()).toMatchObject({ prayerId: 'joyful', status: 'idle', stepIndex: 5 });
+    });
+
+    it('a new day begins a new Rosary when it is opened, but one left open overnight goes on', () => {
+        at(40);
+        session.open('glorious');
+        session.play();
+        session.pause();
+        vi.setSystemTime(new Date('2026-12-24T07:00:00'));
+        session.play();
+        expect(state()).toMatchObject({ status: 'playing', stepIndex: 40 });
+        session.pause();
+        session.open('glorious');
+        expect(state().stepIndex).toBe(0);
+    });
+
+    it('after a reset it starts from what is stored now', () => {
+        at(40);
+        session.open('glorious');
+        session.play();
+        localStorage.removeItem('rosary_prayer_progress_glorious');
+        session.reload();
+        expect(state()).toMatchObject({ status: 'idle', stepIndex: 0 });
+        expect(player.isSpeaking).toBe(false);
+    });
+});
+
+describe('the introduction', () => {
+    it('comes before the first prayer', () => {
+        session.open('glorious');
+        session.play({ intro: 'Welcome' });
+        expect(state()).toMatchObject({ status: 'playing', part: 'intro' });
+        expect(player.last.text).toBe('Welcome');
+        player.end();
+        expect(state()).toMatchObject({ part: 'prayers', stepIndex: 0 });
+        expect(player.last.id).toBe('call');
+    });
+
+    it('makes way when the prayer itself is asked for', () => {
+        session.open('glorious');
+        session.play({ intro: 'Welcome' });
+        session.play();
+        expect(state()).toMatchObject({ status: 'playing', part: 'prayers' });
+        expect(player.last.id).toBe('call');
+    });
+});
+
+it('the fruit is announced at every second Hail Mary, and turning it on keeps the place', () => {
+    const script = openRosaryScript('glorious', 'en');
+    const first = Array.from({ length: LAST }, (_, step) => step).find((step) => script.phrases(step)[0].text.startsWith('Hail Mary') && step > 7)!;
+    localStorage.setItem('announce_fruit_in_decades', 'true');
+    const fruits = Array.from({ length: 10 }, (_, bead) => script.phrases(first + bead)[0].id === 'fruit');
+    expect(fruits).toEqual([true, false, true, false, true, false, true, false, true, false]);
+    expect(script.phrases(first)[0].text).toMatch(/^Meditating on /);
+
+    localStorage.removeItem('announce_fruit_in_decades');
+    at(first);
+    session.open('glorious');
+    session.play();
+    player.end();
+    expect(player.last.id).toBe('answer');
+    localStorage.setItem('announce_fruit_in_decades', 'true');
+    session.setLanguage('es');
+    player.end();
+    expect(state().stepIndex).toBe(first + 1);
+});

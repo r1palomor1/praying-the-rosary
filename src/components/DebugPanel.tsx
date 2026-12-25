@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Copy, X, Trash2 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { isSharedPlayer, switchPlayer } from '../engine/engineVersion';
 import './DebugPanel.css';
 
 interface LogEntry {
@@ -66,6 +67,17 @@ export function DebugPanel() {
         <div className="debug-panel">
             <div className="debug-header">
                 <h3>Debug Console</h3>
+                <label className="debug-switch">
+                    <input
+                        type="checkbox"
+                        checked={isSharedPlayer}
+                        onChange={(event) => {
+                            switchPlayer(event.target.checked);
+                            window.location.reload();
+                        }}
+                    />
+                    New prayer player
+                </label>
                 <div className="debug-actions">
                     <button onClick={copyLogs} title="Copy logs">
                         <Copy size={16} />

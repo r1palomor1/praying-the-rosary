@@ -154,19 +154,16 @@ function handlePopState(): void {
 // ─── What the app uses ─────────────────────────────────────────────────────
 
 /** Decides the first screen, once. Called again, for example after an error, it gives the screen that was open. */
-export function startNavigation(firstRules: NavigationRules, needsLanguage: boolean): AppScreen {
+export function startNavigation(firstRules: NavigationRules): AppScreen {
     rules = firstRules;
     if (screens.length > 0) return currentScreen();
-    if (needsLanguage) screens = ['language'];
-    else {
-        const asked = screenInAddress(window.location.hash);
-        const before = browserTrail()?.filter(isScreen) ?? [];
-        // After a reload the way back is still known.
-        const trail = asked && before[before.length - 1] === asked ? before : pathTo(asked ?? 'prayer-selection');
-        const allowed = rules.screenToOpen(trail[trail.length - 1]);
-        const known = trail.indexOf(allowed);
-        screens = known >= 0 ? trail.slice(0, known + 1) : pathTo(allowed);
-    }
+    const asked = screenInAddress(window.location.hash);
+    const before = browserTrail()?.filter(isScreen) ?? [];
+    // After a reload the way back is still known.
+    const trail = asked && before[before.length - 1] === asked ? before : pathTo(asked ?? 'prayer-selection');
+    const allowed = rules.screenToOpen(trail[trail.length - 1]);
+    const known = trail.indexOf(allowed);
+    screens = known >= 0 ? trail.slice(0, known + 1) : pathTo(allowed);
     return currentScreen();
 }
 
@@ -206,11 +203,6 @@ export function goBackTo(screen: AppScreen): void {
 export function finishAt(completion: AppScreen, home: AppScreen): void {
     const index = screens.lastIndexOf(home);
     show([...(index >= 0 ? screens.slice(0, index + 1) : [screens[0], home]), completion]);
-}
-
-/** Leaves the language choice for good. */
-export function startAt(screen: AppScreen): void {
-    show([screen]);
 }
 
 /** Adds a window on top of the screen: Back closes it. Returns what to call when it is closed another way. */

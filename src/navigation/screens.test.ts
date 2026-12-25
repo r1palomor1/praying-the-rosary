@@ -42,10 +42,9 @@ describe('what an address may open', () => {
         expect(screenToOpen(screen, mystery)).toBe(otherwise);
     });
 
-    it('the finished screens and the language choice never open', () => {
+    it('the finished screens never open', () => {
         expect(screenToOpen('complete', 'joyful')).toBe('home');
         expect(screenToOpen('sacred-complete', 'joyful')).toBe('prayer-selection');
-        expect(screenToOpen('language', 'joyful')).toBe('prayer-selection');
         expect(screenToOpen('progress', 'joyful')).toBe('progress');
     });
 });

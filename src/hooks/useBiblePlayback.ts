@@ -127,6 +127,18 @@ export function useBiblePlayback(
     } = useBibleProgress();
 
     const [isPlaying, setIsPlaying] = useState(false);
+
+    // Something else began to speak, or the reading was stopped on another screen
+    useEffect(() => {
+        const handler = (e: Event) => {
+            if ((e as CustomEvent).detail.playing) return;
+            setIsPlaying(false);
+            isPlayingRef.current = false;
+            setCurrentSubtitle(null);
+        };
+        window.addEventListener('bible:playState', handler);
+        return () => window.removeEventListener('bible:playState', handler);
+    }, []);
     const [currentSubtitle, setCurrentSubtitle] = useState<string | null>(null);
     const liturgicalColor = getLiturgicalColorHex(useLiturgicalDay(localISODate(), language).celebrations[0].colour);
 
@@ -405,7 +417,7 @@ export function useBiblePlayback(
                 if (!isPlayingRef.current) return;
                 if (segment.onComplete) segment.onComplete();
                 setTimeout(() => playNext(index + 1), segment.pause || 500);
-            });
+            }, { owner: 'bible', onLost: killBiblePlayback });
         };
 
         playNext(0);
@@ -434,7 +446,7 @@ export function useBiblePlayback(
         isPlayingRef.current = false;
         setCurrentSubtitle(null);
         setIsPlaying(false);
-        stopAudio();
+        stopAudio('bible');
         _activeChapterTitle = null;
         _activeChunkIndex = null;
         window.dispatchEvent(new CustomEvent('bible:playState', { detail: { playing: false } }));

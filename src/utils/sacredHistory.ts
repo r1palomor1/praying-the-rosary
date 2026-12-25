@@ -21,21 +21,20 @@ export function getSacredPrayerHistory(): SacredPrayerCompletion[] {
 }
 
 /**
- * Save a new sacred prayer completion
+ * Save a new sacred prayer completion. To record finished prayers, use `recordSacredCompletion`.
  */
-export function saveSacredCompletion(): void {
+export function saveSacredCompletion(date = localISODate()): void {
     try {
         const history = getSacredPrayerHistory();
-        const today = localISODate();
 
-        // Check if already completed today
+        // Check if already completed that day
         const alreadyCompleted = history.some(
-            completion => completion.date === today
+            completion => completion.date === date
         );
 
         if (!alreadyCompleted) {
             history.push({
-                date: today
+                date
             });
             writeJson(STORAGE_KEY, history);
         }

@@ -47,7 +47,7 @@ export function AIModal({ isOpen, onClose, contextStr = '', topicName = '', sour
             <Sparkles size={20} />
             {language === 'es' ? 'Compañero IA' : 'AI Companion'}
           </h2>
-          <button className="ai-modal-close" onClick={onClose} aria-label="Close">
+          <button className="ai-modal-close" onClick={onClose} aria-label={language === 'es' ? 'Cerrar' : 'Close'}>
             <X size={24} />
           </button>
         </div>

@@ -12,14 +12,14 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 60));
 const back = async () => { window.history.back(); await settle(); };
 const steps = () => (window.history.state as { trail: string[] } | null)?.trail;
 
-async function start(hash = '', needsLanguage = false) {
+async function start(hash = '') {
     vi.resetModules();
     window.history.pushState(null, '', `/${hash}`);
     app = await import('./appHistory');
     shown = [];
     left = [];
     allowed = (asked) => asked;
-    const first = app.startNavigation({ screenToOpen: (asked) => allowed(asked), onLeave: (screen) => left.push(screen) }, needsLanguage);
+    const first = app.startNavigation({ screenToOpen: (asked) => allowed(asked), onLeave: (screen) => left.push(screen) });
     disconnect = app.connectNavigation((screen) => shown.push(screen));
     await settle();
     return first;
@@ -77,11 +77,9 @@ describe('the browser history follows the app', () => {
         expect(steps()).toEqual(['prayer-selection', 'home']);
     });
 
-    it('the language choice is not in the way back', async () => {
+    it('the address of the former language page opens the first screen', async () => {
         disconnect();
-        expect(await start('#/progress', true)).toBe('language');
-        app.startAt('prayer-selection');
-        await settle();
+        expect(await start('#/language')).toBe('prayer-selection');
         expect(steps()).toEqual(['prayer-selection']);
     });
 });

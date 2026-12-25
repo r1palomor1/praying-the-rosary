@@ -1,30 +1,61 @@
-import { useState, useEffect, useRef, lazy, Suspense } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, lazy, Suspense } from 'react';
 import { useApp } from '../context/AppContext';
+import { usePrayerSession, useSessionState } from '../context/prayerSessionContext';
 import { useToast } from '../context/ToastContext';
-import { SettingsModalV2 as SettingsModal } from './settings/SettingsModalV2';
-import { LearnMoreModal, type EducationalContent } from './LearnMoreModal';
-import { PrayerFlowEngine } from '../utils/prayerFlowEngine';
-import { sanitizeTextForSpeech } from '../utils/textSanitizer';
-import type { MysteryType } from '../utils/prayerFlowEngine';
-import { savePrayerProgress, loadPrayerProgress, hasValidPrayerProgress } from '../utils/storage';
-import { wakeLockManager } from '../utils/wakeLock';
-import educationalDataEs from '../data/es-rosary-educational-content.json';
 import educationalDataEn from '../data/en-rosary-educational-content.json';
-import { HighlightErrorBoundary } from './HighlightErrorBoundary';
+import educationalDataEs from '../data/es-rosary-educational-content.json';
+import { litanyRows } from '../engine/rosaryScript';
+import { useSpokenSentence } from '../hooks/useSpokenSentence';
+import { useBackToClose } from '../navigation/useBack';
+import type { Language, MysterySetType } from '../types';
 import { isDebugMode } from '../utils/debugMode';
-
-// NEW: Import shared components and view components
+import { PrayerFlowEngine, type PrayerStep } from '../utils/prayerFlowEngine';
+import { getSentences } from '../utils/sentences';
+import { CinematicMysteryView } from './CinematicMysteryView';
+import { ClassicMysteryView } from './ClassicMysteryView';
+import { HighlightErrorBoundary } from './HighlightErrorBoundary';
+import { LearnMoreModal, type EducationalContent } from './LearnMoreModal';
+import { SettingsModalV2 as SettingsModal } from './settings/SettingsModalV2';
 import { MysteryHeader } from './shared/MysteryHeader';
 import { MysteryNavigation } from './shared/MysteryNavigation';
 import { ProgressBar } from './shared/ProgressBar';
-import { ClassicMysteryView } from './ClassicMysteryView';
-import { CinematicMysteryView } from './CinematicMysteryView';
-
 import './MysteryScreen.css';
 import './MysteryBottomNav.css';
-import { useBackToClose, useBeforeLeaving } from '../navigation/useBack';
 
 const DebugOpacitySlider = lazy(() => import('./DebugOpacitySlider').then(({ DebugOpacitySlider }) => ({ default: DebugOpacitySlider })));
+
+type DecadeInfo = ReturnType<PrayerFlowEngine['getCurrentDecadeInfo']>;
+
+const MYSTERY_COLORS: Record<MysterySetType, string> = {
+    joyful: '#3B5B8C',
+    luminous: '#6E4A8D',
+    sorrowful: '#8B2A3D',
+    glorious: '#C5A059',
+};
+
+const MYSTERY_NAMES: Record<Language, Record<MysterySetType, string>> = {
+    en: { joyful: 'Joyful Mysteries', luminous: 'Luminous Mysteries', sorrowful: 'Sorrowful Mysteries', glorious: 'Glorious Mysteries' },
+    es: { joyful: 'Misterios Gozosos', luminous: 'Misterios Luminosos', sorrowful: 'Misterios Dolorosos', glorious: 'Misterios Gloriosos' },
+};
+
+const ORDINALS: Record<Language, string[]> = {
+    en: ['First', 'Second', 'Third', 'Fourth', 'Fifth'],
+    es: ['Primer', 'Segundo', 'Tercer', 'Cuarto', 'Quinto'],
+};
+
+/** What the "learn more" window shows: this mystery, or the Rosary itself. */
+function educationalContentFor(mysteryType: MysterySetType, decade: DecadeInfo, language: Language): EducationalContent | null {
+    const data = language === 'es' ? educationalDataEs : educationalDataEn;
+    if (!decade) return data.global_intro as EducationalContent;
+    const mystery = data.mysteries.find((item) => item.mystery_name === MYSTERY_NAMES[language][mysteryType] && item.mystery_number === decade.number);
+    return (mystery as EducationalContent | undefined) ?? null;
+}
+
+function decadeTitle(step: PrayerStep, decade: DecadeInfo, language: Language): string | undefined {
+    if (step.type === 'decade_announcement') return step.title;
+    if (!decade) return undefined;
+    return `${ORDINALS[language][decade.number - 1]} ${language === 'es' ? 'Misterio' : 'Mystery'}: ${decade.title}`;
+}
 
 interface MysteryScreenProps {
     onComplete: () => void;
@@ -32,22 +63,24 @@ interface MysteryScreenProps {
     startWithContinuous?: boolean;
 }
 
+/** Shows and controls the prayer session. The audio itself goes on when this screen is left. */
 export function MysteryScreen({ onComplete, onBack, startWithContinuous = false }: MysteryScreenProps) {
-    const {
-        language,
-        currentMysterySet,
-        isPlaying,
-        playAudio,
-        stopAudio,
-        mysteryLayout,
-        setMysteryLayout
-    } = useApp();
+    const { language, currentMysterySet, mysteryLayout, setMysteryLayout } = useApp();
     const { showToast } = useToast();
+    const session = usePrayerSession();
+    const { prayerId, stepIndex, status, phraseIndex, part } = useSessionState();
+    const isReady = prayerId === currentMysterySet;
+    const isPlaying = isReady && status === 'playing';
+    const isFinished = isReady && status === 'complete';
+    const isSpeaking = isPlaying && part === 'prayers';
+    const phrase = session.phrase;
+
     const [showSettings, setShowSettings] = useState(false);
     useBackToClose(showSettings, () => setShowSettings(false));
     const [showLearnMore, setShowLearnMore] = useState(false);
     const [userWantsTextHidden, setUserWantsTextHidden] = useState(false);
-    const [showPrayerText, setShowPrayerText] = useState(true);
+    const showPrayerText = !userWantsTextHidden;
+    const contentRef = useRef<HTMLDivElement>(null);
 
     // How dark the picture is while the text is hidden. Someone may have changed it with the slider that used to be here.
     const [debugBaseOpacity, setDebugBaseOpacity] = useState(() => {
@@ -59,34 +92,35 @@ export function MysteryScreen({ onComplete, onBack, startWithContinuous = false 
         return saved ? parseFloat(saved) : 0;  // Default to 0% for text-hidden state
     });
 
-    // Fruit announcement during decades
-    const [announceFruitDuringDecades, setAnnounceFruitDuringDecades] = useState(() => {
-        const saved = localStorage.getItem('announce_fruit_in_decades');
-        return saved === 'true'; // Defaults to false (OFF) if not set
-    });
-
-    const [flowEngine] = useState(() => {
-        const engine = new PrayerFlowEngine(currentMysterySet as MysteryType, language);
-        const savedProgress = loadPrayerProgress(currentMysterySet);
-        if (savedProgress && hasValidPrayerProgress(currentMysterySet) && savedProgress.mysteryType === currentMysterySet) {
-            if (savedProgress.currentStepIndex >= engine.getTotalSteps() - 1) {
-                setTimeout(() => onComplete(), 0);
-            } else {
-                engine.jumpToStep(savedProgress.currentStepIndex);
-            }
-        }
+    // The prayer on screen, in the present language
+    const flowEngine = useMemo(() => {
+        const engine = new PrayerFlowEngine(currentMysterySet, language);
+        engine.jumpToStep(stepIndex);
         return engine;
-    });
+    }, [currentMysterySet, language, stepIndex]);
+    const step = flowEngine.getCurrentStep();
+    const decadeInfo = flowEngine.getCurrentDecadeInfo();
+    const educationalContent = educationalContentFor(currentMysterySet, decadeInfo, language);
 
-    const [currentStep, setCurrentStep] = useState(flowEngine.getCurrentStep());
-    const [continuousMode, setContinuousMode] = useState(isPlaying);
-    const audioEndedRef = useRef(false);
-    const contentRef = useRef<HTMLDivElement>(null);
+    // Before the first picture is drawn. A Rosary that is already being said here simply goes on.
+    useLayoutEffect(() => session.open(currentMysterySet), [session, currentMysterySet]);
 
-    // Handle text visibility
+    // The completion screen comes next, and speaks itself
     useEffect(() => {
-        setShowPrayerText(!userWantsTextHidden);
-    }, [userWantsTextHidden]);
+        session.leaveBlessingToScreen(true);
+        return () => session.leaveBlessingToScreen(false);
+    }, [session]);
+
+    const onCompleteRef = useRef(onComplete);
+    useEffect(() => { onCompleteRef.current = onComplete; });
+    useEffect(() => { if (isFinished) onCompleteRef.current(); }, [isFinished]);
+
+    // The voice stops when the phone is locked or another app is opened from here
+    useEffect(() => {
+        const pauseWhenHidden = () => { if (document.hidden) session.pause(); };
+        document.addEventListener('visibilitychange', pauseWhenHidden);
+        return () => document.removeEventListener('visibilitychange', pauseWhenHidden);
+    }, [session]);
 
     // Dynamically match nav width to cinematic image width
     useEffect(() => {
@@ -138,20 +172,14 @@ export function MysteryScreen({ onComplete, onBack, startWithContinuous = false 
                 cinematicImage.removeEventListener('load', updateNavWidth);
             }
         };
-    }, [mysteryLayout, currentStep]);
+    }, [mysteryLayout, stepIndex, isReady]);
 
-    // Sync continuous mode
-    useEffect(() => {
-        if (isPlaying && !continuousMode) {
-            setContinuousMode(true);
-            audioEndedRef.current = true;
-        }
-    }, []);
-
-    // Scroll to top when step changes
+    // A new prayer is shown from its beginning
     useEffect(() => {
         window.scrollTo({ top: 0, behavior: 'smooth' });
-    }, [currentStep]);
+        const timer = setTimeout(() => contentRef.current?.scrollTo({ top: 0, behavior: 'smooth' }), 100);
+        return () => clearTimeout(timer);
+    }, [stepIndex]);
 
     // Dynamic scrolling in cinematic mode
     useEffect(() => {
@@ -183,31 +211,40 @@ export function MysteryScreen({ onComplete, onBack, startWithContinuous = false 
         } else {
             document.body.style.overflowY = 'auto';
         }
-    }, [currentStep, mysteryLayout]);
+    }, [stepIndex, mysteryLayout]);
 
-    // Audio Highlighting Logic
-    const [highlightIndex, setHighlightIndex] = useState(-1);
-    const [highlightingEnabled, setHighlightingEnabled] = useState(false);
+    // ─── What is being said ────────────────────────────────────────────────
+
     const [userDisabledHighlighting, setUserDisabledHighlighting] = useState(() => {
         try {
             const saved = localStorage.getItem('rosary_highlight_preference');
             return saved ? JSON.parse(saved) : false;
-        } catch (e) {
+        } catch {
             return false;
         }
     });
+    const [highlightingEnabled, setHighlightingEnabled] = useState(() => !userDisabledHighlighting && (session.isPlaying || startWithContinuous));
+    useEffect(() => {
+        localStorage.setItem('rosary_highlight_preference', JSON.stringify(userDisabledHighlighting));
+    }, [userDisabledHighlighting]);
 
-    // Litany-specific highlighting: track which invocation row is being spoken
-    const [spokenIndex, setSpokenIndex] = useState(-1);
-    // Litany progressive reveal: track which rows have been revealed
-    const [revealedRows, setRevealedRows] = useState<number[]>([]);
-    // Litany resume: track last played row to resume from that position
-    const lastLitanyRowRef = useRef<number>(-1);
+    const spokenBefore = step.type === 'decade_announcement' ? `${step.title} ${language === 'es' ? 'Reflexión' : 'Reflection'}` : '';
+    const spokenSentence = useSpokenSentence(isSpeaking, `${stepIndex}/${phraseIndex}`, step.text, phrase, spokenBefore);
 
-    const getSentences = (text: string) => {
-        if (!text) return [];
-        return text.match(/[^.!?:]+([.!?:]+|\s*$)/g) || [text];
-    };
+    // The litany appears row by row while it is said. Someone who prays it without audio sees all of it.
+    const [hasSpoken, setHasSpoken] = useState(session.isPlaying);
+    useEffect(() => session.subscribe(() => { if (session.isPlaying) setHasSpoken(true); }), [session]);
+    const spokenRow = isSpeaking ? phrase?.row ?? -1 : -1;
+    const isPartlySaid = isSpeaking || (hasSpoken && phraseIndex > 0);
+    const rowsToShow = isPartlySaid ? (phrase?.row ?? -1) + 1 : litanyRows(step).length;
+    const revealedRows = Array.from({ length: rowsToShow }, (_, row) => row);
+    useEffect(() => {
+        if (spokenRow < 0) return;
+        const timer = setTimeout(() => {
+            document.querySelectorAll('.litany-row-new')[spokenRow]?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }, 100);
+        return () => clearTimeout(timer);
+    }, [spokenRow]);
 
     const renderTextWithHighlighting = (text: string, sentenceOffset: number = 0) => {
         if (!text) return text;
@@ -217,7 +254,7 @@ export function MysteryScreen({ onComplete, onBack, startWithContinuous = false 
             const sentences = getSentences(text);
             if (sentences && sentences.length > 0) {
                 return sentences.map((sentence, idx) => (
-                    <span key={idx} className={(idx + sentenceOffset) === highlightIndex ? "highlighted-sentence" : ""}>
+                    <span key={idx} className={(idx + sentenceOffset) === spokenSentence ? "highlighted-sentence" : ""}>
                         {sentence}
                     </span>
                 ));
@@ -228,451 +265,32 @@ export function MysteryScreen({ onComplete, onBack, startWithContinuous = false 
         return text;
     };
 
-    // Reset highlight when step changes
-    useEffect(() => {
-        setHighlightIndex(-1);
-        setSpokenIndex(-1);
-        lastLitanyRowRef.current = -1; // Reset resume position on step change
+    // ─── What the person does ──────────────────────────────────────────────
 
-        // If litany step loads without audio, show all rows immediately
-        if (currentStep.type === 'litany_of_loreto' && !isPlaying && currentStep.litanyData) {
-            const data = currentStep.litanyData;
-            const totalRows = data.initial_petitions.length +
-                data.trinity_invocations.length +
-                data.mary_invocations.length +
-                data.agnus_dei.length;
-            setRevealedRows(Array.from({ length: totalRows }, (_, i) => i));
-        } else {
-            setRevealedRows([]);
-        }
-    }, [currentStep]);
-
-    // Save highlighting preference
-    useEffect(() => {
-        localStorage.setItem('rosary_highlight_preference', JSON.stringify(userDisabledHighlighting));
-    }, [userDisabledHighlighting]);
-
-    // Track audio boundary events for highlighting
-    useEffect(() => {
-        if (!isPlaying) {
-            setHighlightIndex(-1);
-            setSpokenIndex(-1);
-            return;
-        }
-
-        // When audio starts on litany, reveal all rows up to resume position
-        if (currentStep.type === 'litany_of_loreto') {
-            // If resuming from a saved position, pre-reveal all prior rows
-            if (lastLitanyRowRef.current >= 0) {
-                setRevealedRows(Array.from({ length: lastLitanyRowRef.current }, (_, i) => i));
-            } else {
-                setRevealedRows([]);
-            }
-            return;
-        }
-
-        const text = currentStep.text || '';
-        const sanitizedText = sanitizeTextForSpeech(text);
-        const sentences = getSentences(sanitizedText);
-        const wordsPerSecond = 3.0 * 0.85;
-        const timeouts: number[] = [];
-        let cumulativeTime = 0;
-
-        if (currentStep.type === 'decade_announcement') {
-            const reflectionLabel = language === 'es' ? 'Reflexión' : 'Reflection';
-            const titleWords = (currentStep.title || '').trim().split(/\s+/).length;
-            const labelWords = reflectionLabel.split(/\s+/).length;
-            const initialDelay = ((titleWords + labelWords) / wordsPerSecond) * 1000;
-            cumulativeTime = initialDelay;
-        }
-
-        sentences.forEach((sentence, index) => {
-            const words = sentence.trim().split(/\s+/).length;
-            const duration = (words / wordsPerSecond) * 1000;
-            const timeout = setTimeout(() => {
-                setHighlightIndex(index);
-            }, cumulativeTime);
-            timeouts.push(timeout);
-            cumulativeTime += duration;
-        });
-
-        return () => {
-            timeouts.forEach(t => clearTimeout(t));
-        };
-    }, [currentStep, isPlaying]);
-
-    // Cleanup: Release wake lock
-    useEffect(() => {
-        return () => {
-            wakeLockManager.release();
-        };
-    }, []);
-
-    // Stop continuous mode when page hidden
-    useEffect(() => {
-        const handleVisibilityChange = () => {
-            if (document.hidden && continuousMode) {
-                setContinuousMode(false);
-                continuousModeRef.current = false;
-                playbackIdRef.current++;
-                stopAudio();
-            }
-        };
-        document.addEventListener('visibilitychange', handleVisibilityChange);
-        return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
-    }, [continuousMode, stopAudio]);
-
-    // Update language
-    useEffect(() => {
-        flowEngine.setLanguage(language);
-        setCurrentStep(flowEngine.getCurrentStep());
-    }, [language, flowEngine]);
-
-    // Scroll to top when step changes
-    useEffect(() => {
-        const timer = setTimeout(() => {
-            if (contentRef.current) {
-                contentRef.current.scrollTo({ top: 0, behavior: 'smooth' });
-            }
-        }, 100);
-        return () => clearTimeout(timer);
-    }, [currentStep]);
-
-    // Save progress, once the person has done something. Opening the screen must not change what is stored.
-    const hasActedRef = useRef(false);
-    useEffect(() => {
-        if (!hasActedRef.current) return;
-        const progress = {
-            mysteryType: currentMysterySet,
-            currentStepIndex: flowEngine.getCurrentStepNumber() - 1,
-            language
-        };
-        savePrayerProgress(progress);
-    }, [currentStep, currentMysterySet, language, flowEngine]);
-
-
-
-    // Get current educational data
-    const currentData = language === 'es' ? educationalDataEs : educationalDataEn;
-
-    const getCurrentEducationalContent = (): EducationalContent | null => {
-        const decadeInfo = flowEngine.getCurrentDecadeInfo();
-        const mysteryNameMap: Record<string, Record<string, string>> = {
-            'es': {
-                'joyful': 'Misterios Gozosos',
-                'luminous': 'Misterios Luminosos',
-                'sorrowful': 'Misterios Dolorosos',
-                'glorious': 'Misterios Gloriosos'
-            },
-            'en': {
-                'joyful': 'Joyful Mysteries',
-                'luminous': 'Luminous Mysteries',
-                'sorrowful': 'Sorrowful Mysteries',
-                'glorious': 'Glorious Mysteries'
-            }
-        };
-
-        if (decadeInfo) {
-            const targetName = mysteryNameMap[language]?.[currentMysterySet];
-            if (!targetName) return null;
-            const data = currentData.mysteries.find((item: any) =>
-                item.mystery_name === targetName &&
-                item.mystery_number === decadeInfo.number
-            );
-            return (data as EducationalContent) || null;
-        }
-        return currentData.global_intro as EducationalContent;
+    const startAudio = () => {
+        showToast(language === 'es' ? 'Modo continuo activado' : 'Continuous mode enabled', 'success');
+        session.play();
     };
 
-    const currentEducationalData = getCurrentEducationalContent();
-    const hasEducationalContent = !!currentEducationalData;
-
-    // Scroll window to show active row as it fades in
-    const scrollToActiveRow = (rowIndex: number) => {
-        setTimeout(() => {
-            const rows = document.querySelectorAll('.litany-row-new');
-            const targetRow = rows[rowIndex] as HTMLElement;
-
-            if (targetRow) {
-                targetRow.scrollIntoView({
-                    behavior: 'smooth',
-                    block: 'center'
-                });
-            }
-        }, 100);
-    };
-
-    const getAudioSegments = (step: any): { text: string; gender: 'female' | 'male' }[] => {
-        const createSegments = (call: string, response: string) => [
-            { text: call, gender: 'female' as const },
-            { text: response, gender: 'male' as const }
-        ];
-
-        if (step.type === 'decade_announcement') {
-            const decadeInfo = flowEngine.getCurrentDecadeInfo();
-            const reflectionLabel = language === 'es' ? 'Reflexión' : 'Reflection';
-            let text = `${step.title}. ${reflectionLabel}. ${step.text}`;
-            if (decadeInfo) {
-                if (decadeInfo.fruit) {
-                    const fruitLabel = language === 'es' ? 'Fruto del misterio: ' : 'Fruit of the mystery: ';
-                    text += `. ${fruitLabel}${decadeInfo.fruit}`;
-                }
-                if (decadeInfo.scripture) {
-                    const scriptureLabel = language === 'es' ? 'Lectura: ' : 'Scripture: ';
-                    text += `. ${scriptureLabel}${decadeInfo.scripture.text}`;
-                }
-            }
-            return [{ text, gender: 'female' }];
-        }
-
-        if (step.type === 'litany_of_loreto' && step.litanyData) {
-            const data = step.litanyData;
-            const segments: { text: string; gender: 'female' | 'male'; rate?: number; postPause?: number; onStart?: () => void }[] = [];
-            let rowIndex = 0;
-
-            // Determine where to start (resume from last position or start fresh)
-            const startFromRow = lastLitanyRowRef.current >= 0 ? lastLitanyRowRef.current : 0;
-
-            // Helper to add segments for a row if it should be included
-            const addRowSegments = (item: any, currentRow: number, isInitialPetition: boolean = false) => {
-                if (currentRow < startFromRow) return; // Skip already played rows
-
-                segments.push({
-                    text: item.call,
-                    gender: 'female',
-                    rate: 1.0,
-                    postPause: isInitialPetition ? 200 : undefined,
-                    onStart: () => {
-                        setRevealedRows(prev => [...prev, currentRow]);
-                        setSpokenIndex(currentRow);
-                        lastLitanyRowRef.current = currentRow; // Track for resume
-                        scrollToActiveRow(currentRow);
-                    }
-                });
-                segments.push({ text: item.response, gender: 'male', rate: 1.0 });
-            };
-
-            // Initial petitions
-            [...data.initial_petitions].forEach((item: any) => {
-                addRowSegments(item, rowIndex++, true);
-            });
-
-            // Trinity, Mary, and Agnus Dei
-            [...data.trinity_invocations, ...data.mary_invocations, ...data.agnus_dei].forEach((item: any) => {
-                addRowSegments(item, rowIndex++);
-            });
-
-            return segments;
-        }
-
-        if (step.type === 'final_hail_mary_intro') {
-            const parts = step.text.split('\n\n');
-            if (parts.length > 1) {
-                return createSegments(parts[0], parts[1]);
-            }
-            return [{ text: step.text, gender: 'female' }];
-        }
-
-        const text = step.text;
-        if (step.title.includes('Our Father') || step.title.includes('Padre Nuestro')) {
-            const splitPhrase = language === 'es' ? 'Danos hoy' : 'Give us this day';
-            const parts = text.split(splitPhrase);
-            if (parts.length > 1) {
-                return createSegments(parts[0], splitPhrase + parts.slice(1).join(splitPhrase));
-            }
-        }
-        if (step.title.includes('Hail Mary') || step.title.includes('Ave María')) {
-            const splitPhrase = language === 'es' ? 'Santa María' : 'Holy Mary';
-            const parts = text.split(splitPhrase);
-            if (parts.length > 1) {
-                const segments = createSegments(parts[0], splitPhrase + parts.slice(1).join(splitPhrase));
-
-                // Check localStorage in real-time (not React state) so toggles mid-prayer take effect immediately
-                // Check if we should announce fruit (every other Hail Mary: 1, 3, 5, 7, 9)
-                // NOTE: To announce on ALL 10 Hail Marys, remove the "step.hailMaryNumber % 2 === 1" condition
-                const isEnabled = localStorage.getItem('announce_fruit_in_decades') === 'true';
-                if (isEnabled && step.hailMaryNumber && step.hailMaryNumber % 2 === 1) {
-                    // Get the CURRENT decade's info (not the captured one from parent scope)
-                    const currentDecadeInfo = flowEngine.getCurrentDecadeInfo();
-                    if (currentDecadeInfo?.fruit) {
-                        // Use "Meditating on" instead of "Fruit:" to avoid confusion with "fruit of thy womb"
-                        const prefix = language === 'es' ? 'Meditando en' : 'Meditating on';
-                        const fruitAnnouncement = {
-                            text: `${prefix} ${currentDecadeInfo.fruit}`,
-                            gender: 'female' as const
-                        };
-                        return [fruitAnnouncement, ...segments];
-                    }
-                }
-
-                return segments;
-            }
-        }
-        if (step.title.includes('Glory Be') || step.title.includes('Gloria')) {
-            const splitPhrase = language === 'es' ? 'Como era' : 'As it was';
-            const parts = text.split(splitPhrase);
-            if (parts.length > 1) {
-                return createSegments(parts[0], splitPhrase + parts.slice(1).join(splitPhrase));
-            }
-        }
-        if (step.title.includes('O My Jesus') || step.title.includes('Oh Jesús Mío')) {
-            const splitPhrase = language === 'es' ? 'lleva al cielo' : 'and lead all souls';
-            const parts = text.split(splitPhrase);
-            if (parts.length > 1) {
-                return createSegments(parts[0], splitPhrase + parts.slice(1).join(splitPhrase));
-            }
-        }
-        if (step.title.includes('Hail Holy Queen') || step.title.includes('La Salve')) {
-            const splitPhrase = language === 'es' ? 'Ea, pues' : 'Turn then';
-            const parts = text.split(splitPhrase);
-            if (parts.length > 1) {
-                return createSegments(parts[0], splitPhrase + parts.slice(1).join(splitPhrase));
-            }
-        }
-        return [{ text: step.text, gender: 'female' }];
-    };
-
-    const continuousModeRef = useRef(continuousMode);
-    useEffect(() => {
-        continuousModeRef.current = continuousMode;
-        return () => {
-            continuousModeRef.current = false;
-        };
-    }, [continuousMode]);
-
-    const playbackIdRef = useRef(0);
-
-    const playSequence = (step: any) => {
-        if (!continuousModeRef.current) return;
-        const currentPlaybackId = playbackIdRef.current;
-        playAudio(getAudioSegments(step), () => {
-            if (playbackIdRef.current !== currentPlaybackId) return;
-            if (!continuousModeRef.current) return;
-            const nextStep = flowEngine.getNextStep();
-            if (nextStep) {
-                setCurrentStep(nextStep);
-                if (nextStep.type === 'complete') {
-                    setContinuousMode(false);
-                    const progress = {
-                        mysteryType: currentMysterySet,
-                        currentStepIndex: flowEngine.getCurrentStepNumber() - 1,
-                        language
-                    };
-                    savePrayerProgress(progress);
-                    onComplete();
-                } else {
-                    setTimeout(() => {
-                        playSequence(nextStep);
-                    }, 500);
-                }
-            } else {
-                setContinuousMode(false);
-            }
-        });
-    };
-
-    const handleNext = () => {
-        hasActedRef.current = true;
-        setContinuousMode(false);
-        continuousModeRef.current = false;
-        stopAudio();
-        const nextStep = flowEngine.getNextStep();
-        if (nextStep) {
-            setCurrentStep(nextStep);
-            if (nextStep.type === 'complete') {
-                const progress = {
-                    mysteryType: currentMysterySet,
-                    currentStepIndex: flowEngine.getCurrentStepNumber() - 1,
-                    language
-                };
-                savePrayerProgress(progress);
-                onComplete();
-            }
-        }
-    };
-
-    const handlePrevious = () => {
-        hasActedRef.current = true;
-        setContinuousMode(false);
-        continuousModeRef.current = false;
-        stopAudio();
-        const prevStep = flowEngine.getPreviousStep();
-        if (prevStep) {
-            setCurrentStep(prevStep);
-        }
-    };
-
-    // Intentional back: stop audio cleanly before navigating
-    const stopPraying = () => {
-        setContinuousMode(false);
-        continuousModeRef.current = false;
-        playbackIdRef.current++;
-        stopAudio();
-    };
-    useBeforeLeaving(stopPraying);
-
-    const handleBack = () => {
-        stopPraying();
-        onBack();
-    };
-
-    const handleToggleContinuous = () => {
-        if (continuousMode) {
-            setContinuousMode(false);
-            continuousModeRef.current = false;
-            playbackIdRef.current++;
-            stopAudio();
-            wakeLockManager.release();
+    const handleToggleAudio = () => {
+        if (isPlaying) {
+            session.pause();
             showToast(language === 'es' ? 'Audio detenido' : 'Audio stopped', 'info');
         } else {
-            hasActedRef.current = true;
-            showToast(language === 'es' ? 'Modo continuo activado' : 'Continuous mode enabled', 'success');
-            setContinuousMode(true);
-            continuousModeRef.current = true;
-            if (!userDisabledHighlighting) {
-                setHighlightingEnabled(true);
-            }
-            wakeLockManager.request().then(_wakeLockAcquired => {
-                // Lock acquired or failed
-            });
-            playSequence(currentStep);
+            if (!userDisabledHighlighting) setHighlightingEnabled(true);
+            startAudio();
         }
     };
 
-    // Auto-start continuous mode
+    // Opened by a play button. An introduction that is still being said makes way for the first prayer.
+    const startRef = useRef(startWithContinuous ? startAudio : null);
     useEffect(() => {
-        if (startWithContinuous && !continuousMode) {
-            handleToggleContinuous();
-        }
-    }, [startWithContinuous]);
+        startRef.current?.();
+        startRef.current = null;
+    }, []);
 
-    // Get decade info for current step
-    const decadeInfo = flowEngine.getCurrentDecadeInfo();
-
-    // Get current decade title for header
-    const getCurrentDecadeTitle = () => {
-        if (currentStep.type === 'decade_announcement') {
-            return currentStep.title;
-        }
-        const decadeInfo = flowEngine.getCurrentDecadeInfo();
-        if (decadeInfo) {
-            const getSpelledOrdinal = (num: number) => {
-                const ordinals = language === 'es'
-                    ? ['Primer', 'Segundo', 'Tercer', 'Cuarto', 'Quinto']
-                    : ['First', 'Second', 'Third', 'Fourth', 'Fifth'];
-                return ordinals[num - 1] || `${num}th`;
-            };
-            const mysteryWord = language === 'es' ? 'Misterio' : 'Mystery';
-            return `${getSpelledOrdinal(decadeInfo.number)} ${mysteryWord}: ${decadeInfo.title}`;
-        }
-        return undefined;
-    };
-
-    // Bead counter info (currently unused but kept for future use)
-    // const beadCount = currentStep.type === 'decade_hail_mary' && currentStep.hailMaryNumber ? 10 : 0;
-    // const currentBead = currentStep.hailMaryNumber || 0;
-
-    // Handler for fruit announcement toggle
+    // Fruit announcement during decades. The voice reads the setting again at every prayer.
+    const [announceFruitDuringDecades, setAnnounceFruitDuringDecades] = useState(() => localStorage.getItem('announce_fruit_in_decades') === 'true');
     const handleAnnounceFruitToggle = (enabled: boolean) => {
         setAnnounceFruitDuringDecades(enabled);
         localStorage.setItem('announce_fruit_in_decades', enabled.toString());
@@ -693,24 +311,18 @@ export function MysteryScreen({ onComplete, onBack, startWithContinuous = false 
         }
     };
 
-    // Mystery color map for progress bar
-    const mysteryColors: Record<string, string> = {
-        joyful: '#3B5B8C',
-        luminous: '#6E4A8D',
-        sorrowful: '#8B2A3D',
-        glorious: '#C5A059',
-    };
+    if (!isReady) return null;
 
     /** The prayer in the chosen layout. `renderText` adds the highlighting. */
     const renderPrayer = (renderText: typeof renderTextWithHighlighting) => mysteryLayout === 'cinematic' ? (
         <CinematicMysteryView
-            currentStep={currentStep}
+            currentStep={step}
             decadeInfo={decadeInfo}
             showPrayerText={showPrayerText}
             language={language}
             renderTextWithHighlighting={renderText}
             getSentences={getSentences}
-            spokenIndex={spokenIndex}
+            spokenIndex={spokenRow}
             revealedRows={revealedRows}
             announceFruitDuringDecades={announceFruitDuringDecades}
             onAnnounceFruitToggle={handleAnnounceFruitToggle}
@@ -718,13 +330,13 @@ export function MysteryScreen({ onComplete, onBack, startWithContinuous = false 
     ) : (
         <div className="mystery-screen-content" ref={contentRef}>
             <ClassicMysteryView
-                currentStep={currentStep}
+                currentStep={step}
                 decadeInfo={decadeInfo}
                 userWantsTextHidden={userWantsTextHidden}
                 language={language}
                 renderTextWithHighlighting={renderText}
                 getSentences={getSentences}
-                spokenIndex={spokenIndex}
+                spokenIndex={spokenRow}
                 revealedRows={revealedRows}
                 announceFruitDuringDecades={announceFruitDuringDecades}
                 onAnnounceFruitToggle={handleAnnounceFruitToggle}
@@ -734,14 +346,13 @@ export function MysteryScreen({ onComplete, onBack, startWithContinuous = false 
 
     return (
         <div className={`mystery-screen-container ${!showPrayerText ? 'prayer-text-hidden' : ''}`}>
-            {/* NEW: Use shared MysteryHeader component */}
             <MysteryHeader
                 mysteryLayout={mysteryLayout}
-                currentStepType={currentStep.type}
+                currentStepType={step.type}
                 userWantsTextHidden={userWantsTextHidden}
                 setUserWantsTextHidden={setUserWantsTextHidden}
-                onAudioToggle={handleToggleContinuous}
-                isAudioPlaying={continuousMode || isPlaying}
+                onAudioToggle={handleToggleAudio}
+                isAudioPlaying={isPlaying}
                 onSettingsClick={() => setShowSettings(true)}
                 onLayoutToggle={() => {
                     const newLayout = mysteryLayout === 'classic' ? 'cinematic' : 'classic';
@@ -754,28 +365,26 @@ export function MysteryScreen({ onComplete, onBack, startWithContinuous = false 
                 setUserDisabledHighlighting={setUserDisabledHighlighting}
                 setHighlightingEnabled={setHighlightingEnabled}
                 mysteryName={flowEngine.getMysteryName()}
-                currentDecadeTitle={getCurrentDecadeTitle()}
+                currentDecadeTitle={decadeTitle(step, decadeInfo, language)}
                 progress={flowEngine.getProgress()}
             />
 
-            {/* NEW: Use shared ProgressBar component with mystery color */}
-            <ProgressBar progress={flowEngine.getProgress()} color={mysteryColors[currentMysterySet as string]} />
+            <ProgressBar progress={flowEngine.getProgress()} color={MYSTERY_COLORS[currentMysterySet]} />
 
             <HighlightErrorBoundary fallback={renderPrayer((text) => text)}>
                 {renderPrayer(renderTextWithHighlighting)}
             </HighlightErrorBoundary>
 
-            {/* NEW: Use shared MysteryNavigation component */}
             <MysteryNavigation
-                onHome={handleBack}
-                onPrevious={handlePrevious}
-                onNext={handleNext}
+                onHome={onBack}
+                onPrevious={() => session.previous()}
+                onNext={() => session.next()}
                 onLearnMore={() => setShowLearnMore(true)}
-                onToggleAudio={handleToggleContinuous}
+                onToggleAudio={handleToggleAudio}
                 isFirstStep={flowEngine.isFirstStep()}
                 isLastStep={flowEngine.isLastStep()}
-                hasEducationalContent={hasEducationalContent}
-                isPlaying={continuousMode || isPlaying}
+                hasEducationalContent={educationalContent !== null}
+                isPlaying={isPlaying}
                 language={language}
                 mysteryType={currentMysterySet}
             />
@@ -791,7 +400,7 @@ export function MysteryScreen({ onComplete, onBack, startWithContinuous = false 
             <LearnMoreModal
                 isOpen={showLearnMore}
                 onClose={() => setShowLearnMore(false)}
-                data={currentEducationalData}
+                data={educationalContent}
                 language={language}
             />
 

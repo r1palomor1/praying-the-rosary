@@ -5,8 +5,8 @@ import { TODAY, expect, heavyUser, openRosaryHome, settingsWindow, startWithData
 const cards = (page: Page) => page.locator('button.prayer-card');
 const card = (page: Page, name: string) => page.locator('button.prayer-card', { hasText: name });
 const feast = (page: Page) => page.locator('.liturgical-feast-name');
-const playReadings = (page: Page) => page.getByRole('button', { name: 'Play All Daily Readings' });
-const playBible = (page: Page) => page.getByRole('button', { name: 'Play Bible Reading' });
+const playReadings = (page: Page) => page.getByRole('button', { name: /^(Play All Daily Readings|Escuchar las Lecturas Diarias)$/ });
+const playBible = (page: Page) => page.getByRole('button', { name: /^(Play Bible Reading|Escuchar la lectura de la Biblia)$/ });
 const cancelLoading = (page: Page) => page.getByRole('button', { name: 'Loading, tap to cancel' });
 
 /** Answers calls to the server in its own way, and lists them. */

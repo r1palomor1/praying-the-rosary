@@ -1,24 +1,26 @@
+/** Quick play of the Rosary before Phase 2.1, for `prayer_engine_v2` = 'false'. Deleted in Phase 7.3. */
 import { useState, useRef, useCallback, useEffect } from 'react';
 import { PrayerFlowEngine, type MysteryType } from '../utils/prayerFlowEngine';
 import { useApp } from '../context/AppContext';
 import { subscribeToData, dataVersion } from '../data-safety/dataEvents';
-import { loadPrayerProgress, savePrayerProgress, hasValidPrayerProgress } from '../utils/storage';
+import { recordRosaryCompletion } from '../services/completions';
+import { rosaryIntro } from '../engine/rosaryScript';
+import type { Language } from '../types';
+import { savePrayerProgress, todaysStep } from '../utils/storage';
 
 interface UseRosaryPlaybackOptions {
     onComplete?: () => void;
+    /** Something else began to speak. */
+    onLost?: () => void;
     autoStart?: boolean;
 }
 
 /** Prayers in progress were reset, or stored data is about to change. */
 const STOP_ON = ['progress', 'audio'] as const;
 
-/** Where today's Rosary was left. One from an earlier day does not count, also when it was finished. */
-const todaysStep = (mysteryType: MysteryType) =>
-    hasValidPrayerProgress(mysteryType) ? loadPrayerProgress(mysteryType)?.currentStepIndex ?? 0 : 0;
-
-export function useRosaryPlayback(mysteryType: MysteryType, options: UseRosaryPlaybackOptions = {}) {
+export function useRosaryPlaybackV1(mysteryType: MysteryType, options: UseRosaryPlaybackOptions = {}) {
     const { language, playAudio, stopAudio } = useApp();
-    const { onComplete, autoStart = false } = options;
+    const { onComplete, onLost, autoStart = false } = options;
 
     const [isPlaying, setIsPlaying] = useState(false);
     const [currentSubtitle, setCurrentSubtitle] = useState<string | null>(null);
@@ -107,6 +109,14 @@ export function useRosaryPlayback(mysteryType: MysteryType, options: UseRosaryPl
         savePrayerProgress(progress);
     }, [mysteryType, language]);
 
+    const handleLost = useCallback(() => {
+        setIsPlaying(false);
+        isPlayingRef.current = false;
+        playbackIdRef.current++;
+        setCurrentSubtitle(null);
+        onLost?.();
+    }, [onLost]);
+
     // Recursive playback function
     const playSequence = useCallback((stepIndex: number) => {
         if (!isPlayingRef.current) return;
@@ -129,6 +139,8 @@ export function useRosaryPlayback(mysteryType: MysteryType, options: UseRosaryPl
 
         // Check if complete
         if (step.type === 'complete') {
+            // Before the blessing: whatever happens during it, the Rosary counts
+            recordRosaryCompletion(mysteryType);
             setCurrentSubtitle(null);
             const completionText = language === 'es'
                 ? 'Has completado el Santo Rosario. Que Dios te bendiga por tu fiel devoción.'
@@ -138,7 +150,7 @@ export function useRosaryPlayback(mysteryType: MysteryType, options: UseRosaryPl
                 setIsPlaying(false);
                 isPlayingRef.current = false;
                 onComplete?.();
-            });
+            }, { owner: 'app', onLost: handleLost });
             return;
         }
 
@@ -176,8 +188,8 @@ export function useRosaryPlayback(mysteryType: MysteryType, options: UseRosaryPl
                 setCurrentSubtitle(null);
                 onComplete?.();
             }
-        });
-    }, [playAudio, getAudioText, onComplete, saveProgress]);
+        }, { owner: 'app', onLost: handleLost });
+    }, [playAudio, getAudioText, onComplete, saveProgress, mysteryType, language, handleLost]);
 
     // Start playback
     const play = useCallback(() => {
@@ -192,6 +204,7 @@ export function useRosaryPlayback(mysteryType: MysteryType, options: UseRosaryPl
 
         // If already at completion step, just play the blessing
         if (step?.type === 'complete') {
+            recordRosaryCompletion(mysteryType);
             setIsPlaying(true);
             isPlayingRef.current = true;
             const completionText = language === 'es'
@@ -202,7 +215,7 @@ export function useRosaryPlayback(mysteryType: MysteryType, options: UseRosaryPl
                 setIsPlaying(false);
                 isPlayingRef.current = false;
                 onComplete?.();
-            });
+            }, { owner: 'app', onLost: handleLost });
             return;
         }
 
@@ -210,7 +223,7 @@ export function useRosaryPlayback(mysteryType: MysteryType, options: UseRosaryPl
         isPlayingRef.current = true;
         playbackIdRef.current++;
         playSequence(startStepIndex);
-    }, [playSequence, mysteryType, playAudio, language, onComplete]);
+    }, [playSequence, mysteryType, playAudio, language, onComplete, handleLost]);
 
     // Stop playback
     const stop = useCallback(() => {
@@ -239,7 +252,7 @@ export function useRosaryPlayback(mysteryType: MysteryType, options: UseRosaryPl
         }
     }, [autoStart]); // Only run on mount
 
-    const progressPercentage = engineRef.current ? (currentStepIndex / engineRef.current.getTotalSteps()) * 100 : 0;
+    const progressPercentage = engineRef.current ? (currentStepIndex / (engineRef.current.getTotalSteps() - 1)) * 100 : 0;
 
     return {
         isPlaying,
@@ -249,5 +262,46 @@ export function useRosaryPlayback(mysteryType: MysteryType, options: UseRosaryPl
         stop,
         progressPercentage,
         engine: engineRef.current
+    };
+}
+
+/** With the introduction before it. The same interface as `useRosaryQuickPlay`. */
+export function useRosaryQuickPlayV1(mysteryType: MysteryType, language: Language) {
+    const { playAudio } = useApp();
+    const [isActive, setIsActive] = useState(false);
+    const [introTitle, setIntroTitle] = useState<string | null>(null);
+    const isActiveRef = useRef(false);
+
+    const change = useCallback((active: boolean, title: string | null = null) => {
+        isActiveRef.current = active;
+        setIsActive(active);
+        setIntroTitle(title);
+    }, []);
+    const end = useCallback(() => change(false), [change]);
+    const playback = useRosaryPlaybackV1(mysteryType, { onComplete: end, onLost: end });
+    useEffect(() => subscribeToData(STOP_ON, end), [end]);
+
+    return {
+        isPlaying: isActive || playback.isPlaying,
+        currentSubtitle: playback.currentSubtitle ?? introTitle,
+        progressPercentage: playback.progressPercentage,
+        play: () => {
+            if (playback.currentStepIndex > 0) {
+                change(true);
+                playback.play();
+                return;
+            }
+            const intro = rosaryIntro(mysteryType, language);
+            change(true, intro.title);
+            playAudio(intro.text, () => {
+                if (!isActiveRef.current) return;
+                setIntroTitle(null);
+                playback.play();
+            }, { owner: 'app', onLost: end });
+        },
+        stop: () => {
+            end();
+            playback.stop();
+        },
     };
 }

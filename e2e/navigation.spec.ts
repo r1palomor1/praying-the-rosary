@@ -148,8 +148,8 @@ test.describe('Back closes a window, and the screen under it stays', () => {
 });
 
 test.describe('leaving a prayer with Back', () => {
+    // The voice of the Rosary goes on: see player.spec.ts
     for (const [name, open, step, key, after] of [
-        ['Rosary', startPraying, progressAt(12), 'rosary_prayer_progress_glorious', 'home'],
         ['Sacred Prayers', openCard('SACRED'), sacredAt(3), 'rosary_prayer_progress_sacred_prayers', 'prayer-selection'],
     ] as const) {
         test(`${name}: the audio stops, the step is kept, and it goes on from there`, async ({ page, context }) => {
@@ -272,8 +272,13 @@ test('clearing progress on Mysteries stays there, without loading the app again'
     await openTab('Mysteries')(page);
     const glorious = page.locator('.mystery-card-wrapper', { hasText: 'Glorious' });
     await expect(glorious).toContainText('%');
-    page.on('dialog', (dialog) => dialog.accept());
     await glorious.getByRole('button', { name: 'Clear progress' }).click();
+    await expect(page.locator('.confirm-modal-message')).toContainText('Clear progress for The Glorious Mysteries?');
+    await page.goBack();
+    await expect(page.locator('.confirm-modal-content')).toHaveCount(0);
+    await expect(glorious).toContainText('%');
+    await glorious.getByRole('button', { name: 'Clear progress' }).click();
+    await page.locator('.confirm-modal-btn-confirm').click();
     await expect(glorious).not.toContainText('%');
     await expect(page).toHaveURL(at('mysteries'));
     expect(await page.evaluate(() => localStorage.getItem('rosary_prayer_progress_glorious'))).toBeNull();

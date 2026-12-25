@@ -7,6 +7,7 @@ import { localISODate } from '../utils/dates';
 import { getAvailableYears, getEnhancedYTDStats, isYearEndArchiveView } from '../utils/yearlyHistory';
 import { BottomNav } from './BottomNav';
 import { useNavigationHandler } from '../hooks/useNavigationHandler';
+import { DayEditorSheet } from './DayEditorSheet';
 import { EnhancedStatsCards } from './EnhancedStatsCards';
 import type { MysterySetType } from '../types';
 import './ProgressScreen.css';
@@ -24,6 +25,7 @@ export function ProgressScreen({ onNavigateHome, onNavigateToMysteries, onNaviga
     useDataVersion(['rosary']);
     const [currentDate, setCurrentDate] = useState(new Date());
     const [selectedYear, setSelectedYear] = useState<number | null>(null);
+    const [editedDay, setEditedDay] = useState<string | null>(null);
 
     const currentYear = currentDate.getFullYear();
     const currentMonth = currentDate.getMonth();
@@ -50,6 +52,9 @@ export function ProgressScreen({ onNavigateHome, onNavigateToMysteries, onNaviga
             luminous: 'Luminous Mysteries',
             times: 'times',
             selectYear: 'Select Year',
+            previousMonth: 'Previous month',
+            nextMonth: 'Next month',
+            noRosary: 'no Rosary',
             yearEnd: 'Year-End Stats'
         },
         es: {
@@ -68,6 +73,9 @@ export function ProgressScreen({ onNavigateHome, onNavigateToMysteries, onNaviga
             luminous: 'Misterios Luminosos',
             times: 'veces',
             selectYear: 'Seleccionar Año',
+            previousMonth: 'Mes anterior',
+            nextMonth: 'Mes siguiente',
+            noRosary: 'sin Rosario',
             yearEnd: 'Estadísticas de Fin de Año'
         }
     };
@@ -156,9 +164,14 @@ export function ProgressScreen({ onNavigateHome, onNavigateToMysteries, onNaviga
             }
 
             days.push(
-                <div
+                <button
                     key={day}
+                    type="button"
                     className={`calendar-day-v2 ${showTodayHighlight ? 'today' : ''}`}
+                    disabled={dateStr > localISODate()}
+                    onClick={() => setEditedDay(dateStr)}
+                    aria-label={`${day} ${monthNames[language][currentMonth]}, ${mysteryType ? t[mysteryType] : t.noRosary}`}
+                    aria-current={isToday ? 'date' : undefined}
                 >
                     <span
                         className={`${mysteryType ? '' : 'day-number-v2'} ${isToday && !mysteryType ? 'today-number' : ''}`}
@@ -177,7 +190,7 @@ export function ProgressScreen({ onNavigateHome, onNavigateToMysteries, onNaviga
                     >
                         {day}
                     </span>
-                </div>
+                </button>
             );
         }
 
@@ -251,7 +264,7 @@ export function ProgressScreen({ onNavigateHome, onNavigateToMysteries, onNaviga
                         <button
                             className="month-nav-btn-v2"
                             onClick={goToPreviousMonth}
-                            aria-label="Previous month"
+                            aria-label={t.previousMonth}
                         >
                             <ChevronLeft size={20} />
                         </button>
@@ -289,7 +302,7 @@ export function ProgressScreen({ onNavigateHome, onNavigateToMysteries, onNaviga
                             className="month-nav-btn-v2"
                             onClick={goToNextMonth}
                             disabled={!canGoNext()}
-                            aria-label="Next month"
+                            aria-label={t.nextMonth}
                         >
                             <ChevronRight size={20} />
                         </button>
@@ -320,6 +333,17 @@ export function ProgressScreen({ onNavigateHome, onNavigateToMysteries, onNaviga
                     showProgress={false}
                 />
             </div>
+
+            {/* After the navigation, so that it is on top of it */}
+            {editedDay && (
+                <DayEditorSheet
+                    day={editedDay}
+                    language={language}
+                    nameOf={(mysteryType) => t[mysteryType]}
+                    colorOf={getMysteryColor}
+                    onClose={() => setEditedDay(null)}
+                />
+            )}
         </div>
     );
 }

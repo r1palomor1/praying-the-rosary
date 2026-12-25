@@ -307,7 +307,7 @@ export default function SacredPrayersScreen({ onComplete, onBack, startWithConti
             } else {
                 setContinuousMode(false);
             }
-        });
+        }, { owner: 'sacred', onLost: stopPraying });
     };
 
     const handleToggleContinuous = () => {
@@ -315,7 +315,7 @@ export default function SacredPrayersScreen({ onComplete, onBack, startWithConti
             setContinuousMode(false);
             continuousModeRef.current = false;
             playbackIdRef.current++;
-            stopAudio();
+            stopAudio('sacred');
             wakeLockManager.release();
             showToast(language === 'es' ? 'Audio detenido' : 'Audio stopped', 'info');
         } else {
@@ -334,7 +334,7 @@ export default function SacredPrayersScreen({ onComplete, onBack, startWithConti
         setContinuousMode(false);
         continuousModeRef.current = false;
         playbackIdRef.current++;
-        stopAudio();
+        stopAudio('sacred');
         const nextStep = flowEngine.getNextStep();
         if (nextStep) {
             setCurrentStep(nextStep);
@@ -351,7 +351,7 @@ export default function SacredPrayersScreen({ onComplete, onBack, startWithConti
         setContinuousMode(false);
         continuousModeRef.current = false;
         playbackIdRef.current++;
-        stopAudio();
+        stopAudio('sacred');
         const prevStep = flowEngine.getPreviousStep();
         if (prevStep) {
             setCurrentStep(prevStep);
@@ -363,7 +363,7 @@ export default function SacredPrayersScreen({ onComplete, onBack, startWithConti
         setContinuousMode(false);
         continuousModeRef.current = false;
         playbackIdRef.current++;
-        stopAudio();
+        stopAudio('sacred');
     };
     useBeforeLeaving(stopPraying);
 
@@ -463,7 +463,7 @@ export default function SacredPrayersScreen({ onComplete, onBack, startWithConti
                         <button
                             className="text-visibility-btn-header"
                             onClick={() => setUserWantsTextHidden(!userWantsTextHidden)}
-                            aria-label={userWantsTextHidden ? "Show Text" : "Hide Text"}
+                            aria-label={userWantsTextHidden ? (language === 'es' ? 'Mostrar texto' : 'Show Text') : (language === 'es' ? 'Ocultar texto' : 'Hide Text')}
                         >
                             {userWantsTextHidden ? <BookClosedIcon size={20} /> : <BookOpenIcon size={20} />}
                         </button>
@@ -484,7 +484,7 @@ export default function SacredPrayersScreen({ onComplete, onBack, startWithConti
                                     'success'
                                 );
                             }}
-                            aria-label={highlightingEnabled ? "Disable Highlighting" : "Enable Highlighting"}
+                            aria-label={highlightingEnabled ? (language === 'es' ? 'Desactivar resaltado' : 'Disable Highlighting') : (language === 'es' ? 'Activar resaltado' : 'Enable Highlighting')}
                             disabled={!isPlaying || userWantsTextHidden}
                         >
                             <HighlighterIcon size={20} enabled={highlightingEnabled} />
@@ -500,7 +500,7 @@ export default function SacredPrayersScreen({ onComplete, onBack, startWithConti
                                 setMysteryLayout(newLayout);
                                 showToast(newLayout === 'cinematic' ? 'Cinematic mode enabled' : 'Classic mode enabled', 'success');
                             }}
-                            aria-label="Toggle Layout Mode"
+                            aria-label={language === 'es' ? 'Cambiar diseño' : 'Toggle Layout Mode'}
                         >
                             <LayoutModeIcon size={20} />
                         </button>

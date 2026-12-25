@@ -76,7 +76,7 @@ export function ProgressTrackingSection({
                     <button
                         className="info-icon-btn"
                         onClick={() => setShowTooltip(!showTooltip)}
-                        aria-label="Info"
+                        aria-label={language === 'es' ? 'Información' : 'Info'}
                         style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: 'inherit', display: 'flex' }}
                     >
                         <Info size={16} />

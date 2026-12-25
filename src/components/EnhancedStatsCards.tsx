@@ -128,7 +128,7 @@ export function EnhancedStatsCards({
                         </div>
                         <div className="goal-details-stacked">
                             <span>{t.daysLeft}: {ytdGoal - ytdTotal}</span>
-                            <span>{t.target}: {totalDaysInYear} days by Dec 31</span>
+                            <span>{t.target}: {language === 'es' ? `${totalDaysInYear} días hasta el 31 de dic` : `${totalDaysInYear} days by Dec 31`}</span>
                         </div>
                     </div>
                 </div>
@@ -181,7 +181,7 @@ export function EnhancedStatsCards({
                         </div>
                         <div className="goal-details-stacked">
                             <span>{t.daysLeft}: {mtdGoal - mtdTotal}</span>
-                            <span>{t.target}: {totalDaysInMonth} days by {monthAbbr} {lastDayOfMonth}</span>
+                            <span>{t.target}: {language === 'es' ? `${totalDaysInMonth} días hasta el ${lastDayOfMonth} de ${monthAbbr.toLowerCase()}` : `${totalDaysInMonth} days by ${monthAbbr} ${lastDayOfMonth}`}</span>
                         </div>
                     </div>
                 </div>

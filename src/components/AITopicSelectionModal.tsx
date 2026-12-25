@@ -50,7 +50,7 @@ export function AITopicSelectionModal({ isOpen, onClose, options, onSelect, onOp
             <Sparkles size={20} color="#d4af37" />
             <span>{language === 'es' ? 'Compañero IA' : 'AI Companion'}</span>
           </div>
-          <button className="ai-topic-modal-close" onClick={onClose} aria-label="Close">
+          <button className="ai-topic-modal-close" onClick={onClose} aria-label={language === 'es' ? 'Cerrar' : 'Close'}>
             <X size={24} />
           </button>
         </div>

@@ -17,6 +17,7 @@
 /* Full Screen Wrapper to cover the body background */
 .bible-screen-wrapper {
   min-height: 100vh;
+  min-height: 100dvh;
   width: 100%;
   background-color: var(--color-background-dark);
   display: flex;
@@ -26,6 +27,7 @@
 .bible-container {
   width: 100%;
   min-height: 100vh;
+  min-height: 100dvh;
   /* background-color: var(--color-background-dark); REMOVED to show wrapper gradient */
   color: var(--color-text-light);
   font-family: var(--font-sans);
