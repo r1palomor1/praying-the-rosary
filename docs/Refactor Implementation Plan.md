@@ -1807,7 +1807,7 @@ Tick a task only when its "Done when" is met. Tick a phase only when its exit ch
 - [ ] **O-2** Free Cloudflare account and Workers AI token (before Phase 5.1)
 - [ ] **O-3** Free Groq account and key (before Phase 5.1)
 - [ ] **O-4** Add the keys in Vercel (before Phase 5.1)
-- [ ] **O-5** Choose the prayer voices (English and Spanish) (before Task T2.2.2)
+- [x] **O-5** Choose the prayer voices (English and Spanish) (before Task T2.2.2)
 - [ ] **O-6** Approve the Bible editions (before Task T4.2.1)
 - [ ] **O-7** Approve the daily source check (before Task T4.1.5)
 - [ ] **O-8** Create and store the Android signing key (before Task T7.4.5)
@@ -1868,15 +1868,15 @@ Tick a task only when its "Done when" is met. Tick a phase only when its exit ch
 
 ### Phase 2.2 — Studio audio
 
-- [ ] **T2.2.1** Extract the script of spoken phrases · Enhance
-- [ ] **T2.2.2** Choose the voices · Enhance
-- [ ] **T2.2.3** Render and package the audio · Enhance
-- [ ] **T2.2.4** The audio player · Enhance
-- [ ] **T2.2.5** Lock-screen controls and screen-off prayer · Enhance
-- [ ] **T2.2.6** Highlighting that is exact · Enhance
-- [ ] **T2.2.7** Make phone voices better too · Fix
-- [ ] **T2.2.8** Offline audio and data use · Enhance
-- [ ] **Phase 2.2 exit check passed and confirmed by the owner**
+- [x] **T2.2.1** Extract the script of spoken phrases · Enhance
+- [x] **T2.2.2** Choose the voices · Enhance
+- [x] **T2.2.3** Render and package the audio · Enhance
+- [x] **T2.2.4** The audio player · Enhance
+- [x] **T2.2.5** Lock-screen controls and screen-off prayer · Enhance
+- [x] **T2.2.6** Highlighting that is exact · Enhance
+- [x] **T2.2.7** Make phone voices better too · Fix
+- [x] **T2.2.8** Offline audio and data use · Enhance
+- [x] **Phase 2.2 exit check passed and confirmed by the owner**
 
 ### Phase 2.3 — Premium prayer experience
 
@@ -1891,8 +1891,8 @@ Tick a task only when its "Done when" is met. Tick a phase only when its exit ch
 
 ### Phase 2.4 — Content worth meditating on
 
-- [ ] **T2.4.1** Use the real meditations · Fix
-- [ ] **T2.4.2** One source of prayer text · Change
+- [x] **T2.4.1** Use the real meditations · Fix
+- [x] **T2.4.2** One source of prayer text · Change
 - [ ] **T2.4.3** A devotion for every day of the month · Enhance
 - [ ] **T2.4.4** Clean up Learn More · Fix
 - [ ] **Phase 2.4 exit check passed and confirmed by the owner**
