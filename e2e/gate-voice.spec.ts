@@ -95,12 +95,12 @@ for (const language of ['en', 'es'] as const) {
             const voice = await takeOverSpeech(page);
             await audioButton(page).click();
             await button(page, t.learnMore).click();
-            await expect(page.locator('.learn-more-overlay')).toBeVisible();
+            await expect(page.locator('.learn-more')).toBeVisible();
             await voice.finish();
             await voice.finish();
             expect(await step(page)).toBe(13);
-            await page.locator('.btn-close-learn-more').click();
-            await expect(page.locator('.learn-more-overlay')).toHaveCount(0);
+            await page.locator('.learn-more .ui-screen-header-buttons button').last().click();
+            await expect(page.locator('.learn-more')).toHaveCount(0);
             await expect(audioButton(page)).toHaveAccessibleName(t.stop);
             expect(await voice.now()).toMatch(t.hail);
             expect(await voice.atOnce()).toBe(0);

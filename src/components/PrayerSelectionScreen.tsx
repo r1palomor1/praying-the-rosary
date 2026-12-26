@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { Settings as SettingsIcon, ChevronRight, Loader2, Square, Sparkles } from 'lucide-react'; // Added Square
 
+import { Icon } from './ui/Icon';
 import { useApp } from '../context/AppContext';
 import { useAI } from '../context/AIContext';
 import { useBackupReminder } from '../services/backupReminder';
@@ -25,7 +26,6 @@ import { useDailyReadingsPlayback } from '../hooks/useDailyReadingsPlayback';
 import { useBiblePlayback, getBiblePlaying } from '../hooks/useBiblePlayback';
 import { useSacredPrayersPlayback } from '../hooks/useSacredPrayersPlayback';
 import { getDailyReadingsPlaying } from '../hooks/useDailyReadingsPlayback';
-import { useBackToClose } from '../navigation/useBack';
 
 interface PrayerSelectionScreenProps {
     onSelectRosary: () => void;
@@ -46,7 +46,6 @@ export function PrayerSelectionScreen({ onSelectRosary, onStartRosaryWithContinu
     const { aiEnabled } = useAI();
     const { showToast } = useToast();
     const [showSettings, setShowSettings] = useState(false);
-    useBackToClose(showSettings, () => setShowSettings(false));
     const [isAIModalOpen, setIsAIModalOpen] = useState(false);
     const [appVersion, setAppVersion] = useState<VersionInfo | null>(null);
 
@@ -469,7 +468,7 @@ export function PrayerSelectionScreen({ onSelectRosary, onStartRosaryWithContinu
                                 stroke={dailyReadingsPlayback.liturgicalColor}
                             />
                         ) : (
-                            <span className="material-symbols-outlined divider-icon">church</span>
+                            <Icon name="church" className="divider-icon" />
                         )}
                     </button>
                     <div className="divider-line divider-line-right"></div>
@@ -509,7 +508,7 @@ export function PrayerSelectionScreen({ onSelectRosary, onStartRosaryWithContinu
                                     opacity: 0.95
                                 }}>
                                     {Math.round(dailyReadingsPlayback.progressPercentage)}%
-                                    <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>flag</span>
+                                    <Icon name="progress" size={16} />
                                 </div>
                             )}
                         </div>
@@ -557,15 +556,7 @@ export function PrayerSelectionScreen({ onSelectRosary, onStartRosaryWithContinu
                             justifyContent: 'center',
                             boxShadow: `0 0 10px ${dailyReadingsPlayback.liturgicalColor}30`
                         }}>
-                            <span
-                                className="material-symbols-outlined"
-                                style={{
-                                    fontSize: '20px',
-                                    color: dailyReadingsPlayback.liturgicalColor
-                                }}
-                            >
-                                check
-                            </span>
+                            <Icon name="done" size={18} strokeWidth={2.5} color={dailyReadingsPlayback.liturgicalColor} label={language === 'es' ? 'Completado hoy' : 'Completed today'} />
                         </div>
                     ) : (
                         <ChevronRight className="card-chevron" size={24} />
@@ -600,7 +591,7 @@ export function PrayerSelectionScreen({ onSelectRosary, onStartRosaryWithContinu
                                 stroke={biblePlayback.liturgicalColor}
                             />
                         ) : (
-                            <span className="material-symbols-outlined divider-icon">church</span>
+                            <Icon name="church" className="divider-icon" />
                         )}
                     </button>
                     <div className="divider-line divider-line-right"></div>
@@ -641,7 +632,7 @@ export function PrayerSelectionScreen({ onSelectRosary, onStartRosaryWithContinu
                                     opacity: 0.95
                                 }}>
                                     {Math.round(biblePlayback.progressPercentage)}%
-                                    <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>flag</span>
+                                    <Icon name="progress" size={16} />
                                 </div>
                             )}
                         </div>
@@ -727,7 +718,7 @@ export function PrayerSelectionScreen({ onSelectRosary, onStartRosaryWithContinu
                         {rosaryPlayback.isPlaying ? (
                             <Square size={20} fill="currentColor" style={{ color: getMysteryColor() }} />
                         ) : (
-                            <span className="material-symbols-outlined divider-icon">church</span>
+                            <Icon name="church" className="divider-icon" />
                         )}
                     </button>
                     <div className="divider-line divider-line-right"></div>
@@ -770,7 +761,7 @@ export function PrayerSelectionScreen({ onSelectRosary, onStartRosaryWithContinu
                                     opacity: 0.95
                                 }}>
                                     {Math.round(rosaryPlayback.progressPercentage)}%
-                                    <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>flag</span>
+                                    <Icon name="progress" size={16} />
                                 </div>
                             )}
                         </div>
@@ -818,15 +809,7 @@ export function PrayerSelectionScreen({ onSelectRosary, onStartRosaryWithContinu
                             justifyContent: 'center',
                             boxShadow: `0 0 10px ${rosaryColorHex}30` // Subtle glow matching theme
                         }}>
-                            <span
-                                className="material-symbols-outlined"
-                                style={{
-                                    fontSize: '20px',
-                                    color: rosaryColorHex // Icon takes the liturgical color (like text)
-                                }}
-                            >
-                                check
-                            </span>
+                            <Icon name="done" size={18} strokeWidth={2.5} color={rosaryColorHex} label={language === 'es' ? 'Completado hoy' : 'Completed today'} />
                         </div>
                     ) : (
                         <ChevronRight className="card-chevron" size={24} />
@@ -862,7 +845,7 @@ export function PrayerSelectionScreen({ onSelectRosary, onStartRosaryWithContinu
                                 stroke={rosaryColorHex}
                             />
                         ) : (
-                            <span className="material-symbols-outlined divider-icon">church</span>
+                            <Icon name="church" className="divider-icon" />
                         )}
                     </button>
                     <div className="divider-line divider-line-right"></div>
@@ -915,7 +898,7 @@ export function PrayerSelectionScreen({ onSelectRosary, onStartRosaryWithContinu
                                     opacity: 0.95
                                 }}>
                                     {Math.round(sacredPlayback.progressPercentage)}%
-                                    <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>flag</span>
+                                    <Icon name="progress" size={16} />
                                 </div>
                             )}
                         </div>
@@ -963,15 +946,7 @@ export function PrayerSelectionScreen({ onSelectRosary, onStartRosaryWithContinu
                             justifyContent: 'center',
                             boxShadow: `0 0 10px ${rosaryColorHex}30`
                         }}>
-                            <span
-                                className="material-symbols-outlined"
-                                style={{
-                                    fontSize: '20px',
-                                    color: rosaryColorHex
-                                }}
-                            >
-                                check
-                            </span>
+                            <Icon name="done" size={18} strokeWidth={2.5} color={rosaryColorHex} label={language === 'es' ? 'Completado hoy' : 'Completed today'} />
                         </div>
                     ) : (
                         <ChevronRight className="card-chevron" size={24} />
@@ -981,7 +956,7 @@ export function PrayerSelectionScreen({ onSelectRosary, onStartRosaryWithContinu
                 {/* Divider (Between Sacred Prayers & Inspiration AI) */}
                 <div className="decorative-divider" style={{ opacity: 0.6 }}>
                     <div className="divider-line divider-line-left"></div>
-                    <span className="material-symbols-outlined divider-icon">auto_awesome</span>
+                    <Icon name="sparkles" className="divider-icon" />
                     <div className="divider-line divider-line-right"></div>
                 </div>
 
@@ -1015,11 +990,6 @@ export function PrayerSelectionScreen({ onSelectRosary, onStartRosaryWithContinu
                     <ChevronRight className="card-chevron" size={24} />
                 </button>
             </main>
-
-            <SettingsModal
-                isOpen={showSettings}
-                onClose={() => setShowSettings(false)}
-            />
 
             {onUpdate && (
                 <p className="update-ready" role="status">
@@ -1056,9 +1026,9 @@ export function PrayerSelectionScreen({ onSelectRosary, onStartRosaryWithContinu
                     color: 'rgba(255, 255, 255, 0.3)',
                     zIndex: 10,
                     textShadow: '0 1px 2px rgba(0, 0, 0, 0.5)',
-                    fontFamily: 'monospace'
+                    fontFamily: 'var(--font-ui)'
                 }}>
-                    {language === 'es' ? 'Toca ⛪ para reproducir' : 'Tap ⛪ to play'}
+                    {language === 'es' ? <>Toca <Icon name="church" label="la iglesia" /> para reproducir</> : <>Tap <Icon name="church" label="the church" /> to play</>}
                 </div>
             )}
         </div>

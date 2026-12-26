@@ -97,14 +97,14 @@ for (const language of ['en', 'es'] as const) {
             await audioButton(page).click();
             await expect.poll(now).toMatch(t.hail);
             await page.getByRole('button', { name: language === 'en' ? 'Learn More' : 'Profundizar', exact: true }).click();
-            await expect(page.locator('.learn-more-overlay')).toBeVisible();
+            await expect(page.locator('.learn-more')).toBeVisible();
             await finishClip(page);
             await expect.poll(now).toMatch(t.holy);
             await finishClip(page);
             await expect.poll(now).toMatch(t.hail);
             expect(await step(page)).toBe(13);
-            await page.locator('.btn-close-learn-more').click();
-            await expect(page.locator('.learn-more-overlay')).toHaveCount(0);
+            await page.locator('.learn-more .ui-screen-header-buttons button').last().click();
+            await expect(page.locator('.learn-more')).toHaveCount(0);
             await expect(audioButton(page)).toHaveAccessibleName(t.stop);
             expect(await now()).toMatch(t.hail);
         });
@@ -310,9 +310,9 @@ for (const language of ['en', 'es'] as const) {
             await page.getByRole('button', { name: new RegExp(`(Download|Descargar): ${name}`) }).click();
             const remove = page.getByRole('button', { name: new RegExp(`(Remove|Eliminar): ${name}`) });
             await expect(remove).toBeVisible({ timeout: 30_000 });
-            await expect(page.getByRole('dialog')).toContainText(/[789][.,]\d MB/);
+            await expect(page.locator('.import-modal')).toContainText(/[789][.,]\d MB/);
             await page.goBack();
-            await expect(page.getByRole('dialog')).toHaveCount(0);
+            await expect(page.locator('.import-modal')).toHaveCount(0);
             await window.locator('.settings-close-button').click();
 
             const asked: string[] = [];
@@ -337,7 +337,7 @@ for (const language of ['en', 'es'] as const) {
             const voice = await takeOverSpeech(page);
             await page.locator('.settings-btn-header').click();
             await page.locator('.settings-modal-v2').last().getByRole('button', { name: language === 'en' ? /^Voices/ : /^Voces/ }).click();
-            const window = page.getByRole('dialog');
+            const window = page.locator('.import-modal');
             await expect(window.getByRole('radio').first()).toBeChecked();
             await window.getByRole('radio').nth(1).check();
             const [first, second] = language === 'en' ? ['Test David', 'Test Zira'] : ['Test Pablo', 'Test Helena'];
@@ -385,7 +385,7 @@ test('"Keep screen on while praying" is on, and can be switched off during the p
     await audioButton(page).click();
     await expect.poll(on).toBe(1);
     await page.locator('.settings-btn-header').click();
-    const keep = page.locator('.settings-modal-v2').last().getByRole('checkbox', { name: 'Keep screen on while praying' });
+    const keep = page.locator('.settings-modal-v2').last().getByRole('switch', { name: 'Keep screen on while praying' });
     await expect(keep).toBeChecked();
     await keep.evaluate((box: HTMLInputElement) => box.click());
     await expect.poll(on).toBe(0);

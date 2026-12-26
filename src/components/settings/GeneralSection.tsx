@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Languages, Database, ChevronRight, ChevronDown, Download, RefreshCw, BookOpen, Trash2, History, Archive, FileDown } from 'lucide-react';
+import { Card } from '../ui/Card';
 import { getBibleBackupDate } from '../../hooks/useBibleProgress';
 import { BackupReminder } from './BackupReminder';
 
@@ -68,12 +69,12 @@ export function GeneralSection({
     return (
         <section>
             <h2 className="settings-section-header">{translations.general}</h2>
-            <div className="settings-card">
+            <Card>
                 {/* Language */}
                 <button
                     className="settings-list-item"
                     onClick={() => onLanguageChange(language === 'en' ? 'es' : 'en')}
-                    style={{ borderBottom: '1px solid var(--settings-border)' }}
+                    style={{ borderBottom: '1px solid var(--hairline)' }}
                 >
                     <div className="settings-item-left">
                         <Languages className="settings-icon" size={20} />
@@ -88,7 +89,7 @@ export function GeneralSection({
                 <button
                     className="settings-list-item"
                     onClick={() => setIsExpanded(!isExpanded)}
-                    style={{ borderBottom: isExpanded ? '1px solid var(--settings-border)' : 'none' }}
+                    style={{ borderBottom: isExpanded ? '1px solid var(--hairline)' : 'none' }}
                 >
                     <div className="settings-item-left">
                         <Database className="settings-icon" size={20} />
@@ -107,7 +108,7 @@ export function GeneralSection({
 
                 {/* Accordion Content */}
                 {isExpanded && (
-                    <div style={{ backgroundColor: 'var(--settings-bg)', borderBottomLeftRadius: '12px', borderBottomRightRadius: '12px' }}>
+                    <div style={{ borderBottomLeftRadius: '12px', borderBottomRightRadius: '12px' }}>
                         
                         {/* BACKUP & RESTORE SECTION */}
                         <div style={{ padding: '1.25rem 1rem 0.5rem 1rem' }}>
@@ -130,7 +131,7 @@ export function GeneralSection({
                                         <span className="settings-item-label" style={{ fontWeight: 600 }}>
                                             {isEs ? 'Exportar Datos Espirituales' : 'Export Spiritual Data'}
                                         </span>
-                                        <span style={{ fontSize: '0.8rem', color: 'var(--settings-text-secondary)', textAlign: 'left', lineHeight: '1.2' }}>
+                                        <span style={{ fontSize: '0.8rem', color: 'var(--text-quiet)', textAlign: 'left', lineHeight: '1.2' }}>
                                             {exportFailed
                                                 ? (isEs ? 'No se pudo guardar la copia. Inténtalo otra vez.' : 'The backup could not be saved. Please try again.')
                                                 : isEs ? 'Guarda tu progreso en un archivo seguro' : 'Save your app progress to a secure file'}
@@ -147,7 +148,7 @@ export function GeneralSection({
                                 <button
                                     className="settings-list-item"
                                     onClick={onSaveFileClick}
-                                    style={{ alignItems: 'flex-start', padding: '1rem', borderTop: '1px solid var(--settings-border)', borderBottom: 'none' }}
+                                    style={{ alignItems: 'flex-start', padding: '1rem', borderTop: '1px solid var(--hairline)', borderBottom: 'none' }}
                                 >
                                     <div className="settings-item-left" style={{ gap: '16px' }}>
                                         <div style={{ backgroundColor: 'rgba(212, 175, 55, 0.1)', padding: '10px', borderRadius: '50%', color: '#D4AF37' }}>
@@ -157,7 +158,7 @@ export function GeneralSection({
                                             <span className="settings-item-label" style={{ fontWeight: 600 }}>
                                                 {isEs ? 'Guardar como archivo' : 'Save as a file'}
                                             </span>
-                                            <span style={{ fontSize: '0.8rem', color: 'var(--settings-text-secondary)', textAlign: 'left', lineHeight: '1.2' }}>
+                                            <span style={{ fontSize: '0.8rem', color: 'var(--text-quiet)', textAlign: 'left', lineHeight: '1.2' }}>
                                                 {isEs ? 'Guarda la copia en las descargas de este dispositivo' : 'Puts the backup in the downloads of this device'}
                                             </span>
                                         </div>
@@ -172,7 +173,7 @@ export function GeneralSection({
                             <button
                                 className="settings-list-item"
                                 onClick={onImportDataClick}
-                                style={{ alignItems: 'flex-start', padding: '1rem', borderTop: '1px solid var(--settings-border)', borderBottom: 'none' }}
+                                style={{ alignItems: 'flex-start', padding: '1rem', borderTop: '1px solid var(--hairline)', borderBottom: 'none' }}
                             >
                                 <div className="settings-item-left" style={{ gap: '16px' }}>
                                     <div style={{ backgroundColor: 'rgba(212, 175, 55, 0.1)', padding: '10px', borderRadius: '50%', color: '#D4AF37' }}>
@@ -182,7 +183,7 @@ export function GeneralSection({
                                         <span className="settings-item-label" style={{ fontWeight: 600 }}>
                                             {isEs ? 'Importar Datos' : 'Import Data Backup'}
                                         </span>
-                                        <span style={{ fontSize: '0.8rem', color: 'var(--settings-text-secondary)', textAlign: 'left', lineHeight: '1.2' }}>
+                                        <span style={{ fontSize: '0.8rem', color: 'var(--text-quiet)', textAlign: 'left', lineHeight: '1.2' }}>
                                             {isEs ? 'Restaura progreso desde un archivo previo' : 'Restore progress from a previously saved file'}
                                         </span>
                                     </div>
@@ -196,7 +197,7 @@ export function GeneralSection({
                             <button
                                 className="settings-list-item"
                                 onClick={onRestorePointsClick}
-                                style={{ alignItems: 'flex-start', padding: '1rem', borderTop: '1px solid var(--settings-border)', borderBottom: 'none' }}
+                                style={{ alignItems: 'flex-start', padding: '1rem', borderTop: '1px solid var(--hairline)', borderBottom: 'none' }}
                             >
                                 <div className="settings-item-left" style={{ gap: '16px' }}>
                                     <div style={{ backgroundColor: 'rgba(212, 175, 55, 0.1)', padding: '10px', borderRadius: '50%', color: '#D4AF37' }}>
@@ -206,7 +207,7 @@ export function GeneralSection({
                                         <span className="settings-item-label" style={{ fontWeight: 600 }}>
                                             {isEs ? 'Puntos de restauración' : 'Restore points'}
                                         </span>
-                                        <span style={{ fontSize: '0.8rem', color: 'var(--settings-text-secondary)', textAlign: 'left', lineHeight: '1.2' }}>
+                                        <span style={{ fontSize: '0.8rem', color: 'var(--text-quiet)', textAlign: 'left', lineHeight: '1.2' }}>
                                             {isEs ? 'Vuelve a una copia anterior de todo lo que hay en este dispositivo' : 'Go back to an earlier copy of everything on this device'}
                                         </span>
                                     </div>
@@ -220,7 +221,7 @@ export function GeneralSection({
                             <button
                                 className="settings-list-item"
                                 onClick={onPastJourneysClick}
-                                style={{ alignItems: 'flex-start', padding: '1rem', borderTop: '1px solid var(--settings-border)', borderBottom: 'none' }}
+                                style={{ alignItems: 'flex-start', padding: '1rem', borderTop: '1px solid var(--hairline)', borderBottom: 'none' }}
                             >
                                 <div className="settings-item-left" style={{ gap: '16px' }}>
                                     <div style={{ backgroundColor: 'rgba(212, 175, 55, 0.1)', padding: '10px', borderRadius: '50%', color: '#D4AF37' }}>
@@ -230,7 +231,7 @@ export function GeneralSection({
                                         <span className="settings-item-label" style={{ fontWeight: 600 }}>
                                             {isEs ? 'Recorridos anteriores' : 'Past journeys'}
                                         </span>
-                                        <span style={{ fontSize: '0.8rem', color: 'var(--settings-text-secondary)', textAlign: 'left', lineHeight: '1.2' }}>
+                                        <span style={{ fontSize: '0.8rem', color: 'var(--text-quiet)', textAlign: 'left', lineHeight: '1.2' }}>
                                             {isEs ? 'Recorridos de la Biblia en un Año que puedes continuar' : 'Bible in a Year journeys you can continue'}
                                         </span>
                                     </div>
@@ -245,7 +246,7 @@ export function GeneralSection({
                                 <button
                                     className="settings-list-item"
                                     onClick={onRestoreBibleClick}
-                                    style={{ alignItems: 'flex-start', padding: '1rem', borderTop: '1px solid var(--settings-border)', borderBottom: 'none' }}
+                                    style={{ alignItems: 'flex-start', padding: '1rem', borderTop: '1px solid var(--hairline)', borderBottom: 'none' }}
                                 >
                                     <div className="settings-item-left" style={{ gap: '16px' }}>
                                         <div style={{ backgroundColor: 'rgba(16, 185, 129, 0.1)', padding: '10px', borderRadius: '50%', color: '#10B981' }}>
@@ -255,7 +256,7 @@ export function GeneralSection({
                                             <span className="settings-item-label" style={{ fontWeight: 600 }}>
                                                 {isEs ? 'Restaurar Progreso Bíblico' : 'Restore Bible Progress'}
                                             </span>
-                                            <span style={{ fontSize: '0.8rem', color: 'var(--settings-text-secondary)', textAlign: 'left', lineHeight: '1.2' }}>
+                                            <span style={{ fontSize: '0.8rem', color: 'var(--text-quiet)', textAlign: 'left', lineHeight: '1.2' }}>
                                                 {bibleRestoreFailed
                                                     ? (isEs ? 'No hay suficiente espacio. No se cambió nada.' : 'There is not enough room. Nothing was changed.')
                                                     : isEs ? `Recupera los días de antes de tu último reinicio ${backupDateText}. Tus días actuales se conservan en Recorridos anteriores.` : `Brings back the days from before your last Bible reset ${backupDateText}. Your current days are kept in Past journeys.`}
@@ -290,7 +291,7 @@ export function GeneralSection({
                                         <span className="settings-item-label" style={{ fontWeight: 600 }}>
                                             {translations.clearProgress}
                                         </span>
-                                        <span style={{ fontSize: '0.8rem', color: 'var(--settings-text-secondary)', textAlign: 'left', fontStyle: 'italic', lineHeight: '1.2' }}>
+                                        <span style={{ fontSize: '0.8rem', color: 'var(--text-quiet)', textAlign: 'left', fontStyle: 'italic', lineHeight: '1.2' }}>
                                             {isEs ? 'Borra el progreso parcial activo del Rosario y Oraciones.' : 'Clears active Rosary and Sacred Prayers partial progress.'}
                                         </span>
                                     </div>
@@ -310,7 +311,7 @@ export function GeneralSection({
                             <button
                                 className="settings-list-item"
                                 onClick={onResetBibleClick}
-                                style={{ alignItems: 'flex-start', padding: '1rem', borderTop: '1px solid var(--settings-border)', borderBottom: 'none' }}
+                                style={{ alignItems: 'flex-start', padding: '1rem', borderTop: '1px solid var(--hairline)', borderBottom: 'none' }}
                             >
                                 <div className="settings-item-left" style={{ gap: '16px' }}>
                                     <div style={{ backgroundColor: 'rgba(239, 68, 68, 0.1)', padding: '10px', borderRadius: '50%', color: '#ef4444' }}>
@@ -320,7 +321,7 @@ export function GeneralSection({
                                         <span className="settings-item-label" style={{ fontWeight: 600 }}>
                                             {translations.resetBible}
                                         </span>
-                                        <span style={{ fontSize: '0.8rem', color: 'var(--settings-text-secondary)', textAlign: 'left', fontStyle: 'italic', lineHeight: '1.2' }}>
+                                        <span style={{ fontSize: '0.8rem', color: 'var(--text-quiet)', textAlign: 'left', fontStyle: 'italic', lineHeight: '1.2' }}>
                                             {bibleResetFailed
                                                 ? (isEs ? 'No hay suficiente espacio. No se cambió nada.' : 'There is not enough room. Nothing was changed.')
                                                 : isEs ? 'Borra el registro bíblico. Se creará un backup automático.' : 'Clears all Bible logs. An automatic backup will be created.'}
@@ -340,7 +341,7 @@ export function GeneralSection({
                         </div>
                     </div>
                 )}
-            </div>
+            </Card>
         </section>
     );
 }

@@ -1,11 +1,14 @@
 import { useEffect, useState } from 'react';
-import { AlertTriangle } from 'lucide-react';
+import { AlertTriangle, History } from 'lucide-react';
 import { COMPARED, compareData, type ComparedSection, type Difference } from '../../data-safety/compareData';
 import {
     listRestorePoints, readSnapshot, snapshotsToDelete, takeSnapshot, type RestorePoint, type SnapshotReason,
 } from '../../data-safety/snapshots';
 import { readEverything } from '../../data-safety/storeAll';
 import { goBackTo } from '../../services/restorePoints';
+import { Button } from '../ui/Button';
+import { EmptyState } from '../ui/EmptyState';
+import { Skeleton } from '../ui/Skeleton';
 import { DataWindow } from './DataWindow';
 import { amount, describeCounts, momentText, type Language } from './dataText';
 
@@ -135,18 +138,18 @@ export function RestorePoints({ onClose, onRestored, language }: RestorePointsPr
                     <p className="import-file-date">{t.intro}</p>
                     <div className="import-actions" role="status">
                         {replaces && <p className="import-hint">{t.full(momentText(replaces.createdAt, language))}</p>}
-                        <button className="import-btn-primary" onClick={save} disabled={busy || !points}>{replaces ? t.saveAnyway : t.save}</button>
+                        <Button wide onClick={save} disabled={busy || !points}>{replaces ? t.saveAnyway : t.save}</Button>
                         {saved && <p className="import-hint">{t.saved}</p>}
                     </div>
-                    {!points && <p className="import-hint">{t.loading}</p>}
-                    {points?.length === 0 && <p className="import-hint">{t.none}</p>}
+                    {!points && <Skeleton label={t.loading} />}
+                    {points?.length === 0 && <EmptyState icon={<History size={28} aria-hidden="true" />}>{t.none}</EmptyState>}
                     <ul className="data-list">
                         {points?.map((point) => (
                             <li key={point.id}>
                                 <strong id={`restore-point-${point.id}`}>{momentText(point.createdAt, language)}</strong>
                                 <small>{t.reasons[point.reason]}</small>
                                 <small>{describeCounts(point.counts, language)}</small>
-                                <button className="import-btn-secondary" aria-describedby={`restore-point-${point.id}`} disabled={busy} onClick={() => look(point)}>{t.look}</button>
+                                <Button wide look="secondary" aria-describedby={`restore-point-${point.id}`} disabled={busy} onClick={() => look(point)}>{t.look}</Button>
                             </li>
                         ))}
                     </ul>
@@ -188,8 +191,8 @@ export function RestorePoints({ onClose, onRestored, language }: RestorePointsPr
                     )}
                     <p className="import-notice"><span>{t.rest} {t.canUndo}</span></p>
                     <div className="import-actions">
-                        <button className="import-btn-primary" disabled={busy} onClick={() => restore(details)}>{busy ? t.going : t.confirm}</button>
-                        <button className="import-btn-secondary" disabled={busy} onClick={() => setDetails(null)}>{t.back}</button>
+                        <Button wide disabled={busy} onClick={() => restore(details)}>{busy ? t.going : t.confirm}</Button>
+                        <Button wide look="secondary" disabled={busy} onClick={() => setDetails(null)}>{t.back}</Button>
                     </div>
                 </>
             )}

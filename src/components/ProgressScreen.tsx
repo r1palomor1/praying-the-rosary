@@ -10,6 +10,7 @@ import { useNavigationHandler } from '../hooks/useNavigationHandler';
 import { DayEditorSheet } from './DayEditorSheet';
 import { EnhancedStatsCards } from './EnhancedStatsCards';
 import type { MysterySetType } from '../types';
+import './shared/Calendar.css';
 import './ProgressScreen.css';
 
 interface ProgressScreenProps {
@@ -20,7 +21,7 @@ interface ProgressScreenProps {
 }
 
 export function ProgressScreen({ onNavigateHome, onNavigateToMysteries, onNavigateToPrayers, onStartPrayer }: ProgressScreenProps) {
-    const { language } = useApp();
+    const { language, currentMysterySet } = useApp();
     // The numbers below are read from storage each time the page is shown; after an import or its undo, that is now
     useDataVersion(['rosary']);
     const [currentDate, setCurrentDate] = useState(new Date());
@@ -229,7 +230,7 @@ export function ProgressScreen({ onNavigateHome, onNavigateToMysteries, onNaviga
     };
 
     return (
-        <div className="progress-container-v2">
+        <div className="progress-container-v2" data-accent={currentMysterySet}>
             <header className="progress-header-v2">
                 <h1 className="progress-title-v2">{t.title}</h1>
                 <p className="progress-date">

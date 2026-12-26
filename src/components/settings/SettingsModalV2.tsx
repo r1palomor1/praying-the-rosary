@@ -5,12 +5,13 @@ import { useToast } from '../../context/ToastContext';
 import { subscribeToData } from '../../data-safety/dataEvents';
 import { canShareBackup, exportBackup, saveBackupFile, type ExportResult } from '../../services/exportBackup';
 import { restoreBibleBackup } from '../../services/bibleJourneys';
-import { useBackToClose } from '../../navigation/useBack';
 import { resetInProgressPrayers } from '../../services/resetProgress';
 import { goBackTo } from '../../services/restorePoints';
 import { isDebugMode } from '../../utils/debugMode';
 import { getVersionInfo, formatDateTime, type VersionInfo } from '../../utils/version';
 import { getRosaryStartDate, setRosaryStartDate, getSacredStartDate, setSacredStartDate, getBibleStartDate, setBibleStartDate } from '../../utils/progressSettings';
+import { Button } from '../ui/Button';
+import { Sheet } from '../ui/Sheet';
 import { VersionModal } from '../VersionModal';
 import { TextSizeModal } from './TextSizeModal';
 import { DateEditModal } from './DateEditModal';
@@ -60,10 +61,6 @@ export function SettingsModalV2({ isOpen, onClose, currentMysteryName: _currentM
     const [exportFailed, setExportFailed] = useState(false);
     const [hasBibleBackupFlag, setHasBibleBackupFlag] = useState(false);
 
-    useBackToClose(isOpen && showTextSizeModal, () => setShowTextSizeModal(false));
-    useBackToClose(isOpen && showDateModal, () => setShowDateModal(false));
-    useBackToClose(isOpen && showAnnouncementModal, () => setShowAnnouncementModal(false));
-    useBackToClose(isOpen && showVersionModal, () => setShowVersionModal(false));
 
     // Fetch version info and start dates on mount, and read the stored values again after an import, undo or restore
     useEffect(() => {
@@ -220,31 +217,24 @@ export function SettingsModalV2({ isOpen, onClose, currentMysteryName: _currentM
 
     const handleExport = async (save: () => Promise<ExportResult>) => setExportFailed((await save()) === 'failed');
 
-    const handleDateApply = () => {
-        // No-op: DateEditModal already saves via onRosaryDateChange, onSacredDateChange, onBibleDateChange
-        // Those handlers update parent state AND call progressSettings functions to save to localStorage
-    };
-
     return (
-        <div className="settings-modal-v2">
+        <Sheet
+            height="full"
+            accent="gold"
+            className="settings-modal-v2"
+            title={t.title}
+            closeLabel={t.close}
+            closeButton={<Button className="settings-close-button" onClick={onClose}>{t.close}</Button>}
+            onClose={onClose}
+        >
             <div className="settings-content">
-                {/* Header */}
-                <header className="settings-header">
-                    <h1 className="settings-title">{t.title}</h1>
-                    <button className="settings-close-button" onClick={onClose} aria-label={t.close}>
-                        {t.close}
-                    </button>
-                </header>
-
                 {/* Sections */}
                 <div className="settings-sections">
                     <GeneralSection language={language} onLanguageChange={setLanguage} onResetClick={handleResetClick} showConfirmReset={showConfirmReset} onResetBibleClick={handleResetBibleClick} showConfirmBibleReset={showConfirmBibleReset} hasBibleBackupFlag={hasBibleBackupFlag} onRestoreBibleClick={handleRestoreBibleClick} onExportDataClick={() => handleExport(exportBackup)} onSaveFileClick={canShareBackup() ? () => handleExport(saveBackupFile) : undefined} exportFailed={exportFailed} onImportDataClick={() => setDataWindow('import')} onRestorePointsClick={() => setDataWindow('restore-points')} onPastJourneysClick={() => setDataWindow('past-journeys')} bibleRestoreFailed={bibleRestoreFailed} bibleResetFailed={bibleResetFailed} translations={t} currentLanguage={currentLanguage} />
 
-                    
-
                     <AISection translations={t} currentLanguage={language} />
 
-                      <ProgressTrackingSection
+                    <ProgressTrackingSection
                         rosaryStartDate={rosaryStartDate}
                         sacredStartDate={sacredStartDate}
                         bibleStartDate={bibleStartDate}
@@ -314,13 +304,14 @@ export function SettingsModalV2({ isOpen, onClose, currentMysteryName: _currentM
             )}
 
             {/* Text Size Modal */}
-            <TextSizeModal
-                isOpen={showTextSizeModal}
-                onClose={() => setShowTextSizeModal(false)}
-                currentSize={fontSize}
-                onSelect={setFontSize}
-                language={language}
-            />
+            {showTextSizeModal && (
+                <TextSizeModal
+                    onClose={() => setShowTextSizeModal(false)}
+                    current={fontSize}
+                    onSelect={setFontSize}
+                    language={language}
+                />
+            )}
 
             {showAnnouncementModal && (
                 <AnnouncementModal
@@ -332,27 +323,27 @@ export function SettingsModalV2({ isOpen, onClose, currentMysteryName: _currentM
             )}
 
             {/* Date Edit Modal */}
-            <DateEditModal
-                isOpen={showDateModal}
-                onClose={() => setShowDateModal(false)}
-                rosaryStartDate={rosaryStartDate}
-                sacredStartDate={sacredStartDate}
-                bibleStartDate={bibleStartDate}
-                onRosaryDateChange={(date) => {
-                    setRosaryStartDateState(date);
-                    setRosaryStartDate(date || null);
-                }}
-                onSacredDateChange={(date) => {
-                    setSacredStartDateState(date);
-                    setSacredStartDate(date || null);
-                }}
-                onBibleDateChange={(date) => {
-                    setBibleStartDateState(date);
-                    setBibleStartDate(date || null);
-                }}
-                onApply={handleDateApply}
-                language={language}
-            />
+            {showDateModal && (
+                <DateEditModal
+                    onClose={() => setShowDateModal(false)}
+                    rosaryStartDate={rosaryStartDate}
+                    sacredStartDate={sacredStartDate}
+                    bibleStartDate={bibleStartDate}
+                    onRosaryDateChange={(date) => {
+                        setRosaryStartDateState(date);
+                        setRosaryStartDate(date || null);
+                    }}
+                    onSacredDateChange={(date) => {
+                        setSacredStartDateState(date);
+                        setSacredStartDate(date || null);
+                    }}
+                    onBibleDateChange={(date) => {
+                        setBibleStartDateState(date);
+                        setBibleStartDate(date || null);
+                    }}
+                    language={language}
+                />
+            )}
 
             {/* Windows of their own */}
             {dataWindow === 'voices' && <VoiceSettings onClose={() => setDataWindow(null)} language={language} />}
@@ -360,8 +351,6 @@ export function SettingsModalV2({ isOpen, onClose, currentMysteryName: _currentM
             {dataWindow === 'import' && <ImportBackupModal onClose={() => setDataWindow(null)} language={language} />}
             {dataWindow === 'restore-points' && <RestorePoints onClose={() => setDataWindow(null)} onRestored={handleRestored} language={language} />}
             {dataWindow === 'past-journeys' && <PastJourneys onClose={() => setDataWindow(null)} language={language} />}
-        </div>
+        </Sheet>
     );
 }
-
-

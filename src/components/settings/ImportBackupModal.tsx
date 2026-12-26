@@ -4,6 +4,7 @@ import { SECTIONS, planImport, type ImportChoices, type ImportSummary } from '..
 import { readEverything } from '../../data-safety/storeAll';
 import { copyFromOlderVersion, importBackup, lastImport, undoLastImport } from '../../services/importBackup';
 import { BackupFileError, BackupManager, type BackupData } from '../../utils/backupManager';
+import { Button } from '../ui/Button';
 import { DataWindow } from './DataWindow';
 import { ImportPreview } from './ImportPreview';
 import { PAST_JOURNEYS_PLACE, amount, journeyText, momentText, type Language } from './dataText';
@@ -150,21 +151,21 @@ export function ImportBackupModal({ onClose, language }: ImportBackupModalProps)
                 <div className="import-step">
                     <Upload size={48} className="import-icon" aria-hidden="true" />
                     <p>{t.intro}</p>
-                    <button className="import-btn-primary" onClick={() => fileInput.current?.click()}>{t.chooseFile}</button>
+                    <Button wide onClick={() => fileInput.current?.click()}>{t.chooseFile}</Button>
 
                     {previous.record && (
                         <section className="import-previous">
                             <h3><History size={18} aria-hidden="true" />{t.lastImport}: {momentText(previous.record.createdAt, language)}</h3>
                             <p>{t.undoText}</p>
-                            <button className="import-btn-secondary" onClick={() => (confirmUndo ? undo() : setConfirmUndo(true))}>
+                            <Button wide look="secondary" onClick={() => (confirmUndo ? undo() : setConfirmUndo(true))}>
                                 {confirmUndo ? t.confirmUndo : t.undo}
-                            </button>
+                            </Button>
                         </section>
                     )}
                     {!previous.record && previous.copy && (
                         <section className="import-previous">
                             <h3><History size={18} aria-hidden="true" />{t.olderCopy}: {momentText(previous.copy.timestamp, language)}</h3>
-                            <button className="import-btn-secondary" onClick={() => previous.copy && show(previous.copy)}>{t.openCopy}</button>
+                            <Button wide look="secondary" onClick={() => previous.copy && show(previous.copy)}>{t.openCopy}</Button>
                         </section>
                     )}
                 </div>
@@ -175,10 +176,10 @@ export function ImportBackupModal({ onClose, language }: ImportBackupModalProps)
                     <ImportPreview backup={step.backup} intact={step.intact} plan={plan} choices={choices} onChange={setChoices} language={language} />
                     <footer className="import-actions">
                         {(waitingForJourney || nothingToDo) && <p className="import-hint" role="status">{waitingForJourney ? t.chooseJourney : t.nothingNew}</p>}
-                        <button className="import-btn-primary" disabled={busy || waitingForJourney || nothingToDo} onClick={() => run(step.backup, choices)}>
+                        <Button wide disabled={busy || waitingForJourney || nothingToDo} onClick={() => run(step.backup, choices)}>
                             {busy ? t.running : t.run}
-                        </button>
-                        <button className="import-btn-secondary" disabled={busy} onClick={() => fileInput.current?.click()}>{t.otherFile}</button>
+                        </Button>
+                        <Button wide look="secondary" disabled={busy} onClick={() => fileInput.current?.click()}>{t.otherFile}</Button>
                     </footer>
                 </>
             )}
@@ -189,8 +190,8 @@ export function ImportBackupModal({ onClose, language }: ImportBackupModalProps)
                     <div role="status"><h3>{t.done}</h3></div>
                     <ResultList summary={step.summary} language={language} />
                     {bibleAfter && <p>{t.current}: {journeyText(bibleAfter, language)}. {t.others}</p>}
-                    <button className="import-btn-primary" onClick={onClose}>{t.ready}</button>
-                    <button className="import-btn-secondary" onClick={undo}>{t.undo}</button>
+                    <Button wide onClick={onClose}>{t.ready}</Button>
+                    <Button wide look="secondary" onClick={undo}>{t.undo}</Button>
                 </div>
             )}
 
@@ -199,7 +200,7 @@ export function ImportBackupModal({ onClose, language }: ImportBackupModalProps)
                     <CheckCircle2 size={56} className="import-icon success" aria-hidden="true" />
                     <div role="status"><h3>{t.undone}</h3></div>
                     <p>{t.undoneText}</p>
-                    <button className="import-btn-primary" onClick={onClose}>{t.ready}</button>
+                    <Button wide onClick={onClose}>{t.ready}</Button>
                 </div>
             )}
         </DataWindow>

@@ -1,0 +1,25 @@
+/*
+ * The three typefaces of the app. They come with it, so they are there without internet too.
+ * Cinzel for titles, Crimson Text for prayers and readings, Manrope for buttons and labels.
+ * index.html loads the two that the first screens need before anything else.
+ */
+@import '@fontsource/cinzel/latin-400.css';
+@import '@fontsource/cinzel/latin-600.css';
+@import '@fontsource/cinzel/latin-700.css';
+@import '@fontsource/cinzel/latin-ext-400.css';
+@import '@fontsource/cinzel/latin-ext-600.css';
+@import '@fontsource/cinzel/latin-ext-700.css';
+
+@import '@fontsource/crimson-text/latin-400.css';
+@import '@fontsource/crimson-text/latin-400-italic.css';
+@import '@fontsource/crimson-text/latin-600.css';
+@import '@fontsource/crimson-text/latin-ext-400.css';
+@import '@fontsource/crimson-text/latin-ext-400-italic.css';
+@import '@fontsource/crimson-text/latin-ext-600.css';
+
+@import '@fontsource/manrope/latin-400.css';
+@import '@fontsource/manrope/latin-500.css';
+@import '@fontsource/manrope/latin-600.css';
+@import '@fontsource/manrope/latin-ext-400.css';
+@import '@fontsource/manrope/latin-ext-500.css';
+@import '@fontsource/manrope/latin-ext-600.css';

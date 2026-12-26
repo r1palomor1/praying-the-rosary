@@ -1,0 +1,7 @@
+.ui-dialog-small > .ui-window-panel {
+    max-width: 400px;
+}
+
+.ui-dialog-large > .ui-window-panel {
+    max-width: 600px;
+}

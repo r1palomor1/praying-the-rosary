@@ -6,7 +6,6 @@ import educationalDataEn from '../data/en-rosary-educational-content.json';
 import educationalDataEs from '../data/es-rosary-educational-content.json';
 import { litanyRows } from '../engine/rosaryScript';
 import { useSpokenSentence } from '../hooks/useSpokenSentence';
-import { useBackToClose } from '../navigation/useBack';
 import type { Language, MysterySetType } from '../types';
 import { isDebugMode } from '../utils/debugMode';
 import { PrayerFlowEngine, type PrayerStep } from '../utils/prayerFlowEngine';
@@ -26,13 +25,6 @@ import './MysteryBottomNav.css';
 const DebugOpacitySlider = lazy(() => import('./DebugOpacitySlider').then(({ DebugOpacitySlider }) => ({ default: DebugOpacitySlider })));
 
 type DecadeInfo = ReturnType<PrayerFlowEngine['getCurrentDecadeInfo']>;
-
-const MYSTERY_COLORS: Record<MysterySetType, string> = {
-    joyful: '#3B5B8C',
-    luminous: '#6E4A8D',
-    sorrowful: '#8B2A3D',
-    glorious: '#C5A059',
-};
 
 const MYSTERY_NAMES: Record<Language, Record<MysterySetType, string>> = {
     en: { joyful: 'Joyful Mysteries', luminous: 'Luminous Mysteries', sorrowful: 'Sorrowful Mysteries', glorious: 'Glorious Mysteries' },
@@ -77,7 +69,6 @@ export function MysteryScreen({ onComplete, onBack, startWithContinuous = false 
     const phrase = session.phrase;
 
     const [showSettings, setShowSettings] = useState(false);
-    useBackToClose(showSettings, () => setShowSettings(false));
     const [showLearnMore, setShowLearnMore] = useState(false);
     const [userWantsTextHidden, setUserWantsTextHidden] = useState(false);
     const showPrayerText = !userWantsTextHidden;
@@ -363,7 +354,7 @@ export function MysteryScreen({ onComplete, onBack, startWithContinuous = false 
     );
 
     return (
-        <div className={`mystery-screen-container ${!showPrayerText ? 'prayer-text-hidden' : ''}`}>
+        <div className={`mystery-screen-container ${!showPrayerText ? 'prayer-text-hidden' : ''}`} data-accent={currentMysterySet}>
             <MysteryHeader
                 mysteryLayout={mysteryLayout}
                 currentStepType={step.type}
@@ -387,7 +378,7 @@ export function MysteryScreen({ onComplete, onBack, startWithContinuous = false 
                 progress={flowEngine.getProgress()}
             />
 
-            <ProgressBar progress={flowEngine.getProgress()} color={MYSTERY_COLORS[currentMysterySet]} />
+            <ProgressBar progress={flowEngine.getProgress()} color="var(--accent)" />
 
             <HighlightErrorBoundary fallback={renderPrayer((text) => text)}>
                 {renderPrayer(renderTextWithHighlighting)}
@@ -435,7 +426,7 @@ export function MysteryScreen({ onComplete, onBack, startWithContinuous = false 
                 </Suspense>
             )}
 
-            {/* The picture's brightness while the text is hidden */}
+            {/* The picture's brightness while the text is hidden. It stands after the rules of the files, so it wins. */}
             {
                 mysteryLayout === 'cinematic' && userWantsTextHidden && (
                     <style>{`
@@ -445,7 +436,7 @@ export function MysteryScreen({ onComplete, onBack, startWithContinuous = false 
                             rgba(0, 0, 0, ${debugBaseOpacity / 100}) 0%, 
                             rgba(0, 0, 0, ${(debugBaseOpacity - 15) / 100}) 30%, 
                             rgba(0, 0, 0, ${(debugBaseOpacity - 35) / 100}) 60%, 
-                            rgba(0, 0, 0, ${debugSecondaryOpacity / 100}) 90%) !important;
+                            rgba(0, 0, 0, ${debugSecondaryOpacity / 100}) 90%);
                     }
                 `}</style>
                 )

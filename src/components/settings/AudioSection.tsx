@@ -1,4 +1,7 @@
 import { ChevronRight, Download, Gauge, MonitorSmartphone, ScrollText, Users } from 'lucide-react';
+import { Card } from '../ui/Card';
+import { Slider } from '../ui/Slider';
+import { Toggle } from '../ui/Toggle';
 
 interface AudioSectionProps {
     playbackSpeed: number;
@@ -37,7 +40,7 @@ export function AudioSection({
             <h2 className="settings-section-header">
                 {translations.audio}
             </h2>
-            <div className="settings-card settings-audio-card">
+            <Card className="settings-audio-card">
                 <div className="settings-audio-header">
                     <div className="settings-item-left">
                         <Gauge className="settings-icon" size={20} />
@@ -45,17 +48,18 @@ export function AudioSection({
                     </div>
                     <span className="settings-speed-value">{Math.round(playbackSpeed * 100)}%</span>
                 </div>
-                <input
-                    type="range"
-                    min="0.5"
-                    max="1.5"
-                    step="0.05"
-                    value={playbackSpeed}
-                    onChange={(e) => onSpeedChange(parseFloat(e.target.value))}
+                <Slider
                     className="settings-speed-slider"
+                    label={translations.speed}
+                    min={0.5}
+                    max={1.5}
+                    step={0.05}
+                    value={playbackSpeed}
+                    valueText={`${Math.round(playbackSpeed * 100)}%`}
+                    onChange={onSpeedChange}
                 />
-            </div>
-            <div className="settings-card settings-announcement-card">
+            </Card>
+            <Card className="settings-announcement-card">
                 <button className="settings-list-item" onClick={onAnnouncementClick}>
                     <div className="settings-item-left">
                         <ScrollText className="settings-icon" size={20} />
@@ -85,25 +89,14 @@ export function AudioSection({
                         <ChevronRight className="settings-chevron" size={20} />
                     </div>
                 </button>
-                <div className="settings-list-item settings-toggle-item">
-                    <div className="settings-item-left">
-                        <MonitorSmartphone className="settings-icon" size={20} />
-                        <span className="settings-item-label" id="keep-screen-on">{translations.keepScreenOn}</span>
-                    </div>
-                    <div className="settings-item-right">
-                        <label className="settings-toggle">
-                            <input
-                                type="checkbox"
-                                checked={keepScreenOn}
-                                onChange={(e) => onKeepScreenOnChange(e.target.checked)}
-                                className="settings-toggle-input"
-                                aria-labelledby="keep-screen-on"
-                            />
-                            <span className="settings-toggle-slider"></span>
-                        </label>
-                    </div>
-                </div>
-            </div>
+                <label className="settings-list-item">
+                    <span className="settings-item-left">
+                        <MonitorSmartphone className="settings-icon" size={20} aria-hidden="true" />
+                        <span className="settings-item-label">{translations.keepScreenOn}</span>
+                    </span>
+                    <Toggle checked={keepScreenOn} onChange={onKeepScreenOnChange} />
+                </label>
+            </Card>
         </section>
     );
 }

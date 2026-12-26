@@ -1,32 +1,32 @@
-/* ========================================
-   CINEMATIC MYSTERY VIEW STYLES
-   ======================================== */
-
-/* Container - Full screen immersive */
+/* The full-screen layout: the prayer over the picture */
 .cinematic-container {
     position: relative;
     width: 100%;
     height: calc(100vh - var(--prayer-nav-height));
     height: calc(100dvh - var(--prayer-nav-height));
-    /* Account for bottom nav bar */
     overflow: hidden;
 }
 
-/* ========================================
-   4-LAYER BACKGROUND SYSTEM
-   ======================================== */
+/* ===== The layers, from back to front ===== */
 
-/* Layer 1: Blurred Background */
-.cinematic-background {
+.cinematic-container .cinematic-background,
+.cinematic-container .cinematic-image,
+.cinematic-container .cinematic-overlay,
+.cinematic-container .cinematic-overlay-darker,
+.cinematic-container .cinematic-content {
     position: absolute;
     top: 0;
     left: 0;
     width: 100%;
     height: 100%;
+}
+
+/* A blurred copy of the picture */
+.cinematic-container .cinematic-background {
     z-index: 1;
 }
 
-.cinematic-bg-blur {
+.cinematic-container .cinematic-bg-blur {
     width: 100%;
     height: 100%;
     object-fit: cover;
@@ -34,56 +34,26 @@
     transform: scale(1.1);
 }
 
-/* Layer 2: Clear Main Image */
-.cinematic-image {
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-    object-fit: contain;
+/* The picture itself */
+.cinematic-container .cinematic-image {
     z-index: 2;
+    object-fit: contain;
 }
 
-/* Layer 3: Dynamic Overlay - Text ON (default gradient) */
-.cinematic-overlay {
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
+/* A shadow, so that the words can be read */
+.cinematic-container .cinematic-overlay,
+.cinematic-container .cinematic-overlay-darker {
+    z-index: 3;
     background: linear-gradient(to bottom,
             rgba(0, 0, 0, 0.90) 0%,
             rgba(0, 0, 0, 0.75) 30%,
             rgba(0, 0, 0, 0.50) 60%,
             rgba(0, 0, 0, 0.30) 90%);
-    z-index: 3;
     transition: all 0.5s ease;
 }
 
-/* Darker overlay for intro/closing prayers */
-.cinematic-overlay-darker {
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-    background: linear-gradient(to bottom,
-            rgba(0, 0, 0, 0.90) 0%,
-            rgba(0, 0, 0, 0.75) 30%,
-            rgba(0, 0, 0, 0.50) 60%,
-            rgba(0, 0, 0, 0.30) 90%);
-    z-index: 3;
-    transition: all 0.5s ease;
-}
-
-/* Layer 4: Content */
-.cinematic-content {
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
+/* The words. A long prayer, such as the Litany, can be scrolled. */
+.cinematic-container .cinematic-content {
     z-index: 4;
     display: flex;
     flex-direction: column;
@@ -91,248 +61,137 @@
     justify-content: flex-start;
     padding-top: 3vh;
     overflow-y: auto;
-    /* Allow scrolling for long prayers like litanies */
 }
 
-.cinematic-main {
-    width: 100%;
-    max-width: 1200px;
+.cinematic-container .cinematic-main {
     /* The end of a long prayer can be scrolled above the buttons */
     flex: none;
+    width: 100%;
+    max-width: 1200px;
     padding-bottom: var(--prayer-nav-height);
 }
 
 /* As high as the screen, or higher when the prayer is longer */
-.cinematic-main.h-full {
+.cinematic-container .cinematic-main.h-full {
     height: auto;
     min-height: 100%;
 }
 
-/* ========================================
-   TEXT HIDING BEHAVIOR
-   CRITICAL: Only hide body text and scripture, NOT titles/fruit
-   ======================================== */
-
-.cinematic-content.text-hidden .cinematic-text {
-    display: none;
-    /* Use display:none instead of opacity:0 to collapse space */
+/* A shadow behind the bottom bar */
+.cinematic-container::after {
+    content: '';
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 99;
+    height: 100px;
+    background: linear-gradient(to top,
+            rgba(0, 0, 0, 0.6) 0%,
+            rgba(0, 0, 0, 0.3) 50%,
+            rgba(0, 0, 0, 0) 100%);
+    pointer-events: none;
 }
 
-/* Adjust overlay opacity when text is hidden - lighter gradient */
+/* ===== While the text is hidden, the title and the fruit stay, and the picture is lighter ===== */
+
+.cinematic-container .cinematic-content.text-hidden .cinematic-text {
+    display: none;
+}
+
 .cinematic-container:has(.cinematic-content.text-hidden) .cinematic-overlay,
 .cinematic-container:has(.cinematic-content.text-hidden) .cinematic-overlay-darker {
     background: linear-gradient(to bottom,
             rgba(0, 0, 0, 0.55) 0%,
             rgba(0, 0, 0, 0.40) 30%,
             rgba(0, 0, 0, 0.20) 60%,
-            rgba(0, 0, 0, 0.00) 90%) !important;
+            rgba(0, 0, 0, 0.00) 90%);
 }
 
-/* Bottom navigation scrim - ensures nav icons are always visible */
-.cinematic-container::after {
-    content: '';
-    position: fixed;
-    bottom: 0;
-    left: 0;
-    right: 0;
-    height: 100px;
-    background: linear-gradient(to top,
-            rgba(0, 0, 0, 0.6) 0%,
-            rgba(0, 0, 0, 0.3) 50%,
-            rgba(0, 0, 0, 0) 100%);
-    z-index: 99;
-    pointer-events: none;
-}
+/* ===== The words ===== */
 
-/* ========================================
-   TYPOGRAPHY - EXACT FONT SIZES FROM TESTING
-   ======================================== */
-
-/* Prayer Titles - ALWAYS VISIBLE */
-.cinematic-title {
-    font-size: 2rem;
-    /* 32px - EXACT */
-    color: #FFD700;
-    /* Gold */
-    text-transform: uppercase;
-    font-weight: bold;
-    text-align: center;
+.cinematic-container .cinematic-title {
     margin-bottom: var(--spacing-md);
-}
-
-/* Fruit Label - ALWAYS VISIBLE */
-.cinematic-fruit-label {
-    font-size: 1.75rem;
-    /* 28px - EXACT */
-    color: #FFD700;
-    /* Gold */
-    text-transform: uppercase;
+    font-size: 2rem;
     font-weight: bold;
     text-align: center;
+    text-transform: uppercase;
+    color: #FFD700;
+}
+
+.cinematic-container .cinematic-fruit-label {
     margin: var(--spacing-sm) 0;
-}
-
-/* Prayer Text - Can be hidden */
-.cinematic-text {
-    font-size: 1.375rem;
-    /* 22px - EXACT */
+    font-size: 1.75rem;
+    font-weight: bold;
     text-align: center;
+    text-transform: uppercase;
+    color: #FFD700;
+}
+
+.cinematic-container .cinematic-text {
     max-width: 800px;
+    font-size: 1.375rem;
     line-height: 1.7;
-    color: #f3f4f6;
-    /* Gray-100 */
-    text-indent: 0;
-    /* No first-line indentation */
+    text-align: center;
+    color: #F3F4F6;
 }
 
-/* Hail Mary Response (second paragraph) */
-.cinematic-text.mt-4 {
-    color: #FBBF24;
-    /* Bright amber - matches litany response */
+/* The response, as in "Holy Mary, Mother of God" */
+.cinematic-container .cinematic-text.mt-4 {
+    margin-top: 1rem;
     font-weight: 600;
+    color: #FBBF24;
 }
 
-/* ========================================
-   BEAD COUNTER - CRITICAL FIX
-   MUST be OUTSIDE .cinematic-main
-   Positioned at bottom 15%
-   ======================================== */
-
-.cinematic-container .bead-counter {
+/* The beads, near the bottom of the picture */
+.cinematic-container .cinematic-bead-counter {
     position: absolute;
     bottom: 30%;
-    /* Desktop: 30% from bottom (Matching mobile/tablet height) */
     left: 50%;
-    transform: translateX(-50%);
-    z-index: 10;
-    display: flex;
-    justify-content: center;
+    z-index: var(--z-raised);
+    flex-wrap: nowrap;
     gap: var(--spacing-xs);
+    transform: translateX(-50%);
 }
 
-/* Bead styling */
-.bead {
-    width: 32px;
-    height: 32px;
-    border-radius: 50%;
-    background: rgba(255, 255, 255, 0.1);
-    border: 2px solid rgba(255, 255, 255, 0.3);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    transition: all 0.2s ease;
-}
-
-.bead-active {
-    background: #7C3AED;
-    /* Purple-600 */
-    border-color: rgba(255, 255, 255, 0.5);
-}
-
-.bead-number {
-    font-size: 13px;
-    /* EXACT - CRITICAL FIX */
-    font-weight: 700;
-    /* CRITICAL FIX */
-    color: white;
-    /* CRITICAL FIX */
-    line-height: 1;
-    /* CRITICAL FIX */
-    padding-top: 1px;
-    /* CRITICAL FIX - centers vertically */
-}
-
-/* ========================================
-   UTILITY CLASSES
-   ======================================== */
-
-.space-y-2>*+* {
-    margin-top: 0.5rem;
-}
-
-.space-y-4>*+* {
-    margin-top: 1rem;
-}
-
-.space-y-6>*+* {
-    margin-top: 1.5rem;
-}
-
-.space-y-8>*+* {
-    margin-top: 2rem;
-}
-
-.pt-4 {
-    padding-top: 1rem;
-}
-
-.pt-8 {
-    padding-top: 2rem;
-}
-
-.mb-8 {
-    margin-bottom: 2rem;
-}
-
-.mt-4 {
-    margin-top: 1rem;
-}
-
-.mt-8 {
-    margin-top: 2rem;
-}
-
-.text-center {
-    text-align: center;
-}
-
-.flex {
-    display: flex;
-}
-
-.flex-col {
-    flex-direction: column;
-}
-
-.h-full {
-    height: 100%;
-}
-
-.max-w-2xl {
-    max-width: 42rem;
-}
-
-.mx-auto {
-    margin-left: auto;
-    margin-right: auto;
-}
-
-.px-6 {
-    padding-left: 1.5rem;
-    padding-right: 1.5rem;
-}
-
-/* Responsive adjustments */
 @media (max-width: 768px) {
-    .cinematic-title {
+    .cinematic-container .cinematic-title {
         font-size: 1.75rem;
     }
 
-    .cinematic-fruit-label {
+    .cinematic-container .cinematic-fruit-label {
         font-size: 1.5rem;
     }
 
-    .cinematic-text {
+    .cinematic-container .cinematic-text {
         font-size: 1.25rem;
     }
+}
 
-    .bead {
-        width: 24px;
-        height: 24px;
-    }
+/* ===== Small helpers ===== */
 
-    .cinematic-container .bead-counter {
-        bottom: 30%;
-        /* Mobile: Higher position to clear nav bar */
-    }
+.cinematic-container .space-y-2 > * + * {
+    margin-top: 0.5rem;
+}
+
+.cinematic-container .space-y-4 > * + * {
+    margin-top: 1rem;
+}
+
+.cinematic-container .space-y-6 > * + * {
+    margin-top: 1.5rem;
+}
+
+.cinematic-container .max-w-2xl {
+    max-width: 42rem;
+}
+
+.cinematic-container .mx-auto {
+    margin-right: auto;
+    margin-left: auto;
+}
+
+.cinematic-container .px-6 {
+    padding-right: 1.5rem;
+    padding-left: 1.5rem;
 }

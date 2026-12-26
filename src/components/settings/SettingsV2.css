@@ -1,221 +1,83 @@
-/* ========================================
-   SETTINGS MODAL V2 - Brown/Beige Theme
-   ======================================== */
-
-/* Color Tokens */
-:root {
-    --settings-primary: #a87d3e;
-    --settings-secondary: #D4AF37;
-    --settings-bg-dark: #1e1a14;
-    --settings-surface-dark: #1E293B;
-    --settings-surface-light: #FFFFFF;
-    --settings-text-primary: #f1f5f9;
-    --settings-text-secondary: #94a3b8;
-    --settings-text-muted: #64748b;
-    --settings-divider: rgba(148, 163, 184, 0.1);
-    --settings-reset-color: #ef4444;
+/* Settings covers the whole screen, with its content in one column */
+.settings-modal-v2 > .ui-window-panel > .ui-screen-header {
+    width: 100%;
+    max-width: 30rem;
+    margin: 0 auto;
+    padding-inline: var(--space-4);
+    border-bottom: none;
 }
 
-/* Modal Container */
-.settings-modal-v2 {
-    position: fixed;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    background-color: var(--settings-bg-dark);
-    color: var(--settings-text-primary);
-    overflow-y: auto;
-    z-index: 9999;
-    padding-bottom: 5rem;
+.settings-modal-v2 > .ui-window-panel > .ui-screen-header .ui-screen-title {
+    /* With the largest text the long Spanish title still fits beside the button */
+    font-size: min(1.5rem, 5.8vw);
+    letter-spacing: 0.08em;
+}
+
+.settings-modal-v2 .settings-close-button {
+    min-height: var(--tap);
+    border-radius: 999px;
+    font-size: 0.8125rem;
+    letter-spacing: 0.05em;
+}
+
+.settings-modal-v2 > .ui-window-panel > .ui-window-body {
+    padding: var(--space-2) max(var(--space-4), var(--safe-right)) max(var(--space-12), var(--safe-bottom)) max(var(--space-4), var(--safe-left));
 }
 
 .settings-content {
     max-width: 28rem;
     margin: 0 auto;
-    padding: 0 1rem;
 }
 
-/* Header */
-.settings-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-start;
-    margin-bottom: 2rem;
-    padding-top: 3rem;
-}
-
-.settings-title {
-    font-family: 'Noto Serif', serif;
-    font-size: 1.5rem;
-    font-weight: 700;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    color: var(--settings-text-primary);
-}
-
-.settings-close-button {
-    background-color: var(--settings-primary);
-    color: white;
-    padding: 0.5rem 1.5rem;
-    border-radius: 9999px;
-    border: none;
-    font-family: 'Noto Serif', serif;
-    font-size: 0.75rem;
-    font-weight: 700;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
-    cursor: pointer;
-    box-shadow: 0 10px 15px -3px rgba(168, 125, 62, 0.2);
-    transition: all 0.2s;
-}
-
-.settings-close-button:hover {
-    background-color: #8f6a35;
-    transform: translateY(-1px);
-    box-shadow: 0 15px 20px -3px rgba(168, 125, 62, 0.3);
-}
-
-.settings-close-button:active {
-    transform: translateY(0);
-}
-
-/* Sections */
 .settings-sections {
     display: flex;
     flex-direction: column;
-    gap: 1.5rem;
+    gap: var(--space-6);
 }
 
 .settings-section-header {
-    font-family: 'Noto Serif', serif;
-    font-size: 0.75rem;
+    display: flex;
+    align-items: center;
+    min-height: 28px;
+    margin: 0 0 var(--space-2);
+    font-size: 0.8125rem;
     font-weight: 700;
-    letter-spacing: 0.2em;
+    letter-spacing: 0.15em;
     text-transform: uppercase;
-    color: var(--settings-secondary);
-    margin-bottom: 0.75rem;
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
+    color: var(--accent-text);
 }
 
-.settings-info-icon {
-    color: var(--settings-secondary);
-    opacity: 0.6;
-    cursor: help;
+/* The button does not make the line higher */
+.settings-section-header > .ui-icon-button {
+    margin: calc(-1 * var(--space-2)) 0;
+    color: inherit;
 }
 
-/* Cards */
-.settings-card {
-    background-color: var(--settings-surface-dark);
-    border-radius: 1rem;
-    overflow: hidden;
-    box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1);
-}
-
-/* Groups */
-.settings-group {
-    margin-bottom: 1.5rem;
-}
-
-.settings-group:last-child {
-    margin-bottom: 0;
-}
-
-.settings-group-header {
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-    margin-bottom: 0.75rem;
-}
-
-.settings-group-title {
+.settings-modal-v2 .settings-explanation {
+    margin-bottom: var(--space-3);
     font-size: 0.875rem;
-    font-weight: 500;
-    color: var(--settings-text-primary);
 }
 
-/* Button Groups */
-.settings-button-group {
-    display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: 0.5rem;
+.settings-content .ui-card + .ui-card {
+    margin-top: var(--space-3);
 }
 
-.settings-option-button {
-    padding: 0.625rem 1rem;
-    border-radius: 0.5rem;
-    border: 1px solid rgba(168, 125, 62, 0.3);
-    background-color: transparent;
-    color: var(--settings-text-secondary);
-    font-size: 0.875rem;
-    font-weight: 500;
-    cursor: pointer;
-    transition: all 0.2s;
-}
-
-.settings-option-button:hover {
-    border-color: rgba(168, 125, 62, 0.5);
-    background-color: rgba(168, 125, 62, 0.05);
-}
-
-.settings-option-button.active {
-    background-color: var(--settings-primary);
-    border-color: var(--settings-primary);
-    color: white;
-}
-
-/* Reset Button */
-.settings-reset-button {
-    width: 100%;
-    padding: 0.75rem;
-    border-radius: 0.5rem;
-    border: none;
-    background-color: rgba(239, 68, 68, 0.1);
-    color: var(--settings-reset-color);
-    font-size: 0.875rem;
-    font-weight: 600;
-    cursor: pointer;
-    transition: all 0.2s;
-}
-
-.settings-reset-button:hover {
-    background-color: rgba(239, 68, 68, 0.15);
-}
-
-.settings-reset-button.confirm {
-    background-color: var(--settings-reset-color);
-    color: white;
-    animation: pulse 0.5s ease-in-out;
-}
-
-@keyframes pulse {
-
-    0%,
-    100% {
-        transform: scale(1);
-    }
-
-    50% {
-        transform: scale(1.02);
-    }
-}
-
-/* List Items */
+/* One line in a card */
 .settings-list-item {
-    width: 100%;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 1rem;
-    background: transparent;
+    gap: var(--space-3);
+    width: 100%;
+    min-height: 56px;
+    padding: var(--space-3) var(--space-4);
     border: none;
-    border-bottom: 1px solid var(--settings-divider);
-    cursor: pointer;
-    transition: background-color 0.15s;
-    color: var(--settings-text-primary);
+    border-bottom: 1px solid var(--hairline);
+    background: transparent;
+    color: var(--text-strong);
     text-align: left;
+    cursor: pointer;
+    transition: background-color var(--motion-fast) var(--ease);
 }
 
 .settings-list-item:last-child {
@@ -223,573 +85,283 @@
 }
 
 .settings-list-item:active {
-    background-color: rgba(255, 255, 255, 0.05);
+    background: rgba(255, 255, 255, 0.08);
+}
+
+.settings-list-item:focus-visible {
+    outline: 2px solid var(--accent-text);
+    outline-offset: -2px;
+    border-radius: var(--corner-medium);
+}
+
+@media (hover: hover) {
+    .settings-list-item:hover {
+        background: rgba(255, 255, 255, 0.04);
+    }
 }
 
 .settings-item-left {
     display: flex;
     align-items: center;
-    gap: 0.75rem;
+    gap: var(--space-3);
+    min-width: 0;
 }
 
 .settings-icon {
-    color: var(--settings-primary);
-    flex-shrink: 0;
+    flex: none;
+    color: var(--accent-text);
 }
 
 .settings-item-label {
-    font-size: 0.875rem;
+    font-size: 0.9375rem;
     font-weight: 500;
+    line-height: 1.35;
 }
 
 .settings-item-text {
     display: flex;
     flex-direction: column;
-    gap: 0.25rem;
+    gap: var(--space-1);
+    min-width: 0;
 }
 
 .settings-item-desc {
-    font-size: 0.625rem;
-    color: var(--settings-text-secondary);
+    font-size: 0.8125rem;
+    font-weight: 400;
+    line-height: 1.35;
+    color: var(--text-quiet);
 }
 
 .settings-item-right {
+    flex: none;
     display: flex;
     align-items: center;
-    gap: 0.5rem;
+    gap: var(--space-2);
+    max-width: 45%;
 }
 
 .settings-item-value {
+    min-width: 0;
     font-size: 0.875rem;
-    color: var(--settings-text-secondary);
-}
-
-.settings-reset-text {
-    color: var(--settings-reset-color);
-    font-weight: 500;
-}
-
-.settings-icon-red {
-    color: var(--settings-reset-color) !important;
-}
-
-.settings-label-red {
-    color: var(--settings-reset-color);
-}
-
-.settings-label-confirm {
-    color: white;
-    font-weight: 600;
-}
-
-.settings-reset-item-confirm {
-    background-color: var(--settings-reset-color) !important;
+    line-height: 1.35;
+    color: var(--text-quiet);
+    text-align: right;
 }
 
 .settings-chevron {
-    font-size: 1.25rem;
-    color: var(--settings-text-secondary);
-    line-height: 1;
+    flex: none;
+    color: var(--text-quiet);
 }
 
-/* Progress Tracking Card */
+/* From which day each prayer counts */
 .settings-progress-card {
-    padding: 1rem;
-}
-
-.settings-progress-content {
     display: flex;
-    justify-content: space-between;
+    flex-wrap: wrap;
     align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding: var(--space-4);
 }
 
-.settings-progress-info {
-    flex: 1;
-}
-
-.settings-progress-label {
-    font-size: 0.75rem;
-    color: var(--settings-text-secondary);
-    margin-bottom: 0.25rem;
-}
-
-.settings-progress-dates {
+.settings-progress-card dl {
+    display: grid;
+    gap: var(--space-2);
     font-size: 0.875rem;
+    line-height: 1.35;
+}
+
+.settings-progress-card dl > div {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--space-2);
+}
+
+.settings-progress-card dt {
+    color: var(--text-quiet);
+}
+
+.settings-progress-card dd {
+    color: var(--text-strong);
     font-weight: 600;
-    color: var(--settings-text-primary);
 }
 
-.settings-edit-button {
-    background-color: rgba(168, 125, 62, 0.1);
-    color: var(--settings-primary);
-    padding: 0.375rem 1rem;
-    border-radius: 0.5rem;
-    border: none;
-    font-size: 0.75rem;
-    font-weight: 700;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
-    cursor: pointer;
-    transition: background-color 0.2s;
+.settings-progress-card .settings-edit-button {
+    min-height: var(--tap);
+    padding-inline: var(--space-4);
+    font-size: 0.8125rem;
 }
 
-.settings-edit-button:hover {
-    background-color: rgba(168, 125, 62, 0.2);
-}
-
-.settings-edit-button:active {
-    background-color: rgba(168, 125, 62, 0.15);
-}
-
-/* Toggle Switch */
-.settings-toggle-item {
-    cursor: default;
-}
-
-.settings-toggle {
-    position: relative;
-    display: inline-block;
-    width: 2.75rem;
-    height: 1.5rem;
-}
-
-.settings-toggle-input {
-    opacity: 0;
-    width: 0;
-    height: 0;
-}
-
-.settings-toggle-slider {
-    position: absolute;
-    cursor: pointer;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    background-color: #334155;
-    transition: 0.3s;
-    border-radius: 9999px;
-}
-
-.settings-toggle-slider:before {
-    position: absolute;
-    content: "";
-    height: 1.25rem;
-    width: 1.25rem;
-    left: 0.125rem;
-    bottom: 0.125rem;
-    background-color: white;
-    transition: 0.3s;
-    border-radius: 50%;
-}
-
-.settings-toggle-input:checked+.settings-toggle-slider {
-    background-color: var(--settings-primary);
-}
-
-.settings-toggle-input:checked+.settings-toggle-slider:before {
-    transform: translateX(1.25rem);
-}
-
-/* Audio Section */
+/* Speed */
 .settings-audio-card {
-    padding: 1rem;
-}
-
-.settings-announcement-card {
-    margin-top: 0.75rem;
+    padding: var(--space-4) var(--space-4) var(--space-1);
 }
 
 .settings-audio-header {
     display: flex;
-    justify-content: space-between;
     align-items: center;
-    margin-bottom: 1rem;
+    justify-content: space-between;
+    gap: var(--space-3);
+    color: var(--text-strong);
 }
 
 .settings-speed-value {
-    font-size: 0.75rem;
+    font-size: 0.875rem;
     font-weight: 700;
-    color: var(--settings-primary);
+    color: var(--accent-text);
 }
 
-.settings-speed-slider {
-    width: 100%;
-    height: 0.375rem;
-    background: #334155;
-    border-radius: 9999px;
-    outline: none;
-    -webkit-appearance: none;
-    appearance: none;
-    cursor: pointer;
-}
-
-.settings-speed-slider::-webkit-slider-thumb {
-    -webkit-appearance: none;
-    appearance: none;
-    width: 1rem;
-    height: 1rem;
-    background: var(--settings-primary);
-    border-radius: 50%;
-    cursor: pointer;
-    transition: transform 0.2s;
-}
-
-.settings-speed-slider::-webkit-slider-thumb:hover {
-    transform: scale(1.1);
-}
-
-.settings-speed-slider::-moz-range-thumb {
-    width: 1rem;
-    height: 1rem;
-    background: var(--settings-primary);
-    border-radius: 50%;
-    cursor: pointer;
-    border: none;
-    transition: transform 0.2s;
-}
-
-.settings-speed-slider::-moz-range-thumb:hover {
-    transform: scale(1.1);
-}
-
-/* Footer */
+/* The version, and the button for whoever looks for a fault */
 .settings-footer {
-    margin-top: 3rem;
+    margin-top: var(--space-6);
 }
 
 .settings-footer-row {
     display: flex;
-    justify-content: space-between;
     align-items: center;
-    gap: 1rem;
+    justify-content: space-between;
+    gap: var(--space-4);
 }
 
-.settings-version-button {
-    background: transparent;
-    border: none;
-    padding: 0;
-    cursor: pointer;
-    color: inherit;
+.settings-version-button,
+.settings-debug-button {
     display: flex;
     align-items: center;
-    gap: 0.5rem;
-    transition: opacity 0.2s;
-}
-
-.settings-version-button:hover {
-    opacity: 0.8;
-}
-
-.settings-version-text {
-    font-size: 0.6875rem;
-    color: var(--settings-text-muted);
+    gap: var(--space-2);
+    min-width: var(--tap);
+    min-height: var(--tap);
+    padding: 0;
+    border: none;
+    border-radius: var(--corner-small);
+    background: transparent;
+    color: var(--text-quiet);
+    font-size: 0.75rem;
     font-weight: 500;
-}
-
-.settings-version-icon {
-    color: var(--settings-text-secondary);
+    line-height: 1.35;
+    text-align: left;
+    cursor: pointer;
 }
 
 .settings-debug-button {
-    background: transparent;
-    border: none;
-    padding: 0.5rem;
-    cursor: pointer;
-    opacity: 0.3;
-    color: inherit;
-    display: flex;
-    align-items: center;
     justify-content: center;
-    transition: opacity 0.2s;
 }
 
-.settings-debug-button:hover {
-    opacity: 0.6;
+.settings-version-button:is(:hover, :active),
+.settings-debug-button:is(:hover, :active) {
+    color: var(--text-strong);
 }
 
-.settings-footer-icons {
-    display: flex;
-    gap: 1.5rem;
-    color: var(--settings-text-secondary);
+.settings-version-button:focus-visible,
+.settings-debug-button:focus-visible {
+    outline: 2px solid var(--accent-text);
 }
 
-.settings-footer-icon {
-    opacity: 0.4;
-    cursor: pointer;
-    transition: opacity 0.2s;
-}
-
-.settings-footer-icon:hover {
-    opacity: 0.6;
-}
-
-.settings-footer-icon.active {
-    opacity: 1;
-}
-
-/* Modal Overlays */
-.settings-modal-overlay {
-    position: fixed;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    background-color: rgba(0, 0, 0, 0.7);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    z-index: 10000;
-    padding: 1rem;
-}
-
-/* Picker Modal (Text Size) */
-.settings-picker-modal {
-    background-color: var(--settings-surface-dark);
-    border-radius: 1rem;
-    max-width: 24rem;
-    width: 100%;
-    box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.3);
-}
-
-.settings-picker-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 1.5rem;
-    border-bottom: 1px solid var(--settings-divider);
-}
-
-.settings-picker-title {
-    font-family: 'Noto Serif', serif;
-    font-size: 1.25rem;
-    font-weight: 700;
-    color: var(--settings-text-primary);
-}
-
-.settings-picker-close {
-    background: transparent;
-    border: none;
-    color: var(--settings-text-secondary);
-    cursor: pointer;
-    padding: 0.25rem;
-    transition: color 0.2s;
-}
-
-.settings-picker-close:hover {
-    color: var(--settings-text-primary);
-}
-
-.settings-picker-options {
-    padding: 0.5rem;
+/* Text size and announcement: one of a few */
+.settings-picker .ui-window-body {
+    display: grid;
+    gap: var(--space-1);
+    padding: var(--space-2);
 }
 
 .settings-picker-option {
-    width: 100%;
     display: flex;
+    align-items: center;
     justify-content: space-between;
-    align-items: center;
-    padding: 1rem 1.5rem;
-    background: transparent;
-    border: none;
-    border-radius: 0.5rem;
-    color: var(--settings-text-primary);
-    font-size: 1rem;
-    cursor: pointer;
-    transition: background-color 0.2s;
-    text-align: left;
-}
-
-.settings-picker-option:hover {
-    background-color: rgba(168, 125, 62, 0.1);
-}
-
-.settings-picker-option.active {
-    background-color: rgba(168, 125, 62, 0.2);
-    color: var(--settings-primary);
-    font-weight: 600;
-}
-
-.settings-picker-option .settings-item-text {
-    text-align: left;
-}
-
-.settings-picker-option .settings-item-desc {
-    font-size: 0.8125rem;
-    font-weight: 400;
-}
-
-.settings-picker-check {
-    color: var(--settings-primary);
-    font-size: 1.25rem;
-    font-weight: bold;
-}
-
-/* Date Edit Modal */
-.settings-date-modal {
-    background-color: var(--settings-surface-dark);
-    border-radius: 1rem;
-    max-width: 28rem;
+    gap: var(--space-3);
     width: 100%;
-    max-height: 90vh;
-    overflow-y: auto;
-    box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.3);
+    min-height: 52px;
+    padding: var(--space-3) var(--space-4);
+    border: none;
+    border-radius: var(--corner-medium);
+    background: transparent;
+    color: var(--text-strong);
+    font-size: 1rem;
+    line-height: 1.35;
+    text-align: left;
+    cursor: pointer;
+    transition: background-color var(--motion-fast) var(--ease);
 }
 
-.settings-date-content {
-    padding: 1.5rem;
+.settings-picker-option > svg {
+    flex: none;
 }
 
-.settings-date-presets {
-    margin-bottom: 2rem;
-}
-
-.settings-preset-label {
-    font-size: 0.875rem;
-    color: var(--settings-text-secondary);
-    margin-bottom: 0.75rem;
+.settings-picker-option[aria-pressed="true"] {
+    background: var(--accent-tint);
+    color: var(--accent-text);
     font-weight: 600;
 }
 
-.settings-preset-buttons {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 0.5rem;
+@media (hover: hover) {
+    .settings-picker-option[aria-pressed="false"]:hover {
+        background: rgba(255, 255, 255, 0.06);
+    }
 }
 
-.settings-preset-btn {
-    padding: 0.625rem;
-    border-radius: 0.5rem;
-    border: 1px solid rgba(168, 125, 62, 0.3);
-    background-color: transparent;
-    color: var(--settings-text-secondary);
-    font-size: 0.875rem;
-    font-weight: 500;
-    cursor: pointer;
-    transition: all 0.2s;
+.settings-picker-option:active {
+    background: rgba(255, 255, 255, 0.12);
 }
 
-.settings-preset-btn:hover {
-    border-color: var(--settings-primary);
-    background-color: rgba(168, 125, 62, 0.1);
-    color: var(--settings-primary);
+.settings-picker-option:focus-visible {
+    outline: 2px solid var(--accent-text);
+    outline-offset: -2px;
 }
 
-.settings-date-group {
-    margin-bottom: 1.5rem;
-}
-
-.settings-date-header {
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-    margin-bottom: 0.75rem;
+/* Start dates */
+.settings-date-group + .settings-date-group {
+    margin-top: var(--space-5);
 }
 
 .settings-date-label {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin-bottom: var(--space-2);
     font-size: 0.875rem;
     font-weight: 600;
-    color: var(--settings-text-primary);
+    color: var(--text-strong);
 }
 
-.settings-date-input-group {
+.settings-date-line {
     display: flex;
-    gap: 0.5rem;
+    flex-wrap: wrap;
+    gap: 0 var(--space-2);
 }
 
 .settings-date-input {
-    flex: 1;
-    padding: 0.75rem;
-    border-radius: 0.5rem;
-    border: 1px solid var(--settings-divider);
-    background-color: rgba(0, 0, 0, 0.2);
-    color: var(--settings-text-primary);
-    font-size: 0.875rem;
+    flex: 1 1 10rem;
+    min-width: 0;
+    min-height: 48px;
+    padding: 0 var(--space-3);
+    border: 1px solid var(--outline);
+    border-radius: var(--corner-small);
+    background: var(--surface-0);
+    color: var(--text-strong);
+    font-size: 1rem;
 }
 
-.settings-date-input:focus {
-    outline: none;
-    border-color: var(--settings-primary);
+.settings-date-input:focus-visible {
+    outline: 2px solid var(--accent-text);
+    outline-offset: 1px;
 }
 
-.settings-date-clear-btn {
-    padding: 0.75rem 1rem;
-    border-radius: 0.5rem;
+.settings-date-quick {
+    min-height: var(--tap);
+    padding: 0 var(--space-2);
     border: none;
-    background-color: rgba(239, 68, 68, 0.1);
-    color: var(--settings-reset-color);
-    font-size: 0.875rem;
-    font-weight: 600;
-    cursor: pointer;
-    transition: background-color 0.2s;
-}
-
-.settings-date-clear-btn:hover {
-    background-color: rgba(239, 68, 68, 0.2);
-}
-
-.settings-date-actions {
-    display: flex;
-    gap: 0.75rem;
-    margin-top: 2rem;
-}
-
-.settings-date-cancel-btn {
-    flex: 1;
-    padding: 0.875rem;
-    border-radius: 0.5rem;
-    border: 1px solid var(--settings-divider);
-    background-color: transparent;
-    color: var(--settings-text-secondary);
-    font-size: 0.875rem;
-    font-weight: 600;
-    cursor: pointer;
-    transition: all 0.2s;
-}
-
-.settings-date-cancel-btn:hover {
-    background-color: rgba(255, 255, 255, 0.05);
-    color: var(--settings-text-primary);
-}
-
-.settings-date-apply-btn {
-    flex: 1;
-    padding: 0.875rem;
-    border-radius: 0.5rem;
-    border: none;
-    background-color: var(--settings-primary);
-    color: white;
-    font-size: 0.875rem;
-    font-weight: 700;
-    cursor: pointer;
-    transition: all 0.2s;
-}
-
-.settings-date-apply-btn:hover {
-    background-color: #8f6a35;
-    transform: translateY(-1px);
-}
-/* Quick Date Actions */
-.settings-quick-actions {
-    display: flex;
-    gap: 0.75rem;
-    margin-top: 0.5rem;
-    padding-left: 0.25rem;
-}
-
-.settings-quick-btn {
-    background: none;
-    border: none;
-    color: var(--settings-text-muted);
-    font-size: 0.75rem;
-    cursor: pointer;
-    padding: 0;
+    border-radius: var(--corner-small);
+    background: transparent;
+    color: var(--text-quiet);
+    font-size: 0.8125rem;
     text-decoration: underline;
-    opacity: 0.8;
-    transition: all 0.2s;
+    text-underline-offset: 3px;
+    cursor: pointer;
 }
 
-.settings-quick-btn:hover {
-    color: var(--settings-primary);
-    opacity: 1;
+.settings-date-quick:is(:hover, :active) {
+    color: var(--accent-text);
+}
+
+.settings-date-quick:focus-visible {
+    outline: 2px solid var(--accent-text);
+    outline-offset: -2px;
 }

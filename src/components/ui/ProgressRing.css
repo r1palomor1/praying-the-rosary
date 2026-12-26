@@ -1,0 +1,36 @@
+.ui-ring {
+    position: relative;
+    display: grid;
+    place-items: center;
+    color: var(--text-strong);
+    font-family: var(--font-ui);
+    font-weight: 600;
+}
+
+.ui-ring > svg {
+    position: absolute;
+    inset: 0;
+    /* It begins at the top */
+    transform: rotate(-90deg);
+}
+
+.ui-ring circle {
+    fill: none;
+    stroke-width: 8;
+}
+
+.ui-ring-line {
+    stroke: rgba(148, 163, 184, 0.25);
+}
+
+.ui-ring-done {
+    stroke: var(--accent-text);
+    stroke-linecap: round;
+    transition: stroke-dashoffset var(--motion-slow) var(--ease);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .ui-ring-done {
+        transition: none;
+    }
+}

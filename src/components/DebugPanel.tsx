@@ -1,7 +1,9 @@
 import { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { Copy, X, Trash2 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { isSharedPlayer, switchPlayer } from '../engine/engineVersion';
+import { useFrontWindow } from './ui/windowLayer';
 import './DebugPanel.css';
 
 interface LogEntry {
@@ -14,6 +16,7 @@ const MAX_LOGS = 200;
 
 export function DebugPanel() {
     const { debugOpen, setDebugOpen } = useApp();
+    const frontWindow = useFrontWindow();
     const [logs, setLogs] = useState<LogEntry[]>([]);
     const [copySuccess, setCopySuccess] = useState(false);
 
@@ -63,7 +66,8 @@ export function DebugPanel() {
 
     if (!debugOpen) return null;
 
-    return (
+    // It is opened from Settings, and has to be in front of it
+    return createPortal(
         <div className="debug-panel">
             <div className="debug-header">
                 <h3>Debug Console</h3>
@@ -103,6 +107,7 @@ export function DebugPanel() {
                     ))
                 )}
             </div>
-        </div>
+        </div>,
+        frontWindow ?? document.body
     );
 }

@@ -1,52 +1,36 @@
-/* Toast Notification Styles */
+/* Short messages, above the bottom bar and in front of everything, also of a window */
 .toast-container {
     position: fixed;
     bottom: calc(80px + var(--safe-bottom));
-    /* Above the bottom nav */
     left: 50%;
     transform: translateX(-50%);
-    z-index: 2000;
-    /* Above everything */
+    z-index: var(--z-message);
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: var(--space-2);
+    /* What is under them can still be pressed */
     pointer-events: none;
-    /* Let clicks pass through */
 }
 
 .toast-message {
-    background: rgba(30, 41, 59, 0.95);
-    /* Slate 800 */
-    color: white;
-    padding: 12px 24px;
-    border-radius: 50px;
-    /* Pill shape */
-    font-family: var(--font-body);
-    font-size: 0.95rem;
-    font-weight: 500;
-    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
     display: flex;
     align-items: center;
-    gap: 8px;
-    animation: toastSlideUp 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-    -webkit-backdrop-filter: blur(8px);
-    backdrop-filter: blur(8px);
-    border: 1px solid rgba(255, 255, 255, 0.1);
+    gap: var(--space-2);
+    padding: var(--space-3) var(--space-6);
+    border: 1px solid var(--outline);
+    border-radius: 50px;
+    background: var(--surface-2);
+    box-shadow: var(--shadow-low);
+    color: var(--text-strong);
+    font-family: var(--font-ui);
+    font-size: 0.9375rem;
+    font-weight: 500;
+    line-height: 1.35;
+    animation: toast-appear var(--motion) var(--ease);
 }
 
-[data-theme="light"] .toast-message {
-    background: rgba(255, 255, 255, 0.95);
-    color: var(--color-text-primary);
-    border: 1px solid var(--color-border);
-    box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
-}
-
-.toast-message.success {
-    border-left: 3px solid var(--color-success);
-}
-
-.toast-message.info {
-    border-left: 3px solid var(--color-primary);
+.toast-message.success .toast-icon {
+    color: var(--success-text);
 }
 
 /* A message with a button, such as Undo */
@@ -60,14 +44,14 @@
 
 .toast-action {
     flex-shrink: 0;
-    min-width: 44px;
-    min-height: 44px;
-    margin-left: 4px;
+    min-width: var(--tap);
+    min-height: var(--tap);
+    margin-left: var(--space-1);
     padding: 0 14px;
     border: none;
     border-radius: 1.375rem;
     background: rgba(255, 255, 255, 0.16);
-    color: white;
+    color: inherit;
     font: inherit;
     font-weight: 700;
     cursor: pointer;
@@ -75,40 +59,35 @@
 }
 
 .toast-action:focus-visible {
-    outline: 3px solid white;
+    outline: 3px solid var(--text-strong);
     outline-offset: 2px;
 }
 
 .toast-icon {
     display: flex;
-    align-items: center;
-    justify-content: center;
+    flex: none;
 }
 
-@keyframes toastSlideUp {
+.toast-exit {
+    animation: toast-disappear 0.2s var(--ease) forwards;
+}
+
+@keyframes toast-appear {
     from {
         opacity: 0;
         transform: translateY(20px) scale(0.95);
     }
-
-    to {
-        opacity: 1;
-        transform: translateY(0) scale(1);
-    }
 }
 
-@keyframes toastFadeOut {
-    from {
-        opacity: 1;
-        transform: translateY(0) scale(1);
-    }
-
+@keyframes toast-disappear {
     to {
         opacity: 0;
         transform: translateY(-10px) scale(0.95);
     }
 }
 
-.toast-exit {
-    animation: toastFadeOut 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+@media (prefers-reduced-motion: reduce) {
+    .toast-message {
+        animation: none;
+    }
 }

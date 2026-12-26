@@ -1,4 +1,5 @@
 import type { SpokenPart } from '../../engine/prayerSession';
+import './Litany.css';
 
 /** What a recording says in the present row. With the voice of the phone this is not known. */
 export interface HeardInLitany {

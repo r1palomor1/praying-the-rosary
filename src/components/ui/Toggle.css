@@ -1,0 +1,72 @@
+.ui-toggle {
+    --size: 24px;
+    position: relative;
+    flex: none;
+    -webkit-appearance: none;
+    appearance: none;
+    width: 48px;
+    height: var(--tap);
+    margin: 0;
+    border: none;
+    background: transparent;
+    cursor: pointer;
+}
+
+/* The line it slides on, and what slides */
+.ui-toggle::before,
+.ui-toggle::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    border-radius: 999px;
+    transform: translateY(-50%);
+    transition: background-color var(--motion-fast) var(--ease), transform var(--motion-fast) var(--ease), box-shadow var(--motion-fast) var(--ease);
+}
+
+.ui-toggle::before {
+    inset-inline: 0;
+    height: 28px;
+    background: #475569;
+    box-shadow: inset 0 0 0 1px var(--outline);
+}
+
+.ui-toggle::after {
+    left: 2px;
+    width: var(--size);
+    height: var(--size);
+    background: #fff;
+}
+
+.ui-toggle:checked::before {
+    background: var(--accent);
+    box-shadow: none;
+}
+
+.ui-toggle:checked::after {
+    background: var(--on-accent);
+    transform: translate(20px, -50%);
+}
+
+@media (hover: hover) {
+    .ui-toggle:hover:not(:disabled)::before {
+        filter: brightness(1.1);
+    }
+}
+
+.ui-toggle:active:not(:disabled)::before {
+    filter: brightness(0.9);
+}
+
+.ui-toggle:focus-visible {
+    outline: none;
+}
+
+.ui-toggle:focus-visible::before {
+    outline: 2px solid var(--accent-text);
+    outline-offset: 2px;
+}
+
+.ui-toggle:disabled {
+    opacity: 0.45;
+    cursor: default;
+}

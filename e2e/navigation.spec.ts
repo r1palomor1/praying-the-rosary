@@ -63,25 +63,25 @@ test.describe('Back closes a window, and the screen under it stays', () => {
 
     const cases: [screen: keyof typeof SCREENS | 'Home', name: string, steps: Step[]][] = [
         ['Home', 'Settings', [settings]],
-        ['Home', 'text size', [settings, inSettings(/Text Size/, '.settings-modal-overlay')]],
-        ['Home', 'start dates', [settings, inSettings('EDIT', '.settings-modal-overlay')]],
-        ['Home', 'version', [settings, inSettings('View version information', '.version-modal-overlay')]],
+        ['Home', 'text size', [settings, inSettings(/Text Size/, '.settings-picker')]],
+        ['Home', 'start dates', [settings, inSettings('EDIT', '.settings-dates')]],
+        ['Home', 'version', [settings, inSettings('View version information', '.version-modal')]],
         ['Home', 'import', [settings, inData('Import Data Backup')]],
         ['Home', 'restore points', [settings, inData('Restore points')]],
         ['Home', 'past journeys', [settings, inData('Past journeys Bible')]],
-        ['Home', 'AI', [press('Ask AI Companion', '.ai-modal-overlay')]],
+        ['Home', 'AI', [press('Ask AI Companion', '.ai-modal')]],
         ['Rosary home', 'Settings', [settings]],
-        ['Rosary home', 'Learn More', [press('Learn More', '.learn-more-overlay')]],
-        ['Mysteries', 'clear all progress', [press('Clear All Progress', '.confirm-modal-overlay')]],
+        ['Rosary home', 'Learn More', [press('Learn More', '.learn-more')]],
+        ['Mysteries', 'clear all progress', [press('Clear All Progress', '.confirm-modal')]],
         ['Rosary', 'Settings', [settings]],
-        ['Rosary', 'text size', [settings, inSettings(/Text Size/, '.settings-modal-overlay')]],
-        ['Rosary', 'Learn More', [press('Learn More', '.learn-more-overlay')]],
+        ['Rosary', 'text size', [settings, inSettings(/Text Size/, '.settings-picker')]],
+        ['Rosary', 'Learn More', [press('Learn More', '.learn-more')]],
         ['Sacred Prayers', 'Settings', [settings]],
-        ['Sacred Prayers', 'progress', [press('Progress', '.sacred-modal-overlay')]],
+        ['Sacred Prayers', 'progress', [press('Progress', '.sacred-progress')]],
         ['Daily Readings', 'Settings', [settings]],
-        ['Daily Readings', 'AI topics, then the chat', [press('Ask AI Companion', '.ai-topic-modal-overlay')]],
+        ['Daily Readings', 'AI topics, then the chat', [press('Ask AI Companion', '.ai-topic-modal')]],
         ['Bible', 'Settings', [settings]],
-        ['Bible', 'AI topics', [press('Ask AI Companion', '.ai-topic-modal-overlay')]],
+        ['Bible', 'AI topics', [press('Ask AI Companion', '.ai-topic-modal')]],
         ['Inspiration AI', 'Settings', [settings]],
     ];
     for (const [screen, name, steps] of cases) {
@@ -125,11 +125,11 @@ test.describe('Back closes a window, and the screen under it stays', () => {
     test('a window replaced by another is one step, and a window closed by its own button leaves none', async ({ page }) => {
         await openCard('READINGS')(page);
         await button(page, 'Ask AI Companion').click();
-        await page.locator('.ai-topic-modal-overlay').getByText(/Chat|Ask/).first().click();
-        await expect(page.locator('.ai-modal-overlay')).toBeVisible();
-        await expect(page.locator('.ai-topic-modal-overlay')).toHaveCount(0);
+        await page.locator('.ai-topic-modal').getByText(/Chat|Ask/).first().click();
+        await expect(page.locator('.ai-modal')).toBeVisible();
+        await expect(page.locator('.ai-topic-modal')).toHaveCount(0);
         await page.goBack();
-        await expect(page.locator('.ai-modal-overlay')).toHaveCount(0);
+        await expect(page.locator('.ai-modal')).toHaveCount(0);
         await expect(page).toHaveURL(at('daily-readings'));
 
         for (let round = 0; round < 3; round++) {
@@ -275,10 +275,10 @@ test('clearing progress on Mysteries stays there, without loading the app again'
     await glorious.getByRole('button', { name: 'Clear progress' }).click();
     await expect(page.locator('.confirm-modal-message')).toContainText('Clear progress for The Glorious Mysteries?');
     await page.goBack();
-    await expect(page.locator('.confirm-modal-content')).toHaveCount(0);
+    await expect(page.locator('.confirm-modal')).toHaveCount(0);
     await expect(glorious).toContainText('%');
     await glorious.getByRole('button', { name: 'Clear progress' }).click();
-    await page.locator('.confirm-modal-btn-confirm').click();
+    await page.locator('.confirm-modal .ui-button-danger').click();
     await expect(glorious).not.toContainText('%');
     await expect(page).toHaveURL(at('mysteries'));
     expect(await page.evaluate(() => localStorage.getItem('rosary_prayer_progress_glorious'))).toBeNull();

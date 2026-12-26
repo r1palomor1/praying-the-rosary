@@ -93,7 +93,7 @@ const words = (page: Page) =>
     page.evaluate(() => {
         const labels = [...document.querySelectorAll('[aria-label], [title], [alt]')].flatMap((element) => ['aria-label', 'title', 'alt'].map((name) => element.getAttribute(name)));
         const texts = [...document.querySelectorAll('body *')].flatMap((element) =>
-            [...element.childNodes].filter((node) => node.nodeType === Node.TEXT_NODE && !element.matches('.material-icons, .material-symbols-outlined, style, script')).map((node) => node.textContent),
+            [...element.childNodes].filter((node) => node.nodeType === Node.TEXT_NODE && !element.matches('style, script')).map((node) => node.textContent),
         );
         return [...labels, ...texts].map((text) => (text ?? '').trim()).filter((text) => /[a-z]{2}/i.test(text));
     });

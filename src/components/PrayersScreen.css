@@ -1,71 +1,90 @@
+/* The texts of all the prayers */
 .prayers-container {
-    min-height: 100vh;
-    min-height: 100dvh;
     display: flex;
     flex-direction: column;
-    background: var(--color-bg-primary);
     max-width: 600px;
+    min-height: 100vh;
+    min-height: 100dvh;
     margin: 0 auto;
     padding-bottom: 100px;
+    background: var(--color-bg-primary);
 }
 
-/* Header */
-.prayers-header {
-    padding: var(--spacing-lg);
-    background: var(--color-bg-primary);
+.prayers-container .prayers-header {
     position: sticky;
     top: 0;
     z-index: 10;
+    padding: var(--spacing-lg);
+    background: var(--color-bg-primary);
     text-align: center;
 }
 
-.prayers-title {
+.prayers-container .prayers-title {
+    margin: 0;
     font-family: var(--font-heading);
     font-size: var(--font-size-2xl);
     font-weight: 700;
-    color: var(--color-text-primary);
-    margin: 0;
     letter-spacing: var(--letter-spacing-tight);
+    color: var(--color-text-primary);
 }
 
-/* Main Content */
-.prayers-main {
-    flex: 1;
-    padding: 0 var(--spacing-lg) var(--spacing-lg);
+.prayers-container .prayers-main {
     display: flex;
+    flex: 1;
     flex-direction: column;
     gap: var(--spacing-lg);
+    padding: 0 var(--spacing-lg) var(--spacing-lg);
 }
 
-/* Prayer Card */
-.prayer-card {
-    display: block;
-    background: var(--color-bg-elevated);
-    border-radius: var(--radius-xl);
+.prayers-container .prayers-section-title {
+    margin: var(--spacing-md) 0 var(--spacing-xs) 0;
+    font-size: var(--font-size-sm);
+    font-weight: 600;
+    letter-spacing: var(--letter-spacing-widest);
+    text-transform: uppercase;
+    color: var(--color-text-tertiary);
+}
+
+/* ===== One prayer, with the thin gold line of the first screen ===== */
+
+.prayers-container .prayer-card {
     padding: var(--spacing-lg);
+    border: 1px solid rgba(212, 175, 55, 0.45);
+    border-radius: var(--radius-xl);
+    background: var(--color-bg-elevated);
     box-shadow: var(--shadow-md);
     transition: all var(--transition-base);
 }
 
-.prayer-card:not(:last-child) {
+.prayers-container .prayer-card:not(:last-child) {
     margin-bottom: var(--spacing-lg);
 }
 
-.prayer-card:hover {
-    transform: translateY(-2px);
+.prayers-container .prayer-card:hover {
     box-shadow: var(--shadow-lg);
+    transform: translateY(-2px);
 }
 
-.prayer-name {
+.prayers-container .prayer-name {
+    margin: 0 0 var(--spacing-sm) 0;
     font-family: var(--font-heading);
     font-size: var(--font-size-xl);
     font-weight: 700;
-    color: #D4AF37;
-    margin: 0 0 var(--spacing-sm) 0;
     letter-spacing: var(--letter-spacing-tight);
+    color: #D4AF37;
 }
 
-.prayer-divider {
+.prayers-container .prayer-text {
+    margin: 0;
+    font-size: 1.125rem;
+    line-height: 1.6;
+    white-space: pre-wrap;
+    color: var(--color-text-secondary);
+}
+
+/* A line with a small church in the middle */
+.prayers-container .prayer-divider,
+.prayers-container .litany-divider {
     display: flex;
     align-items: center;
     justify-content: center;
@@ -73,276 +92,226 @@
     opacity: 0.6;
 }
 
-.prayer-divider-line {
-    height: 1px;
-    flex: 1;
+.prayers-container .litany-divider {
+    margin: var(--spacing-md) 0;
 }
 
-.prayer-divider-line-left {
+.prayers-container .prayer-divider-line {
+    flex: 1;
+    height: 1px;
+}
+
+.prayers-container .prayer-divider-line-left {
     background: linear-gradient(to right, transparent, rgba(212, 175, 55, 0.6));
 }
 
-.prayer-divider-line-right {
+.prayers-container .prayer-divider-line-right {
     background: linear-gradient(to left, transparent, rgba(212, 175, 55, 0.6));
 }
 
-.prayer-divider-icon {
+.prayers-container .prayer-divider-icon {
+    width: 1.25rem;
+    height: 1.25rem;
+    margin: 0 0.75rem;
     color: #D4AF37;
-    font-size: 1.125rem;
-    padding: 0 0.75rem;
 }
 
-.prayer-text {
-    font-size: 1.125rem;
-    /* Desktop: 18px (slightly smaller than Apostle's Creed 24px) */
-    line-height: 1.6;
-    color: var(--color-text-secondary);
-    margin: 0;
-    white-space: pre-wrap;
-}
-
-/* Section Headers */
-.prayers-section-title {
-    font-size: var(--font-size-sm);
-    font-weight: 600;
-    color: var(--color-text-tertiary);
-    text-transform: uppercase;
-    letter-spacing: var(--letter-spacing-widest);
-    margin: var(--spacing-md) 0 var(--spacing-xs) 0;
-}
-
-/* Mystery Items */
-.mysteries-list {
+/* The mysteries of the day, with their fruits */
+.prayers-container .mysteries-list {
     margin-top: var(--spacing-md);
 }
 
-.mystery-item {
+.prayers-container .mystery-item:not(:last-child) {
     margin-bottom: var(--spacing-sm);
 }
 
-.mystery-item:last-child {
-    margin-bottom: 0;
-}
-
-.mystery-title {
-    font-family: var(--font-heading);
-    font-size: var(--font-size-base) !important;
-    font-weight: 600;
-    color: var(--color-text-primary);
+.prayers-container .mystery-title {
     margin: 0;
+    font-family: var(--font-heading);
+    font-size: var(--font-size-base);
+    font-weight: 600;
     line-height: 1.5;
+    color: var(--color-text-primary);
 }
 
-.mystery-fruit {
+.prayers-container .mystery-fruit {
     font-size: var(--font-size-sm);
-    font-weight: 400;
     font-style: italic;
+    font-weight: 400;
     color: var(--color-text-tertiary);
 }
 
-/* Completion Section */
-.completion-section {
-    margin-top: var(--spacing-xl);
-    padding-top: var(--spacing-lg);
-}
-
-.completion-card {
-    background: var(--color-bg-elevated);
-    border-radius: var(--radius-xl);
-    padding: var(--spacing-xl);
-    box-shadow: var(--shadow-md);
-    text-align: center;
-    display: flex;
-    flex-direction: column;
-    gap: var(--spacing-md);
-    align-items: center;
-}
-
-.completion-prompt {
-    font-family: var(--font-heading);
-    font-size: var(--font-size-lg);
-    font-weight: 600;
-    color: var(--color-text-primary);
-    margin: 0;
-}
-
-.completion-button {
-    background: linear-gradient(135deg, #D4AF37 0%, #FBBF24 100%);
-    color: #1a1a1a;
-    font-family: var(--font-heading);
-    font-size: var(--font-size-lg);
-    font-weight: 700;
-    padding: var(--spacing-md) var(--spacing-xl);
-    border: none;
-    border-radius: var(--radius-lg);
-    cursor: pointer;
-    transition: all var(--transition-base);
-    box-shadow: 0 4px 12px rgba(212, 175, 55, 0.3);
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-}
-
-.completion-button:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 6px 16px rgba(212, 175, 55, 0.4);
-}
-
-.completion-button:active {
-    transform: translateY(0);
-}
-
-/* Completed state - purple like completion screen */
-.completion-button.completed {
-    background: linear-gradient(135deg, #7C3AED 0%, #A78BFA 100%);
-    color: white;
-    cursor: not-allowed;
-    opacity: 0.8;
-    box-shadow: 0 4px 12px rgba(124, 58, 237, 0.3);
-}
-
-.completion-button.completed:hover {
-    transform: none;
-    box-shadow: 0 4px 12px rgba(124, 58, 237, 0.3);
-}
-
-/* Tablet Responsive Styles (769px - 1024px) */
-@media (min-width: 769px) and (max-width: 1024px) {
-    .prayer-text {
-        font-size: 1.0625rem;
-        /* Tablet: 17px */
-    }
-}
-
-/* Mobile Responsive Styles */
-@media (max-width: 768px) {
-    .prayers-container {
-        padding-bottom: 120px;
-    }
-
-    .prayers-header {
-        padding: var(--spacing-sm) var(--spacing-md);
-    }
-
-    .prayers-title {
-        font-size: var(--font-size-xl);
-    }
-
-    .prayers-main {
-        padding: 0 var(--spacing-md) var(--spacing-md);
-        gap: var(--spacing-md);
-    }
-
-    .prayer-card {
-        padding: var(--spacing-md);
-    }
-
-    .prayer-name {
-        font-size: var(--font-size-lg);
-    }
-
-    .prayer-text {
-        font-size: 1rem;
-        /* Mobile: 16px (slightly smaller than Apostle's Creed 18px) */
-    }
-}
-
-/* Small Mobile Responsive Styles */
-@media (max-width: 480px) {
-    .prayers-header {
-        padding: var(--spacing-xs) var(--spacing-sm);
-    }
-
-    .prayers-title {
-        font-size: var(--font-size-lg);
-    }
-
-    .prayers-main {
-        padding: 0 var(--spacing-sm) var(--spacing-sm);
-        gap: var(--spacing-sm);
-    }
-
-    .prayer-card {
-        padding: var(--spacing-sm);
-    }
-
-    .prayer-name {
-        font-size: var(--font-size-base);
-    }
-}
-
-/* Tablet Responsive Styles */
-@media (min-width: 769px) and (max-width: 1024px) {
-    .prayers-container {
-        max-width: 700px;
-    }
-
-    .prayer-card {
-        padding: var(--spacing-xl);
-    }
-}
-
-/* Desktop Responsive Styles */
-@media (min-width: 1025px) {
-    .prayers-container {
-        max-width: 800px;
-    }
-
-    .prayers-main {
-        gap: var(--spacing-xl);
-    }
-}
-
-/* Fixed Bottom Navigation Container */
-.bottom-nav-fixed-container {
-    position: fixed;
-    bottom: 0;
-    left: 50%;
-    transform: translateX(-50%);
-    width: 100%;
-    max-width: 600px;
-    /* Default match to container */
-    z-index: 100;
-}
-
-/* Tablet Nav Width */
-@media (min-width: 769px) and (max-width: 1024px) {
-    .bottom-nav-fixed-container {
-        max-width: 700px;
-    }
-}
-
-/* Litany Styling for Prayers Tab */
-.litany-content {
+/* The Litany */
+.prayers-container .litany-content {
     display: flex;
     flex-direction: column;
     gap: var(--spacing-xs);
 }
 
-.litany-line {
+.prayers-container .litany-line {
     font-size: 1.125rem;
     line-height: 1.6;
     color: var(--color-text-secondary);
 }
 
-
-.litany-response-indent {
+.prayers-container .litany-response-indent {
     padding-left: var(--spacing-lg);
-    color: #FBBF24;
-    /* Amber Gold to match Litany page */
     font-style: italic;
+    color: #FBBF24;
 }
 
-.litany-divider {
+/* ===== "I have prayed it" ===== */
+
+.prayers-container .completion-section {
+    margin-top: var(--spacing-xl);
+    padding-top: var(--spacing-lg);
+}
+
+.prayers-container .completion-card {
     display: flex;
+    flex-direction: column;
     align-items: center;
-    justify-content: center;
-    margin: var(--spacing-md) 0;
-    opacity: 0.6;
+    gap: var(--spacing-md);
+    padding: var(--spacing-xl);
+    border-radius: var(--radius-xl);
+    background: var(--color-bg-elevated);
+    box-shadow: var(--shadow-md);
+    text-align: center;
 }
 
-/* Desktop Nav Width */
+.prayers-container .completion-prompt {
+    margin: 0;
+    font-family: var(--font-heading);
+    font-size: var(--font-size-lg);
+    font-weight: 600;
+    color: var(--color-text-primary);
+}
+
+.prayers-container .completion-button {
+    padding: var(--spacing-md) var(--spacing-xl);
+    border: none;
+    border-radius: var(--radius-lg);
+    background: linear-gradient(135deg, #D4AF37 0%, #FBBF24 100%);
+    box-shadow: 0 4px 12px rgba(212, 175, 55, 0.3);
+    font-family: var(--font-heading);
+    font-size: var(--font-size-lg);
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: #1a1a1a;
+    cursor: pointer;
+    transition: all var(--transition-base);
+}
+
+.prayers-container .completion-button:hover {
+    box-shadow: 0 6px 16px rgba(212, 175, 55, 0.4);
+    transform: translateY(-2px);
+}
+
+.prayers-container .completion-button:active {
+    transform: translateY(0);
+}
+
+/* Prayed already today */
+.prayers-container .completion-button.completed {
+    background: linear-gradient(135deg, #7C3AED 0%, #A78BFA 100%);
+    box-shadow: 0 4px 12px rgba(124, 58, 237, 0.3);
+    color: white;
+    cursor: not-allowed;
+    opacity: 0.8;
+    transform: none;
+}
+
+/* ===== The bottom bar, as wide as the page ===== */
+
+.prayers-container .bottom-nav-fixed-container {
+    position: fixed;
+    bottom: 0;
+    left: 50%;
+    z-index: var(--z-bar);
+    width: 100%;
+    max-width: 600px;
+    transform: translateX(-50%);
+}
+
+/* ===== Sizes ===== */
+
+@media (max-width: 768px) {
+    .prayers-container {
+        padding-bottom: 120px;
+    }
+
+    .prayers-container .prayers-header {
+        padding: var(--spacing-sm) var(--spacing-md);
+    }
+
+    .prayers-container .prayers-title {
+        font-size: var(--font-size-xl);
+    }
+
+    .prayers-container .prayers-main {
+        gap: var(--spacing-md);
+        padding: 0 var(--spacing-md) var(--spacing-md);
+    }
+
+    .prayers-container .prayer-card {
+        padding: var(--spacing-md);
+    }
+
+    .prayers-container .prayer-name {
+        font-size: var(--font-size-lg);
+    }
+
+    .prayers-container .prayer-text {
+        font-size: 1rem;
+    }
+}
+
+@media (max-width: 480px) {
+    .prayers-container .prayers-header {
+        padding: var(--spacing-xs) var(--spacing-sm);
+    }
+
+    .prayers-container .prayers-title {
+        font-size: var(--font-size-lg);
+    }
+
+    .prayers-container .prayers-main {
+        gap: var(--spacing-sm);
+        padding: 0 var(--spacing-sm) var(--spacing-sm);
+    }
+
+    .prayers-container .prayer-card {
+        padding: var(--spacing-sm);
+    }
+
+    .prayers-container .prayer-name {
+        font-size: var(--font-size-base);
+    }
+}
+
+@media (min-width: 769px) and (max-width: 1024px) {
+    .prayers-container,
+    .prayers-container .bottom-nav-fixed-container {
+        max-width: 700px;
+    }
+
+    .prayers-container .prayer-card {
+        padding: var(--spacing-xl);
+    }
+
+    .prayers-container .prayer-text {
+        font-size: 1.0625rem;
+    }
+}
+
 @media (min-width: 1025px) {
-    .bottom-nav-fixed-container {
+    .prayers-container,
+    .prayers-container .bottom-nav-fixed-container {
         max-width: 800px;
+    }
+
+    .prayers-container .prayers-main {
+        gap: var(--spacing-xl);
     }
 }

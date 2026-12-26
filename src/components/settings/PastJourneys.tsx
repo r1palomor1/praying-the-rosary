@@ -1,7 +1,9 @@
 import { useState } from 'react';
-import { AlertTriangle } from 'lucide-react';
+import { AlertTriangle, Archive } from 'lucide-react';
 import { useDataVersion } from '../../data-safety/dataEvents';
 import { currentJourney, makeCurrentJourney, pastJourneys } from '../../services/bibleJourneys';
+import { Button } from '../ui/Button';
+import { EmptyState } from '../ui/EmptyState';
 import { DataWindow } from './DataWindow';
 import { journeyText, momentText, type Language } from './dataText';
 
@@ -41,7 +43,7 @@ export function PastJourneys({ onClose, language }: { onClose: () => void; langu
         <DataWindow title={t.title} onClose={onClose} language={language}>
             {failed && <p className="import-notice danger" role="alert"><AlertTriangle size={18} aria-hidden="true" /><span>{t.full}</span></p>}
             <p className="import-notice" role="status"><span>{t.now}: <strong>{summary(currentJourney(), language)}</strong></span></p>
-            <p className="import-file-date">{journeys.length > 0 ? t.intro : t.empty}</p>
+            {journeys.length > 0 ? <p className="import-file-date">{t.intro}</p> : <EmptyState icon={<Archive size={28} aria-hidden="true" />}>{t.empty}</EmptyState>}
             <ul className="data-list">
                 {journeys.map((journey) => {
                     const asked = confirming === journey.start_date;
@@ -50,15 +52,15 @@ export function PastJourneys({ onClose, language }: { onClose: () => void; langu
                             <strong>{summary(journey, language)}</strong>
                             {journey.archived_at && <small>{t.keptSince} {momentText(journey.archived_at, language)}</small>}
                             {asked && <small>{t.whatHappens}</small>}
-                            <button
-                                className={asked ? 'import-btn-primary' : 'import-btn-secondary'}
+                            <Button
+                                wide look={asked ? 'primary' : 'secondary'}
                                 onClick={() => {
                                     setConfirming(asked ? null : journey.start_date);
                                     if (asked) setFailed(!makeCurrentJourney(journey));
                                 }}
                             >
                                 {asked ? t.confirm : t.use}
-                            </button>
+                            </Button>
                         </li>
                     );
                 })}

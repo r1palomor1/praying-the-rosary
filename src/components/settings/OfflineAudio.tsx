@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { downloadOfflineAudio, lookAtOfflineAudio, removeOfflineAudio, stopOfflineDownload, useOfflineAudio } from '../../audio/offlineAudio';
 import type { Language } from '../../types';
+import { Button } from '../ui/Button';
 import { DataWindow } from './DataWindow';
 import './AudioWindows.css';
 
@@ -41,9 +42,9 @@ export function OfflineAudio({ onClose, language }: { onClose: () => void; langu
             }] as const;
         const isMain = status !== 'downloading' && status !== 'complete';
         return (
-            <button className={isMain ? 'import-btn-primary' : 'import-btn-secondary'} disabled={status === 'unknown'} onClick={onClick} aria-label={`${label}: ${t.names[one]}`}>
+            <Button wide look={isMain ? 'primary' : 'secondary'} disabled={status === 'unknown'} onClick={onClick} aria-label={`${label}: ${t.names[one]}`}>
                 {label}
-            </button>
+            </Button>
         );
     };
 

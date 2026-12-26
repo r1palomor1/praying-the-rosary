@@ -1,0 +1,183 @@
+/* One month: on the Progress page, and in the window of Sacred Prayers */
+.calendar-section-v2 {
+    padding: var(--spacing-lg);
+    border: 1px solid rgba(55, 65, 81, 0.5);
+    border-radius: var(--radius-xl);
+    background: rgba(31, 41, 55, 0.5);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+}
+
+/* ===== The month, the year, and the arrows ===== */
+
+.calendar-section-v2 .calendar-header-v2 {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: var(--spacing-md);
+}
+
+.calendar-section-v2 .calendar-header-inline {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+}
+
+.calendar-section-v2 .calendar-month-v2 {
+    margin: 0;
+    overflow: hidden;
+    font-size: var(--font-size-sm);
+    font-weight: 700;
+    letter-spacing: var(--letter-spacing-wider);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--color-text-secondary);
+}
+
+@media (max-width: 640px) {
+    .calendar-section-v2 .calendar-month-v2 {
+        font-size: 0.75rem;
+        letter-spacing: 0.05em;
+    }
+}
+
+.calendar-section-v2 .month-nav-btn-v2 {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0.5rem;
+    border: none;
+    border-radius: var(--radius-md);
+    background: transparent;
+    color: var(--color-text-tertiary);
+    cursor: pointer;
+    transition: all var(--transition-base);
+}
+
+.calendar-section-v2 .month-nav-btn-v2:hover:not(:disabled) {
+    background: rgba(91, 33, 182, 0.1);
+    color: var(--color-primary);
+}
+
+.calendar-section-v2 .month-nav-btn-v2:disabled {
+    opacity: 0.3;
+    cursor: not-allowed;
+}
+
+.calendar-section-v2 .year-selector-inline {
+    min-width: 70px;
+    padding: 4px 10px;
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    border-radius: 6px;
+    background: rgba(255, 255, 255, 0.1);
+    font-size: 13px;
+    font-weight: 600;
+    color: rgba(255, 255, 255, 0.7);
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.calendar-section-v2 .year-selector-inline:hover {
+    border-color: rgba(139, 92, 246, 0.4);
+    background: rgba(139, 92, 246, 0.2);
+    color: rgba(255, 255, 255, 0.9);
+}
+
+.calendar-section-v2 .year-selector-inline:focus {
+    border-color: #8B5CF6;
+    outline: none;
+    box-shadow: 0 0 0 2px rgba(139, 92, 246, 0.15);
+}
+
+.calendar-section-v2 .year-selector-inline option {
+    background: #1F2937;
+    color: white;
+}
+
+/* ===== The days ===== */
+
+.calendar-section-v2 .calendar-grid-v2 {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 0.5rem;
+}
+
+.calendar-section-v2 .calendar-day-header-v2 {
+    padding: 0.5rem 0;
+    font-size: var(--font-size-xs);
+    font-weight: 500;
+    text-align: center;
+    color: var(--color-text-tertiary);
+}
+
+.calendar-section-v2 .calendar-day-v2 {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    aspect-ratio: 1;
+    padding: 0;
+    border: none;
+    border-radius: var(--radius-md);
+    background: none;
+    font: inherit;
+    transition: all var(--transition-base);
+}
+
+.calendar-section-v2 .calendar-day-v2.empty {
+    opacity: 0;
+}
+
+/* On the Progress page a day can be opened */
+.calendar-section-v2 button.calendar-day-v2 {
+    cursor: pointer;
+}
+
+.calendar-section-v2 button.calendar-day-v2:focus-visible {
+    outline: 2px solid var(--accent-text);
+    outline-offset: 2px;
+}
+
+.calendar-section-v2 button.calendar-day-v2:disabled {
+    opacity: 0.45;
+    cursor: default;
+}
+
+.calendar-section-v2 .day-number-v2 {
+    z-index: 1;
+    font-size: var(--font-size-sm);
+    font-weight: 400;
+    color: var(--color-text-primary);
+}
+
+/* Today, with a glow behind it */
+.calendar-section-v2 .calendar-day-v2.today::before {
+    content: '';
+    position: absolute;
+    inset: -6px;
+    z-index: 0;
+    border-radius: 50%;
+    background: rgba(139, 92, 246, 0.5);
+    filter: blur(8px);
+    opacity: 0.7;
+}
+
+.calendar-section-v2 .day-number-v2.today-number {
+    position: relative;
+    z-index: 10;
+    font-weight: 700;
+    color: #A78BFA;
+}
+
+@media (max-width: 480px) {
+    .calendar-section-v2 .calendar-grid-v2 {
+        gap: 0.25rem;
+    }
+
+    .calendar-section-v2 .day-number-v2 {
+        font-size: 0.75rem;
+    }
+}

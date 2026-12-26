@@ -1,10 +1,10 @@
 
 import { useState } from 'react';
-import { ChevronLeft, ChevronRight, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { useBibleProgress } from '../hooks/useBibleProgress';
 import { diffDays, localISODate } from '../utils/dates';
-import { useBackToClose } from '../navigation/useBack';
+import { Dialog } from './ui/Dialog';
 
 interface BibleProgressModalProps {
     onClose: () => void;
@@ -12,7 +12,6 @@ interface BibleProgressModalProps {
 }
 
 export function BibleProgressModal({ onClose, onDaySelect }: BibleProgressModalProps) {
-    useBackToClose(true, onClose);
     const { language } = useApp();
     const { completedDays, bibleStartDate, missedDays } = useBibleProgress();
     const [currentDate, setCurrentDate] = useState(new Date());
@@ -23,6 +22,7 @@ export function BibleProgressModal({ onClose, onDaySelect }: BibleProgressModalP
     const translations = {
         en: {
             title: 'Stats Overview',
+            close: 'Close',
             remaining: 'Days Remaining',
             missed: 'Days Missed',
             completed: 'Days Completed',
@@ -32,6 +32,7 @@ export function BibleProgressModal({ onClose, onDaySelect }: BibleProgressModalP
         },
         es: {
             title: 'Resumen de Estadísticas',
+            close: 'Cerrar',
             remaining: 'Días Restantes',
             missed: 'Días Perdidos',
             completed: 'Días Completados',
@@ -70,58 +71,6 @@ export function BibleProgressModal({ onClose, onDaySelect }: BibleProgressModalP
 
     // CSS-in-JS Styles for Premium Look (No Tailwind)
     const styles: Record<string, React.CSSProperties> = {
-        overlay: {
-            position: 'fixed',
-            top: 0, left: 0, right: 0, bottom: 0,
-            backgroundColor: 'rgba(0, 0, 0, 0.85)',
-            backdropFilter: 'blur(5px)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            zIndex: 9999,
-            padding: '1rem'
-        },
-        container: {
-            backgroundColor: '#0f172a', // Dark slate
-            borderRadius: '16px',
-            maxWidth: '500px', // Reduced width for better mobile fit
-            width: '95%', // Ensure it fits within mobile screen width
-            maxHeight: '90vh',
-            display: 'flex',
-            flexDirection: 'column',
-            boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.5)',
-            border: '1px solid rgba(255, 255, 255, 0.08)',
-            overflow: 'hidden'
-        },
-        header: {
-            backgroundColor: '#16213e',
-            borderBottom: '1px solid rgba(255, 255, 255, 0.08)',
-            padding: '12px 16px', // Compact padding
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center'
-        },
-        headerTitle: {
-            color: '#D4AF37', // Gold
-            fontSize: '1.15rem',
-            fontFamily: 'serif',
-            textTransform: 'uppercase',
-            letterSpacing: '0.05em',
-            margin: 0
-        },
-        closeBtn: {
-            color: '#94a3b8',
-            background: 'none',
-            border: 'none',
-            cursor: 'pointer',
-            padding: '4px',
-            display: 'flex',
-            alignItems: 'center'
-        },
-        content: {
-            padding: '16px', // Reduced from 24px to prevent overflow
-            overflowY: 'auto'
-        },
         statsCard: {
             backgroundColor: '#1e293b',
             borderRadius: '12px',
@@ -181,7 +130,7 @@ export function BibleProgressModal({ onClose, onDaySelect }: BibleProgressModalP
         monthTitle: {
             fontSize: '1.2rem',
             color: '#D4AF37', // Gold color for Month
-            fontFamily: 'serif',
+            fontFamily: 'var(--font-heading)',
             textTransform: 'uppercase',
             letterSpacing: '0.1em',
             textAlign: 'center',
@@ -201,7 +150,7 @@ export function BibleProgressModal({ onClose, onDaySelect }: BibleProgressModalP
         },
         daysHeader: {
             display: 'grid',
-            gridTemplateColumns: 'repeat(7, 1fr)',
+            gridTemplateColumns: 'repeat(7, minmax(0, 1fr))',
             marginBottom: '8px',
             textAlign: 'center',
             gap: '6px' // Match grid gap
@@ -214,7 +163,7 @@ export function BibleProgressModal({ onClose, onDaySelect }: BibleProgressModalP
         },
         calendarGrid: {
             display: 'grid',
-            gridTemplateColumns: 'repeat(7, 1fr)',
+            gridTemplateColumns: 'repeat(7, minmax(0, 1fr))',
             gap: '6px' // Tighter gap for mobile
         }
     };
@@ -289,70 +238,57 @@ export function BibleProgressModal({ onClose, onDaySelect }: BibleProgressModalP
     const goToNextMonth = () => setCurrentDate(new Date(currentYear, currentMonth + 1, 1));
 
     return (
-        <div style={styles.overlay}>
-            <div style={styles.container}>
-                {/* Header */}
-                <div style={styles.header}>
-                    <div style={{ width: 32 }}></div> {/* Spacer */}
-                    <h2 style={styles.headerTitle}>{t.title}</h2>
-                    <button onClick={onClose} style={styles.closeBtn}>
-                        <X size={24} />
-                    </button>
+        <Dialog title={t.title} closeLabel={t.close} onClose={onClose}>
+            {/* Stats Card */}
+            <div style={styles.statsCard}>
+                {/* Title Removed to save space */}
+                <div style={styles.statsGrid}>
+                    <div style={styles.statCol}>
+                        <span style={styles.statValue}>{daysRemainingCount}</span>
+                        <span style={styles.statLabel}>{t.remaining}</span>
+                    </div>
+                    <div style={{ ...styles.statCol, borderLeft: '1px solid rgba(255,255,255,0.1)', borderRight: '1px solid rgba(255,255,255,0.1)' }}>
+                        <span style={{ ...styles.statValue, color: '#f87171' }}>{daysMissedCount}</span>
+                        <span style={styles.statLabel}>{t.missed}</span>
+                    </div>
+                    <div style={styles.statCol}>
+                        <span style={{ ...styles.statValue, color: '#D4AF37' }}>{daysCompletedCount}</span>
+                        <span style={{ ...styles.statLabel, color: 'rgba(212, 175, 55, 0.8)' }}>{t.completed}</span>
+                    </div>
                 </div>
 
-                <div style={styles.content} className="custom-scrollbar">
-                    {/* Stats Card */}
-                    <div style={styles.statsCard}>
-                        {/* Title Removed to save space */}
-                        <div style={styles.statsGrid}>
-                            <div style={styles.statCol}>
-                                <span style={styles.statValue}>{daysRemainingCount}</span>
-                                <span style={styles.statLabel}>{t.remaining}</span>
-                            </div>
-                            <div style={{ ...styles.statCol, borderLeft: '1px solid rgba(255,255,255,0.1)', borderRight: '1px solid rgba(255,255,255,0.1)' }}>
-                                <span style={{ ...styles.statValue, color: '#f87171' }}>{daysMissedCount}</span>
-                                <span style={styles.statLabel}>{t.missed}</span>
-                            </div>
-                            <div style={styles.statCol}>
-                                <span style={{ ...styles.statValue, color: '#D4AF37' }}>{daysCompletedCount}</span>
-                                <span style={{ ...styles.statLabel, color: 'rgba(212, 175, 55, 0.8)' }}>{t.completed}</span>
-                            </div>
-                        </div>
-
-                        {/* Progress Bar */}
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
-                            <span style={{ fontSize: '0.7rem', color: '#94a3b8', fontWeight: 500 }}>{t.progress}</span>
-                            <span style={{ fontSize: '0.8rem', color: '#D4AF37', fontWeight: 700 }}>{progressPercent}%</span>
-                        </div>
-                        <div style={styles.progressBarContainer}>
-                            <div style={styles.progressBarFill}></div>
-                        </div>
-                    </div>
-
-                    {/* Calendar */}
-                    <div style={styles.calendarHeader}>
-                        <button onClick={goToPreviousMonth} style={styles.navBtn} aria-label={t.previousMonth}>
-                            <ChevronLeft size={18} />
-                        </button>
-                        <h2 style={styles.monthTitle}>
-                            {monthNames[language][currentMonth]} <span style={{ fontWeight: 300 }}>{currentYear}</span>
-                        </h2>
-                        <button onClick={goToNextMonth} style={styles.navBtn} aria-label={t.nextMonth}>
-                            <ChevronRight size={18} />
-                        </button>
-                    </div>
-
-                    <div style={styles.daysHeader}>
-                        {dayNames[language].map((day, i) => (
-                            <div key={i} style={styles.dayName}>{day}</div>
-                        ))}
-                    </div>
-
-                    <div style={styles.calendarGrid}>
-                        {renderCalendar()}
-                    </div>
+                {/* Progress Bar */}
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
+                    <span style={{ fontSize: '0.7rem', color: '#94a3b8', fontWeight: 500 }}>{t.progress}</span>
+                    <span style={{ fontSize: '0.8rem', color: '#D4AF37', fontWeight: 700 }}>{progressPercent}%</span>
+                </div>
+                <div style={styles.progressBarContainer}>
+                    <div style={styles.progressBarFill}></div>
                 </div>
             </div>
-        </div>
+
+            {/* Calendar */}
+            <div style={styles.calendarHeader}>
+                <button onClick={goToPreviousMonth} style={styles.navBtn} aria-label={t.previousMonth}>
+                    <ChevronLeft size={18} />
+                </button>
+                <h2 style={styles.monthTitle}>
+                    {monthNames[language][currentMonth]} <span style={{ fontWeight: 300 }}>{currentYear}</span>
+                </h2>
+                <button onClick={goToNextMonth} style={styles.navBtn} aria-label={t.nextMonth}>
+                    <ChevronRight size={18} />
+                </button>
+            </div>
+
+            <div style={styles.daysHeader}>
+                {dayNames[language].map((day, i) => (
+                    <div key={i} style={styles.dayName}>{day}</div>
+                ))}
+            </div>
+
+            <div style={styles.calendarGrid}>
+                {renderCalendar()}
+            </div>
+        </Dialog>
     );
 }

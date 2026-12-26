@@ -1,8 +1,7 @@
-import { useEffect, useId, useRef, type ReactNode } from 'react';
-import { X } from 'lucide-react';
+import type { ReactNode } from 'react';
+import { Dialog } from '../ui/Dialog';
 import type { Language } from './dataText';
 import './ImportBackupModal.css';
-import { useBackToClose } from '../../navigation/useBack';
 
 interface DataWindowProps {
     title: string;
@@ -15,25 +14,11 @@ interface DataWindowProps {
     children: ReactNode;
 }
 
-/** The window for import, restore points and past journeys. */
+/** The window for import, restore points, past journeys, voices and offline prayers. */
 export function DataWindow({ title, onClose, language, busy = false, step, children }: DataWindowProps) {
-    useBackToClose(true, onClose, busy);
-    const titleId = useId();
-    const scroller = useRef<HTMLDivElement>(null);
-
-    useEffect(() => {
-        if (scroller.current) scroller.current.scrollTop = 0;
-    }, [step]);
-
     return (
-        <div className="import-modal-overlay">
-            <div className="import-modal" ref={scroller} role="dialog" aria-modal="true" aria-labelledby={titleId}>
-                <header className="import-modal-header">
-                    <h2 id={titleId}>{title}</h2>
-                    <button onClick={onClose} aria-label={language === 'es' ? 'Cerrar' : 'Close'} disabled={busy}><X size={24} aria-hidden="true" /></button>
-                </header>
-                <div className="import-modal-body">{children}</div>
-            </div>
-        </div>
+        <Dialog className="import-modal" title={title} closeLabel={language === 'es' ? 'Cerrar' : 'Close'} onClose={onClose} isBusy={busy} staysOpen step={step}>
+            {children}
+        </Dialog>
     );
 }

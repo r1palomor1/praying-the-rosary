@@ -13,12 +13,6 @@ export const heavyUser: Record<string, string> = JSON.parse(
 
 // ─── Everything outside the app is replaced ────────────────────────────────
 
-/** The space icons take up is the same as with the real icon font. */
-const ICON_FONT_CSS = `.material-icons, .material-symbols-outlined {
-    display: inline-block; width: 1em; height: 1em; overflow: hidden;
-    font-size: 24px; line-height: 1; white-space: nowrap;
-}`;
-
 const API_REPLIES: Record<string, unknown> = {
     '/api/liturgy': {
         date: TODAY,
@@ -38,7 +32,6 @@ async function replaceTheOutsideWorld(context: BrowserContext, unexpected: strin
     await context.route(new RegExp(`^https?://(?!${host}/(?!api/))`), async (route) => {
         const url = new URL(route.request().url());
         if (url.pathname in API_REPLIES) return route.fulfill({ json: API_REPLIES[url.pathname], headers: { 'access-control-allow-origin': '*' } });
-        if (url.host === 'fonts.googleapis.com') return route.fulfill({ contentType: 'text/css', body: ICON_FONT_CSS });
         // The background picture of the Mysteries screen is still loaded from outside.
         if (url.host === 'lh3.googleusercontent.com') return route.abort();
         unexpected.push(url.href);

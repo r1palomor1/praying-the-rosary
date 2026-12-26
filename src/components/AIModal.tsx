@@ -1,8 +1,7 @@
-import { useEffect } from 'react';
-import { Sparkles, X } from 'lucide-react';
+import { Sparkles } from 'lucide-react';
 import { AIChatWindow } from './AIChatWindow';
+import { Sheet } from './ui/Sheet';
 import './AIModal.css';
-import { useBackToClose } from '../navigation/useBack';
 
 interface AIModalProps {
   isOpen: boolean;
@@ -15,20 +14,6 @@ interface AIModalProps {
 }
 
 export function AIModal({ isOpen, onClose, contextStr = '', topicName = '', source = 'Daily Readings', language = 'en', startTab = 'chat' }: AIModalProps) {
-  useBackToClose(isOpen, onClose);
-
-  // Prevent body scrolling when modal is open
-  useEffect(() => {
-    if (isOpen) {
-      document.body.style.overflow = 'hidden';
-    } else {
-      document.body.style.overflow = 'unset';
-    }
-    return () => {
-      document.body.style.overflow = 'unset';
-    };
-  }, [isOpen]);
-
   if (!isOpen) return null;
 
   const initialGreeting = topicName && topicName !== 'General'
@@ -40,30 +25,22 @@ export function AIModal({ isOpen, onClose, contextStr = '', topicName = '', sour
       : 'What would you like to reflect on or ask a question about?');
 
   return (
-    <div className="ai-modal-overlay" onClick={onClose}>
-      <div className="ai-modal-content" onClick={(e) => e.stopPropagation()}>
-        <div className="ai-modal-header">
-          <h2 className="ai-modal-title">
-            <Sparkles size={20} />
-            {language === 'es' ? 'Compañero IA' : 'AI Companion'}
-          </h2>
-          <button className="ai-modal-close" onClick={onClose} aria-label={language === 'es' ? 'Cerrar' : 'Close'}>
-            <X size={24} />
-          </button>
-        </div>
-
-        <div className="ai-modal-body">
-          <AIChatWindow
-            contextStr={contextStr}
-            topicName={topicName}
-            source={source}
-            language={language}
-            initialMessage={initialGreeting}
-            startTab={startTab}
-          />
-        </div>
-      </div>
-    </div>
+    <Sheet
+      height="tall"
+      accent="gold"
+      className="ai-modal"
+      title={<><Sparkles size={20} color="var(--accent-text)" aria-hidden="true" />{language === 'es' ? 'Compañero IA' : 'AI Companion'}</>}
+      closeLabel={language === 'es' ? 'Cerrar' : 'Close'}
+      onClose={onClose}
+    >
+      <AIChatWindow
+        contextStr={contextStr}
+        topicName={topicName}
+        source={source}
+        language={language}
+        initialMessage={initialGreeting}
+        startTab={startTab}
+      />
+    </Sheet>
   );
 }
-

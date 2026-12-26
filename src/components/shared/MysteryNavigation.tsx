@@ -1,4 +1,5 @@
 import { ChevronLeft, ChevronRight, Lightbulb, Play, Square } from 'lucide-react';
+import { Icon } from '../ui/Icon';
 
 interface MysteryNavigationProps {
     onHome: () => void;
@@ -54,7 +55,7 @@ export function MysteryNavigation({
                     aria-label={t.back}
                     title={t.back}
                 >
-                    <span className="material-icons">home</span>
+                    <Icon name="home" size={24} strokeWidth={3} />
                     <span className="mystery-nav-label">{t.back}</span>
                 </button>
 
@@ -72,7 +73,8 @@ export function MysteryNavigation({
 
                     {/* NEW: Center Audio Control with extra spacing */}
                     <button
-                        className={`mystery-nav-btn nav-btn-audio nav-btn-audio-${mysteryType}`}
+                        className="mystery-nav-btn nav-btn-audio"
+                        data-accent={mysteryType}
                         onClick={onToggleAudio}
                         aria-label={isPlaying ? t.stop : t.play}
                         title={isPlaying ? t.stop : t.play}

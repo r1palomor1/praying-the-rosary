@@ -1,50 +1,120 @@
-.book-cover {
+/* The header of the prayer screen: its buttons, and where the prayer is */
+.mystery-screen-header {
+    position: sticky;
+    top: 0;
+    z-index: var(--z-bar);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 0.625rem 21px 0;
+    border-bottom: 1px solid var(--color-border-light);
+    background-color: var(--color-bg-primary);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+}
+
+@media (max-width: 768px) {
+    .mystery-screen-header {
+        padding: 0.625rem 0.75rem 0;
+    }
+}
+
+.mystery-screen-header .header-top-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    margin-bottom: 0.5rem;
+}
+
+.mystery-screen-header .header-left-icons,
+.mystery-screen-header .header-right-icons {
+    display: flex;
+    align-items: center;
+}
+
+/* Large enough for a finger; the icon itself stays 21px */
+.mystery-screen-header button {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    padding: var(--spacing-xs);
+    border: none;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--color-text-secondary);
+    cursor: pointer;
+    transition: all var(--transition-base);
+}
+
+@media (hover: hover) {
+    .mystery-screen-header button:hover {
+        background: var(--color-bg-tertiary);
+        color: #FBBF24;
+    }
+}
+
+/* It marks the words that are said now */
+.mystery-screen-header .pulsate-book-icon {
+    color: #FBBF24;
+    animation: prayer-book-pulse 2s ease-in-out infinite;
+}
+
+.mystery-screen-header button:disabled {
+    opacity: 0.3;
+    cursor: not-allowed;
+}
+
+@keyframes prayer-book-pulse {
+    50% {
+        opacity: 0.6;
+        transform: scale(1.1);
+    }
+}
+
+.mystery-screen-header .mystery-progress {
+    width: 100%;
+    text-align: center;
+}
+
+.mystery-screen-header .mystery-set-name {
+    margin-top: var(--spacing-xs);
+    font-size: var(--font-size-xl);
+    font-style: italic;
+    font-weight: 500;
+    text-align: center;
+    text-transform: uppercase;
+}
+
+.mystery-screen-header .current-decade-info {
+    font-size: var(--font-size-lg);
+    color: var(--color-secondary-lighter);
+}
+
+/* The drawing of a closed book */
+.mystery-screen-header .book-cover {
     fill: #B1974D;
     stroke: #705F2E;
     stroke-width: 3px;
 }
 
-.book-spine {
+.mystery-screen-header .book-spine {
     fill: #5B4335;
     stroke: #2E241F;
     stroke-width: 3px;
     stroke-linejoin: bevel;
 }
 
-.book-pages {
+.mystery-screen-header .book-pages {
     fill: #D2D2B3;
 }
 
-.book-mark {
+.mystery-screen-header .book-mark {
     fill: none;
     stroke: #836959;
     stroke-width: 3px;
-}
-
-.header-top-row {
-    width: 100%;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 0.5rem;
-}
-
-.header-left-icons,
-.header-right-icons {
-    display: flex;
-    align-items: center;
-}
-
-.text-visibility-btn-header:disabled {
-    opacity: 0.3;
-    cursor: not-allowed;
-}
-
-.text-visibility-btn-header.highlighting-off {
-    color: var(--color-text-secondary);
-}
-
-.mystery-progress {
-    width: 100%;
-    text-align: center;
 }

@@ -1,6 +1,9 @@
 
 import { useState } from 'react';
 import { Info } from 'lucide-react';
+import { Button } from '../ui/Button';
+import { Card } from '../ui/Card';
+import { IconButton } from '../ui/IconButton';
 
 interface ProgressTrackingSectionProps {
     rosaryStartDate: string;
@@ -51,98 +54,28 @@ export function ProgressTrackingSection({
     const bibleLabel = language === 'es' ? 'Biblia en un Año' : 'Bible in a Year';
     const sacredLabel = translations.sacredPrayers || (language === 'es' ? 'Oraciones Sagradas' : 'Sacred Prayers');
 
-    // Label style: Right aligned, muted color
-    const labelStyle: React.CSSProperties = {
-        color: 'var(--settings-text-secondary)',
-        fontWeight: 500,
-        textAlign: 'right',
-        whiteSpace: 'nowrap'
-    };
-
-
-
-    // Value style: Primary color
-    const valueStyle: React.CSSProperties = {
-        color: 'var(--settings-text-primary)',
-        fontWeight: 600,
-        whiteSpace: 'nowrap'
-    };
-
     return (
         <section>
             <h2 className="settings-section-header">
                 {translations.progressTracking}
-                <div style={{ position: 'relative', display: 'inline-block', marginLeft: '8px' }}>
-                    <button
-                        className="info-icon-btn"
-                        onClick={() => setShowTooltip(!showTooltip)}
-                        aria-label={language === 'es' ? 'Información' : 'Info'}
-                        style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: 'inherit', display: 'flex' }}
-                    >
-                        <Info size={16} />
-                    </button>
-
-                    {showTooltip && (
-                        <div className="tooltip-popup" style={{
-                            position: 'absolute',
-                            top: '100%',
-                            left: '50%',
-                            transform: 'translateX(-50%)',
-                            marginTop: '8px',
-                            padding: '12px',
-                            backgroundColor: 'rgba(30, 30, 30, 0.95)',
-                            color: '#fff',
-                            borderRadius: '8px',
-                            fontSize: '0.85rem',
-                            width: '240px',
-                            zIndex: 1000,
-                            boxShadow: '0 4px 12px rgba(0,0,0,0.5)',
-                            border: '1px solid rgba(255,255,255,0.1)',
-                            textAlign: 'center',
-                            lineHeight: '1.4'
-                        }}>
-                            {translations.startDateTooltip}
-                        </div>
-                    )}
-                </div>
+                <IconButton label={language === 'es' ? 'Información' : 'Info'} aria-expanded={showTooltip} onClick={() => setShowTooltip(!showTooltip)}>
+                    <Info size={16} />
+                </IconButton>
             </h2>
-            <div className="settings-card settings-progress-card">
-                <div className="settings-progress-content">
-                    <div className="settings-progress-info" style={{ flex: 1, marginRight: '16px' }}>
-
-                        {/* CSS Grid for Alignment */}
-                        <div style={{
-                            display: 'grid',
-                            gridTemplateColumns: 'max-content auto',
-                            columnGap: '12px',
-                            rowGap: '6px',
-                            alignItems: 'center',
-                            justifyContent: 'start', // Keeps dates to the left (removing dead space)
-                            fontSize: '0.875rem' // Standardize font size to match General section
-                        }}>
-                            {/* Rosary Row */}
-                            <span style={labelStyle}>{rosaryLabel}:</span>
-                            <span style={valueStyle}>{rosaryDisplay} — {today}</span>
-
-                            {/* Sacred Prayers Row */}
-                            <span style={labelStyle}>{sacredLabel}:</span>
-                            <span style={valueStyle}>{sacredDisplay} — {today}</span>
-
-                            {/* Bible Row */}
-                            <span style={labelStyle}>{bibleLabel}:</span>
-                            <span style={valueStyle}>{bibleDisplay} — {today}</span>
+            {showTooltip && <p className="settings-explanation">{translations.startDateTooltip}</p>}
+            <Card className="settings-progress-card">
+                <dl>
+                    {[[rosaryLabel, rosaryDisplay], [sacredLabel, sacredDisplay], [bibleLabel, bibleDisplay]].map(([name, since]) => (
+                        <div key={name}>
+                            <dt>{name}:</dt>
+                            <dd>{since} — {today}</dd>
                         </div>
-
-                    </div>
-                    <button
-                        className="settings-edit-button"
-                        onClick={onEditClick}
-                        style={{ height: 'fit-content', alignSelf: 'center' }}
-                    >
-                        {language === 'es' ? 'EDITAR' : 'EDIT'}
-                    </button>
-                </div>
-            </div>
+                    ))}
+                </dl>
+                <Button look="secondary" className="settings-edit-button" onClick={onEditClick}>
+                    {language === 'es' ? 'EDITAR' : 'EDIT'}
+                </Button>
+            </Card>
         </section>
     );
 }

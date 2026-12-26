@@ -1,292 +1,226 @@
+/* The list of the mysteries */
 .mysteries-container {
-    /* Theme Variables - Default (Light Mode) */
-    --mys-bg: #F3F4F6;
-    --mys-card-bg-odd: #FFFFFF;
-    --mys-card-bg-even: #FFFFFF;
-    --mys-text-primary: #111827;
-    --mys-text-secondary: #6B7280;
-    --mys-badge-bg: #E5E7EB;
-    --mys-badge-text: #111827;
-    --mys-badge-border: transparent;
-    --mys-card-border: rgba(0, 0, 0, 0.05);
-    --mys-grain-opacity: 0;
-    --mys-nav-bg: rgba(243, 244, 246, 0.95);
-    --mys-nav-border: rgba(0, 0, 0, 0.05);
-    --mys-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.06);
-
-    min-height: 100vh;
-    min-height: 100dvh;
+    position: relative;
     display: flex;
     flex-direction: column;
-    background: var(--mys-bg);
-    max-width: 600px;
     width: 100%;
+    max-width: 600px;
+    min-height: 100vh;
+    min-height: 100dvh;
     margin: 0 auto;
     padding-bottom: 80px;
-    position: relative;
-    transition: background-color 0.3s ease, color 0.3s ease;
+    background: #0D0C0F;
 }
 
-/* Dark Mode Overrides */
-[data-theme="dark"] .mysteries-container {
-    --mys-bg: #0D0C0F;
-    --mys-card-bg-odd: #18181B;
-    --mys-card-bg-even: #1E1E22;
-    --mys-text-primary: #F3F4F6;
-    --mys-text-secondary: #A1A1AA;
-    --mys-badge-bg: #27272A;
-    --mys-badge-text: #F3F4F6;
-    --mys-badge-border: rgba(255, 255, 255, 0.1);
-    --mys-card-border: rgba(255, 255, 255, 0.05);
-    --mys-grain-opacity: 0.03;
-    --mys-nav-bg: rgba(13, 12, 15, 0.95);
-    --mys-nav-border: rgba(255, 255, 255, 0.05);
-    --mys-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
-}
-
-/* Grainy texture overlay */
+/* A faint grain over the page */
 .mysteries-container::before {
     content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 0;
     background-image: url("https://lh3.googleusercontent.com/aida-public/AB6AXuDfs3oPb-UpUJq6s5Z2Tyj_tHDE1ho-L4fmJvPhHnuVKoPLa77G5LWNT_DnoPvZyYirNPvz3kyPTZKaFaAPoj_EWWEEv8UXe__nQZSYFxi_JAeALo25l99AdKWJtUJChA4R_xowuCW_Cu33PVPrYpQfY-a7i1-cG5e9GfDQsiGmRpJodubB8n2DEQGtIdksoNyP7rM19tsNM4yVy10HZGCI_o3RhftJy9LQ56q-uFwqzFKxw_i1EsHgMF680Op3K04iHtCD4qiucZ8");
     background-size: cover;
-    opacity: var(--mys-grain-opacity);
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
+    opacity: 0.03;
     pointer-events: none;
-    z-index: 0;
-    transition: opacity 0.3s ease;
 }
 
-/* Header */
-.mysteries-header {
-    padding: 2rem 1.5rem 1rem;
+.mysteries-container .mysteries-header {
     position: sticky;
     top: 0;
     z-index: 10;
+    padding: 2rem 1.5rem 1rem;
     text-align: center;
-    background: transparent;
 }
 
-.mysteries-title {
+.mysteries-container .mysteries-title {
+    margin: 0;
     font-family: var(--font-heading);
     font-size: 1.875rem;
     font-weight: 700;
-    color: var(--mys-text-primary);
-    margin: 0;
     letter-spacing: 0.1em;
     text-transform: uppercase;
-    transition: color 0.3s ease;
+    color: #F3F4F6;
 }
 
-/* Main Content */
-.mysteries-main {
-    flex: 1;
-    padding: 5px 1.5rem 1.5rem;
+.mysteries-container .mysteries-main {
     position: relative;
     z-index: 1;
+    flex: 1;
+    padding: 5px 1.5rem 1.5rem;
 }
 
-.mysteries-grid {
+.mysteries-container .mysteries-grid {
     display: flex;
     flex-direction: column;
     gap: calc(1.5rem + 5px);
 }
 
-/* Mystery Card Wrapper - Contains button and badge */
-.mystery-card-wrapper {
+/* ===== One card, in the colour of its mystery ===== */
+
+/* It holds the button, and the badge on top of it */
+.mysteries-container .mystery-card-wrapper {
     position: relative;
 }
 
-/* Mystery Cards */
-.mystery-card-btn {
+.mysteries-container .mystery-card-btn {
     position: relative;
-    border-radius: 0.75rem;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    width: 100%;
+    padding: 1.25rem;
     overflow: hidden;
-    box-shadow: var(--mys-shadow);
-    border: 1px solid var(--mys-card-border);
+    border: 1px solid rgba(255, 255, 255, 0.05);
+    border-radius: 0.75rem;
+    background: #18181B;
+    box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+    text-align: left;
     cursor: pointer;
     transition: all var(--transition-base);
-    text-align: left;
-    padding: 1.25rem;
-    width: 100%;
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-start;
 }
 
-/* Alternating Card Colors */
-.mystery-card-btn:nth-child(odd) {
-    background: var(--mys-card-bg-odd);
-}
-
-.mystery-card-btn:nth-child(even) {
-    background: var(--mys-card-bg-even);
-}
-
-.mystery-card-btn:hover {
-    transform: translateY(-2px);
+.mysteries-container .mystery-card-btn:hover {
     border-color: var(--color-primary);
+    transform: translateY(-2px);
 }
 
-.mystery-card-btn:active {
+.mysteries-container .mystery-card-btn:active {
     transform: translateY(0);
 }
 
-/* Card Content */
-.mystery-card-content {
+.mysteries-container .mystery-card-content {
     flex: 1;
 }
 
-.mystery-card-title {
-    font-family: var(--font-heading);
-    font-size: 1rem;
-    font-weight: 700;
-    color: var(--mys-text-primary);
+.mysteries-container .mystery-card-title {
     margin: 0;
-    transition: color 0.3s ease;
+    font-family: var(--font-heading);
+    font-size: 1.5rem;
+    font-weight: 700;
+    text-align: center;
+    color: var(--accent-text);
 }
 
-.mystery-card-days {
-    font-size: 0.875rem;
-    color: var(--mys-text-secondary);
+.mysteries-container .mystery-card-days {
     margin-top: 0.25rem;
-    transition: color 0.3s ease;
+    font-size: 0.875rem;
+    color: var(--accent-text);
+    opacity: 0.85;
 }
 
-/* Badges */
-.mystery-badge {
+/* Done, or how far it is */
+.mysteries-container .mystery-badge {
     position: absolute;
-    bottom: 1.25rem;
     right: 1.25rem;
-    background: var(--mys-badge-bg);
-    color: var(--mys-badge-text);
-    font-size: 0.875rem;
-    font-weight: 600;
-    padding: 0.25rem 1rem;
-    border-radius: 9999px;
+    bottom: 1.25rem;
+    z-index: 10;
     display: flex;
     align-items: center;
     gap: 0.5rem;
-    border: 1px solid var(--mys-badge-border);
+    padding: 0.25rem 1rem;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 9999px;
+    background: #27272A;
+    font-size: 0.875rem;
+    font-weight: 600;
     white-space: nowrap;
-    transition: all 0.3s ease;
-    z-index: 10;
+    color: #F3F4F6;
 }
 
-.mystery-badge svg {
+.mysteries-container .mystery-badge svg {
     width: 1.125rem;
     height: 1.125rem;
+    color: #F3F4F6;
 }
 
-.mystery-badge-done svg {
+.mysteries-container .mystery-badge-done svg {
     color: #4ade80;
-    /* Green stays green */
 }
 
-[data-theme="light"] .mystery-badge-done svg {
-    color: #16a34a;
-    /* Darker green for light mode */
-}
-
-.mystery-badge-progress svg {
-    color: var(--mys-text-primary);
-}
-
-/* Clear Progress Button */
-.mystery-badge-clear {
-    background: transparent;
-    border: none;
-    padding: 0;
-    margin-left: 0.5rem;
-    cursor: pointer;
+.mysteries-container .mystery-badge-clear {
     display: flex;
     align-items: center;
     justify-content: center;
-    color: var(--mys-text-secondary);
+    margin-left: 0.5rem;
+    padding: 0;
+    border: none;
+    background: transparent;
+    color: #A1A1AA;
+    cursor: pointer;
     opacity: 0.6;
     transition: all 0.2s ease;
 }
 
-.mystery-badge-clear:hover {
-    opacity: 1;
+.mysteries-container .mystery-badge-clear:hover {
     color: #ef4444;
+    opacity: 1;
     transform: scale(1.1);
 }
 
-.mystery-badge-clear:active {
+.mysteries-container .mystery-badge-clear:active {
     transform: scale(0.95);
 }
 
-.mystery-badge-clear svg {
+.mysteries-container .mystery-badge-clear svg {
     width: 1rem;
     height: 1rem;
 }
 
-/* Clear All Progress Button */
-.btn-clear-all {
-    background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
-    color: white;
-    border: none;
-    border-radius: 0.5rem;
-    padding: 0.75rem 1.5rem;
-    font-size: 0.875rem;
-    font-weight: 600;
-    cursor: pointer;
-    transition: all 0.2s ease;
-    box-shadow: 0 2px 4px rgba(239, 68, 68, 0.2);
-}
+/* ===== Clear all ===== */
 
-.btn-clear-all:hover {
-    background: linear-gradient(135deg, #dc2626 0%, #b91c1c 100%);
-    transform: translateY(-1px);
-    box-shadow: 0 4px 8px rgba(239, 68, 68, 0.3);
-}
-
-.btn-clear-all:active {
-    transform: translateY(0);
-    box-shadow: 0 1px 2px rgba(239, 68, 68, 0.2);
-}
-
-/* Clear All Container */
-.clear-all-container {
+.mysteries-container .clear-all-container {
     margin-top: 1.5rem;
     text-align: center;
 }
 
-/* Bottom Section - Fixed Navigation */
-.bottom-section {
+.mysteries-container .btn-clear-all {
+    padding: 0.75rem 1.5rem;
+    border: none;
+    border-radius: 0.5rem;
+    background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+    box-shadow: 0 2px 4px rgba(239, 68, 68, 0.2);
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: white;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.mysteries-container .btn-clear-all:hover {
+    background: linear-gradient(135deg, #dc2626 0%, #b91c1c 100%);
+    box-shadow: 0 4px 8px rgba(239, 68, 68, 0.3);
+    transform: translateY(-1px);
+}
+
+.mysteries-container .btn-clear-all:active {
+    box-shadow: 0 1px 2px rgba(239, 68, 68, 0.2);
+    transform: translateY(0);
+}
+
+.mysteries-container .bottom-section {
     position: fixed;
     bottom: 0;
     left: 50%;
-    transform: translateX(-50%);
-    max-width: 1200px;
+    z-index: var(--z-bar);
     width: 100%;
-    background: var(--mys-nav-bg);
+    max-width: 1200px;
+    border-top: 1px solid rgba(255, 255, 255, 0.05);
+    background: rgba(13, 12, 15, 0.95);
     -webkit-backdrop-filter: blur(10px);
     backdrop-filter: blur(10px);
-    z-index: 100;
-    border-top: 1px solid var(--mys-nav-border);
-    transition: background-color 0.3s ease, border-color 0.3s ease;
+    transform: translateX(-50%);
 }
 
-/* Mobile Responsive Styles */
 @media (max-width: 480px) {
-    .mysteries-header {
+    .mysteries-container .mysteries-header {
         padding: 1.5rem 1rem 0.5rem;
     }
 
-    .mysteries-main {
+    .mysteries-container .mysteries-main {
         padding: 0 1rem 1rem;
     }
 
-    .mystery-card-btn {
+    .mysteries-container .mystery-card-btn {
         padding: 1rem;
-    }
-
-    .mystery-card-title {
-        font-size: 0.875rem;
     }
 }

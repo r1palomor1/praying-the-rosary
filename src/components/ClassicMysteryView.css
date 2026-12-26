@@ -1,214 +1,167 @@
-/* ========================================
-   CLASSIC MYSTERY VIEW STYLES
-   ======================================== */
-
-/* Container */
+/* The classic layout: the prayer in a card, and the picture below it */
 .classic-container {
     width: 100%;
+    /* As wide as the text of the other layout, and the edges of the card */
     max-width: 704px;
-    /* 672px (cinematic) + 32px to compensate for card padding */
-    /* Effective text width: 704 - 16*2 (container) - 24*2 (card) = 624px (matches cinematic) */
     margin: 0 auto;
     padding: var(--spacing-md);
 }
 
-/* Card */
-.classic-card {
-    background: var(--color-bg-secondary);
-    border-radius: var(--radius-lg);
-    padding: var(--spacing-lg);
+.classic-container .classic-card {
     margin-bottom: var(--spacing-md);
+    padding: var(--spacing-lg);
+    border-radius: var(--radius-lg);
+    background: var(--color-bg-secondary);
     box-shadow: var(--shadow-md);
 }
 
-/* Remove card background for litany to show row backgrounds */
-.classic-card:has(.litany-container-new) {
+/* The rows of the Litany have backgrounds of their own */
+.classic-container .classic-card:has(.litany-container-new) {
     background: transparent;
     box-shadow: none;
 }
 
-/* Collapsed card - minimal padding when text is hidden */
-.classic-card.collapsed {
-    padding: var(--spacing-sm);
-    margin-bottom: 0;
-    /* Remove bottom margin to eliminate gap before image */
-}
-
-.classic-card-title {
-    font-size: 1.75rem;
-    /* 28px - matches cinematic */
-    color: #FFD700;
-    /* Gold - matches cinematic */
-    text-align: center;
+.classic-container .classic-card-title {
     margin-bottom: var(--spacing-md);
+    font-size: 1.75rem;
     font-weight: bold;
+    text-align: center;
     text-transform: uppercase;
+    color: #FFD700;
 }
 
-.classic-divider {
+.classic-container .classic-divider {
     height: 2px;
-    background: linear-gradient(to right, transparent, var(--color-border-light), transparent);
     margin: var(--spacing-md) 0;
+    background: linear-gradient(to right, transparent, var(--color-border-light), transparent);
 }
 
-.classic-text {
+.classic-container .classic-text {
     font-size: 1.375rem;
-    /* 22px - matches cinematic */
     line-height: 1.7;
     text-align: center;
-    color: #f3f4f6;
-    /* Gray-100 - matches cinematic */
+    color: #F3F4F6;
 }
 
-/* Hail Mary Response (second paragraph) */
-.classic-text.mt-4 {
-    color: #FBBF24;
-    /* Bright amber - matches cinematic response */
+/* The response, as in "Holy Mary, Mother of God" */
+.classic-container .classic-text.mt-4 {
     font-weight: 600;
-}
-
-/* Image Container - CRITICAL: Proper aspect ratios */
-.classic-image-container {
-    width: 100%;
-    display: flex;
-    justify-content: center;
-    margin-bottom: var(--spacing-md);
-    position: relative;
-    /* For layering blur and main image */
-    overflow: hidden;
-    /* Hide blur overflow */
-    border-radius: var(--radius-lg);
-}
-
-.classic-image-container.normal {
-    max-height: 600px;
-}
-
-.classic-image-container.expanded {
-    height: 70vh;
-    max-height: none;
-    align-items: flex-start;
-    /* Align image to top, not center, to eliminate gap */
-    margin-top: 16px;
-    /* Match gap when text is visible (var(--spacing-md)) */
-}
-
-/* Blurred background layer - matches card width */
-.classic-image-blur {
-    position: absolute;
-    top: 0;
-    left: 50%;
-    transform: translateX(-50%) scale(1.1);
-    /* Center and slightly enlarge */
-    width: calc(100% - 48px);
-    /* Match card padding (24px * 2) */
-    max-width: 656px;
-    /* 704px container - 48px padding */
-    height: 100%;
-    object-fit: cover;
-    /* Fill container */
-    filter: blur(20px);
-    z-index: 1;
-}
-
-/* Image - NO 35vh compression! */
-.classic-image {
-    width: 100%;
-    height: auto;
-    /* CRITICAL: Maintains aspect ratio */
-    max-width: 600px;
-    max-height: 400px;
-    object-fit: contain;
-    border-radius: var(--radius-lg);
-    box-shadow: var(--shadow-md);
-    display: block;
-    margin: 0 auto;
-    position: relative;
-    /* For z-index */
-    z-index: 2;
-    /* Above blur layer */
-}
-
-.classic-image-container.expanded .classic-image {
-    max-width: 100%;
-    max-height: 70vh;
-    /* Match container height to fill space */
-    height: auto;
-    /* Maintain aspect ratio */
-}
-
-/* Fruit Label - CRITICAL: Visible for ALL decade prayers */
-.classic-fruit-label {
-    font-size: 1.25rem;
-    /* 20px */
     color: #FBBF24;
-    /* Amber-400 */
-    text-align: center;
+}
+
+.classic-container .mt-4 {
+    margin-top: 1rem;
+}
+
+.classic-container .classic-fruit-label {
     margin: var(--spacing-sm) 0;
+    font-size: 1.25rem;
     font-weight: 600;
+    text-align: center;
     text-transform: uppercase;
+    color: #FBBF24;
 }
 
-.classic-fruit-container {
+.classic-container .classic-fruit-container {
     margin-top: var(--spacing-md);
 }
 
-/* Remove fruit margin when card is collapsed */
-.classic-card.collapsed .classic-fruit-container {
-    margin-top: 0;
-}
-
-/* Meditation Footer */
-.classic-meditation-footer {
+.classic-container .classic-meditation-footer {
     margin-top: var(--spacing-md);
     padding-top: var(--spacing-md);
     border-top: 1px solid var(--color-border-light);
 }
 
-/* Litany Card */
-.classic-litany-card {
-    background: var(--color-bg-secondary);
+.classic-container .classic-bead-counter {
+    flex-wrap: wrap;
+    gap: var(--spacing-sm);
+    margin-top: var(--spacing-lg);
+}
+
+/* The picture, with a blurred copy of itself behind it */
+.classic-container .classic-image-container {
+    position: relative;
+    display: flex;
+    justify-content: center;
+    width: 100%;
+    margin-bottom: var(--spacing-md);
+    overflow: hidden;
     border-radius: var(--radius-lg);
-    padding: var(--spacing-lg);
-    margin: var(--spacing-md) auto;
+}
+
+.classic-container .classic-image-container.normal {
+    max-height: 600px;
+}
+
+.classic-container .classic-image-blur {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    z-index: 1;
+    width: calc(100% - 48px);
+    max-width: 656px;
+    height: 100%;
+    object-fit: cover;
+    filter: blur(20px);
+    transform: translateX(-50%) scale(1.1);
+}
+
+.classic-container .classic-image {
+    position: relative;
+    z-index: 2;
+    display: block;
+    width: 100%;
+    max-width: 600px;
+    height: auto;
+    max-height: 400px;
+    margin: 0 auto;
+    object-fit: contain;
+    border-radius: var(--radius-lg);
     box-shadow: var(--shadow-md);
 }
 
-/* Bead Counter */
-.classic-bead-counter {
-    display: flex;
-    justify-content: center;
-    gap: var(--spacing-xs);
-    margin-top: var(--spacing-md);
-    flex-wrap: wrap;
-}
-
-/* Responsive adjustments */
 @media (max-width: 768px) {
     .classic-container {
         padding: var(--spacing-sm);
     }
 
-    .classic-card {
+    .classic-container .classic-card {
         padding: var(--spacing-md);
     }
 
-    /* Collapsed card on mobile - even less padding */
-    .classic-card.collapsed {
-        padding: var(--spacing-xs);
-        /* Minimal padding on mobile when text hidden */
-    }
-
-    .classic-card-title {
+    .classic-container .classic-card-title,
+    .classic-container .classic-text {
         font-size: 1.25rem;
     }
 
-    .classic-text {
-        font-size: 1.25rem;
-        /* Match Cinematic mobile size */
-    }
-
-    .classic-image {
+    .classic-container .classic-image {
         max-width: 100%;
+    }
+}
+
+/* While the text is hidden: a small card and a large picture */
+.classic-container .classic-card.collapsed {
+    margin-bottom: 0;
+    padding: var(--spacing-sm);
+}
+
+.classic-container .classic-card.collapsed .classic-fruit-container {
+    margin-top: 0;
+}
+
+.classic-container .classic-image-container.expanded {
+    align-items: flex-start;
+    height: 70vh;
+    margin-top: 16px;
+}
+
+.classic-container .classic-image-container.expanded .classic-image {
+    max-width: 100%;
+    max-height: 70vh;
+}
+
+@media (max-width: 768px) {
+    .classic-container .classic-card.collapsed {
+        padding: var(--spacing-xs);
     }
 }

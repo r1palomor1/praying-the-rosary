@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { ChevronLeft, ChevronRight, Volume2, StopCircle, Settings as SettingsIcon, CalendarCheck, Play, Square } from 'lucide-react';
+import { Icon } from './ui/Icon';
 import { useApp } from '../context/AppContext';
 import { useToast } from '../context/ToastContext';
 import { SettingsModalV2 as SettingsModal } from './settings/SettingsModalV2';
@@ -14,10 +15,12 @@ import { CinematicMysteryView } from './CinematicMysteryView';
 
 
 // Reuse MysteryScreen styles to ensure exact match
+import './shared/MysteryHeader.css';
+import './shared/ProgressBar.css';
 import './MysteryScreen.css';
 import './MysteryBottomNav.css';
 import './SacredPrayersScreen.css';
-import { useBackToClose, useBeforeLeaving } from '../navigation/useBack';
+import { useBeforeLeaving } from '../navigation/useBack';
 
 interface SacredPrayersScreenProps {
     onComplete: () => void;
@@ -34,11 +37,11 @@ const BookOpenIcon = ({ size = 20, className = "" }: { size?: number, className?
 
 const BookClosedIcon = ({ size = 20, className = "" }: { size?: number, className?: string }) => (
     <svg width={size} height={size} viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" className={className}>
-        <path className="book-closed-icon-cover" d="M 22,10 77,2 77,27 22,28 z" />
-        <path className="book-closed-icon-pages" d="m 34,20 58,-7 0,76 -58,7 z" />
-        <path className="book-closed-icon-spine" d="M 34,20 34,96 21,98 7,89 7,12 22,10 7,12 21,22 z" />
-        <path className="book-closed-icon-highlight" d="M 10,13 77,3 c 0,0 -2,5 2,7 4,2 9,2 9,2 l -67,9 z" />
-        <path className="book-closed-icon-binding" d="m 21,23 0,74" />
+        <path className="book-cover" d="M 22,10 77,2 77,27 22,28 z" />
+        <path className="book-cover" d="m 34,20 58,-7 0,76 -58,7 z" />
+        <path className="book-spine" d="M 34,20 34,96 21,98 7,89 7,12 22,10 7,12 21,22 z" />
+        <path className="book-pages" d="M 10,13 77,3 c 0,0 -2,5 2,7 4,2 9,2 9,2 l -67,9 z" />
+        <path className="book-mark" d="m 21,23 0,74" />
     </svg>
 );
 
@@ -91,7 +94,6 @@ export default function SacredPrayersScreen({ onComplete, onBack, startWithConti
     } = useApp();
     const { showToast } = useToast();
     const [showSettings, setShowSettings] = useState(false);
-    useBackToClose(showSettings, () => setShowSettings(false));
     const [showProgress, setShowProgress] = useState(false);
 
     // User-controlled text visibility preference
@@ -441,15 +443,15 @@ export default function SacredPrayersScreen({ onComplete, onBack, startWithConti
 
 
     return (
-        <div className={`mystery-screen-container ${!showPrayerText ? 'prayer-text-hidden' : ''}`} ref={contentRef}>
+        <div className={`mystery-screen-container sacred-prayers-screen ${!showPrayerText ? 'prayer-text-hidden' : ''}`} data-accent="sacred" ref={contentRef}>
             {/* Header */}
             {/* Header */}
             <div className="mystery-screen-header">
-                <div className="mystery-header-row">
+                <div className="header-top-row">
 
 
                     {/* Left Icons */}
-                    <div className="mystery-header-icons-left">
+                    <div className="header-left-icons">
 
                         <button
                             className="continuous-audio-btn-header"
@@ -468,7 +470,7 @@ export default function SacredPrayersScreen({ onComplete, onBack, startWithConti
                         </button>
 
                         <button
-                            className={`highlighter-btn-header ${isPlaying && !userWantsTextHidden ? 'active' : ''} ${!highlightingEnabled && isPlaying && !userWantsTextHidden ? 'disabled-highlight' : ''} ${highlightingEnabled && !userWantsTextHidden ? 'pulsate-book-icon' : ''}`}
+                            className={`text-visibility-btn-header ${highlightingEnabled && !userWantsTextHidden ? 'pulsate-book-icon' : ''}`}
                             onClick={(e) => {
                                 e.currentTarget.blur();
                                 if (!isPlaying) return;
@@ -491,7 +493,7 @@ export default function SacredPrayersScreen({ onComplete, onBack, startWithConti
                     </div>
 
                     {/* Right Icons */}
-                    <div className="mystery-header-icons-right">
+                    <div className="header-right-icons">
                         <button
                             className="layout-mode-btn-header"
                             onClick={() => {
@@ -514,7 +516,7 @@ export default function SacredPrayersScreen({ onComplete, onBack, startWithConti
                     </div>
                 </div>
 
-                <div className="mystery-progress mystery-progress-centered">
+                <div className="mystery-progress">
                     <div className="mystery-set-name">Sacred Prayers</div>
                 </div>
             </div>
@@ -568,7 +570,7 @@ export default function SacredPrayersScreen({ onComplete, onBack, startWithConti
                         className="mystery-nav-btn"
                         onClick={handleBack}
                     >
-                        <span className="material-symbols-outlined">family_home</span>
+                        <Icon name="all-prayers" size={24} />
                         <span className="mystery-nav-label">
                             {language === 'es' ? 'Inicio' : 'Home'}
                         </span>
@@ -581,7 +583,7 @@ export default function SacredPrayersScreen({ onComplete, onBack, startWithConti
                         </button>
 
                         <button
-                            className={`mystery-nav-btn nav-btn-audio nav-btn-audio-sacred`}
+                            className="mystery-nav-btn nav-btn-audio"
                             onClick={handleToggleContinuous}
                             aria-label={(continuousMode || isPlaying) ? t.stop : t.play}
                             title={(continuousMode || isPlaying) ? t.stop : t.play}

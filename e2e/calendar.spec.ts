@@ -35,7 +35,7 @@ for (const [language, t] of [
 
             await day(page, t.added).click();
             await sheet.getByRole('button', { name: t.remove }).click();
-            await page.locator('.confirm-modal-content').getByRole('button', { name: t.confirm, exact: true }).click();
+            await page.locator('.confirm-modal').getByRole('button', { name: t.confirm, exact: true }).click();
             await expect(day(page, t.missed)).toBeVisible();
             await expect(monthlyTotal(page)).toHaveText('3');
             expect(await stored(page, HISTORY)).toEqual(DAYS);

@@ -1,38 +1,43 @@
-/* Fixed Bottom Navigation Bar */
+/* The buttons at the bottom of the prayer screen */
 .mystery-bottom-nav {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: var(--z-bar);
     display: grid;
     grid-template-columns: 1fr auto 1fr;
     /* The labels stand on one line, and the Play button is higher than the others */
     align-items: end;
-    box-sizing: border-box;
+    width: 100%;
     height: var(--prayer-nav-height);
     padding: var(--spacing-sm) max(21px, var(--safe-right)) max(var(--spacing-sm), var(--safe-bottom)) max(21px, var(--safe-left));
-    /* 21px for sides to match home screen */
-    background: var(--color-bg-elevated);
-    border-top: 1px solid rgba(255, 255, 255, 0.15);
-    position: fixed;
-    bottom: 0;
-    left: 0;
-    right: 0;
-    width: 100%;
-    z-index: 100;
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+    background: linear-gradient(to top, rgba(0, 0, 0, 0.2), transparent);
     -webkit-backdrop-filter: blur(10px);
     backdrop-filter: blur(10px);
-    background: linear-gradient(to top, rgba(0, 0, 0, 0.2), transparent);
-    /* Subtle gradient like classic */
 }
 
-[data-theme="dark"] .mystery-bottom-nav {
-    background: linear-gradient(to top, rgba(0, 0, 0, 0.2), transparent);
-    border-top-color: rgba(255, 255, 255, 0.1);
-}
-
-.mystery-nav-center {
+.mystery-bottom-nav .mystery-nav-center {
     display: grid;
     /* As wide on both sides, so that Play stays in the middle */
     grid-template-columns: 1fr auto 1fr;
     align-items: flex-end;
     gap: var(--spacing-xl);
+}
+
+.mystery-bottom-nav .mystery-nav-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--spacing-xs);
+    min-width: 48px;
+    padding: var(--spacing-xs);
+    border: none;
+    background: transparent;
+    color: rgba(255, 255, 255, 0.9);
+    cursor: pointer;
+    transition: all var(--transition-base);
 }
 
 .mystery-bottom-nav > .mystery-nav-btn:first-child {
@@ -43,129 +48,70 @@
     justify-self: end;
 }
 
-/* Align Previous/Next bottoms with Home & Learn More */
-.mystery-nav-center .mystery-nav-btn:not(.nav-btn-audio) {
-    justify-content: flex-end;
-}
-
-.mystery-nav-btn {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: var(--spacing-xs);
-    padding: var(--spacing-xs);
-    background: transparent;
-    border: none;
-    cursor: pointer;
-    transition: all var(--transition-base);
-    color: rgba(255, 255, 255, 0.9);
-    min-width: 48px;
-}
-
-.mystery-nav-btn .material-icons {
-    font-size: 24px;
-    transition: all var(--transition-base);
-}
-
-.mystery-nav-label {
+.mystery-bottom-nav .mystery-nav-label {
+    font-family: var(--font-body);
     font-size: var(--font-size-xs);
     font-weight: 500;
-    font-family: var(--font-body);
-    letter-spacing: var(--letter-spacing-normal);
     line-height: 1.5;
+    letter-spacing: var(--letter-spacing-normal);
     white-space: nowrap;
 }
 
-.mystery-nav-btn:hover:not(:disabled) {
+.mystery-bottom-nav .mystery-nav-btn:hover:not(:disabled) {
     color: #FFFFFF;
     transform: translateY(-2px);
 }
 
-.mystery-nav-btn:active:not(:disabled) {
+.mystery-bottom-nav .mystery-nav-btn:active:not(:disabled) {
     color: #FFFFFF;
 }
 
-.mystery-nav-btn:disabled,
-.nav-btn-dimmed {
+.mystery-bottom-nav .mystery-nav-btn:disabled,
+.mystery-bottom-nav .nav-btn-dimmed {
     opacity: 0.3;
     cursor: not-allowed;
 }
 
-/* New Audio Button - Centerpiece */
-.nav-btn-audio {
+/* Play and Stop, in the colour of the mystery */
+.mystery-bottom-nav .nav-btn-audio {
     margin: 0 var(--spacing-md);
-    /* Extra breathing room on top of gap */
 }
 
-
-
-.mystery-header-spacer {
-    width: 48px;
-}
-
-@media (max-width: 480px) {
-    .mystery-nav-btn {
-        min-width: 40px;
-    }
-
-    .mystery-nav-center {
-        gap: var(--spacing-md);
-        /* Redux gap from xl to md to save space */
-    }
-
-    .nav-btn-audio {
-        margin: 0 var(--spacing-xs);
-        /* Tighter margin on mobile */
-    }
-
-    .mystery-nav-label {
-        font-size: 10px;
-    }
-}
-
-/* Dynamic Audio Button Wrapper */
-.nav-btn-audio .audio-icon-wrapper {
-    width: 48px;
-    height: 48px;
-    border-radius: 50%;
+.mystery-bottom-nav .audio-icon-wrapper {
     display: flex;
     align-items: center;
     justify-content: center;
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    background-color: var(--accent-fill);
+    box-shadow: 0 4px 10px var(--accent-glow);
     color: white;
     transition: transform 0.2s, background-color 0.3s;
 }
 
-.mystery-nav-btn.nav-btn-audio:hover .audio-icon-wrapper {
+.mystery-bottom-nav .nav-btn-audio:hover .audio-icon-wrapper {
     transform: scale(1.1);
 }
 
-.mystery-nav-btn.nav-btn-audio:active .audio-icon-wrapper {
+.mystery-bottom-nav .nav-btn-audio:active .audio-icon-wrapper {
     transform: scale(0.95);
 }
 
-/* Color Mappings for each Mystery */
-.nav-btn-audio-joyful .audio-icon-wrapper {
-    background-color: rgba(59, 91, 140, 0.85);
-    box-shadow: 0 4px 10px rgba(59, 91, 140, 0.4);
-}
+@media (max-width: 480px) {
+    .mystery-bottom-nav .mystery-nav-center {
+        gap: var(--spacing-md);
+    }
 
-.nav-btn-audio-luminous .audio-icon-wrapper {
-    background-color: rgba(110, 74, 141, 0.85);
-    box-shadow: 0 4px 10px rgba(110, 74, 141, 0.4);
-}
+    .mystery-bottom-nav .mystery-nav-btn {
+        min-width: 40px;
+    }
 
-.nav-btn-audio-sorrowful .audio-icon-wrapper {
-    background-color: rgba(139, 42, 61, 0.85);
-    box-shadow: 0 4px 10px rgba(139, 42, 61, 0.4);
-}
+    .mystery-bottom-nav .nav-btn-audio {
+        margin: 0 var(--spacing-xs);
+    }
 
-.nav-btn-audio-glorious .audio-icon-wrapper {
-    background-color: rgba(197, 160, 89, 0.85);
-    box-shadow: 0 4px 10px rgba(197, 160, 89, 0.4);
-}
-
-.nav-btn-audio-sacred .audio-icon-wrapper {
-    background-color: rgba(91, 33, 182, 0.85);
-    /* Deep Purple var(--color-primary) */
-    box-shadow: 0 4px 10px rgba(91, 33, 182, 0.4);
+    .mystery-bottom-nav .mystery-nav-label {
+        font-size: 10px;
+    }
 }

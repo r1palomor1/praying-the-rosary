@@ -1,0 +1,104 @@
+/* The Litany of Loreto, in both layouts */
+.litany-container-new {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    max-width: 600px;
+    margin: 0 auto;
+    padding: var(--spacing-md) var(--spacing-md) 150px;
+}
+
+@media (max-width: 768px) {
+    .litany-container-new {
+        margin-bottom: var(--spacing-sm);
+    }
+}
+
+.litany-container-new .litany-title-new {
+    margin-bottom: var(--spacing-lg);
+    font-size: 1.5rem;
+    font-weight: 700;
+    text-align: center;
+    text-transform: uppercase;
+    color: #FFD700;
+}
+
+.litany-container-new .litany-list-new {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+/* One call, with its response */
+.litany-container-new .litany-row-new {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    margin-bottom: var(--spacing-sm);
+    padding: 1rem;
+    border-left: 4px solid transparent;
+    border-radius: 0.5rem;
+    transition: all 0.3s ease, transform 0.2s ease;
+}
+
+.litany-container-new .litany-row-highlight {
+    background-color: var(--color-bg-secondary);
+}
+
+.litany-container-new .litany-call-new,
+.litany-container-new .litany-response-new {
+    font-family: var(--font-body);
+    font-size: var(--font-size-xl);
+    font-weight: 600;
+    line-height: 1.5;
+    color: var(--color-text-secondary);
+}
+
+.litany-container-new .litany-response-new {
+    padding-left: 1rem;
+    color: #FBBF24;
+}
+
+/* The row that the voice of the phone says */
+.litany-container-new .litany-row-active {
+    border-left-color: #FFD700;
+    background-color: rgba(255, 215, 0, 0.25);
+    box-shadow: 0 2px 8px rgba(255, 215, 0, 0.4);
+    transform: scale(1.01);
+}
+
+/* With a recording only the words that are heard are marked, so the row itself keeps its colour */
+.litany-container-new .litany-row-exact {
+    border-left-color: #FFD700;
+}
+
+.litany-container-new .litany-row-exact .highlighted-sentence {
+    font-weight: inherit;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+}
+
+/* How to answer, before the names of Mary */
+.litany-container-new .litany-reminder {
+    padding: 0.5rem 0;
+    font-family: var(--font-body);
+    font-size: 1.5rem;
+    font-weight: 600;
+    text-align: left;
+    color: var(--color-text-primary);
+}
+
+.litany-container-new .litany-reminder-highlight {
+    color: #FBBF24;
+}
+
+.litany-container-new .litany-row-fade-in {
+    animation: litany-row-appear 0.5s ease-out;
+}
+
+@keyframes litany-row-appear {
+    from {
+        opacity: 0;
+        transform: translateY(-10px);
+    }
+}

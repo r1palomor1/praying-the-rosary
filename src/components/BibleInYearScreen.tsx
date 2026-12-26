@@ -12,6 +12,7 @@ import {
     Trophy,
     Sparkles
 } from 'lucide-react';
+import { Icon } from './ui/Icon';
 import { useApp } from '../context/AppContext';
 import { speakerFor } from '../audio/audioOwner';
 import { useBibleProgress, archiveAndRestartBible } from '../hooks/useBibleProgress';
@@ -22,10 +23,10 @@ import { BibleProgressModal } from './BibleProgressModal';
 import { SettingsModalV2 as SettingsModal } from './settings/SettingsModalV2';
 import { useAI } from '../context/AIContext';
 import { AIModal } from './AIModal';
+import { ConfirmModal } from './ConfirmModal';
 import { AITopicSelectionModal, type TopicOption } from './AITopicSelectionModal';
 import { formatCitation } from '../utils/textSanitizer';
 import './BibleInYearScreen.css';
-import { useBackToClose } from '../navigation/useBack';
 import { useScreenOn } from '../utils/wakeLock';
 
 interface BibleDay {
@@ -120,11 +121,9 @@ export default function BibleInYearScreen({ onBack }: Props) {
     const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({});
 
     const [showSettings, setShowSettings] = useState(false);
-    useBackToClose(showSettings, () => setShowSettings(false));
     const [showProgressModal, setShowProgressModal] = useState(false);
     const [showSourceInfo, setShowSourceInfo] = useState(false);
     const [showRenewModal, setShowRenewModal] = useState(false);
-    useBackToClose(showRenewModal, () => setShowRenewModal(false));
 
     // AI Companion State
     const { aiEnabled } = useAI();
@@ -776,7 +775,7 @@ export default function BibleInYearScreen({ onBack }: Props) {
                             onClick={onBack}
                             aria-label={language === 'es' ? 'Volver' : 'Back'}
                         >
-                            <span className="material-symbols-outlined" style={{ fontSize: '24px' }}>family_home</span>
+                            <Icon name="all-prayers" size={24} />
                         </button>
 
                         <h1 className="header-title">{t.title}</h1>
@@ -837,7 +836,7 @@ export default function BibleInYearScreen({ onBack }: Props) {
 
                     <div className="controls-row" style={{ justifyContent: 'center', position: 'relative' }}>
                         <div className="phase-tag">
-                            <span className="material-symbols-outlined" style={{ fontSize: '14px' }}>church</span>
+                            <Icon name="church" size={14} />
                             <span>{translatePeriod(dayData.period)}</span>
                         </div>
 
@@ -900,7 +899,7 @@ export default function BibleInYearScreen({ onBack }: Props) {
                                 color: '#D4AF37',
                                 margin: '0 0 0.5rem 0',
                                 fontSize: '1.25rem',
-                                fontFamily: "'Playfair Display', serif"
+                                fontFamily: 'var(--font-heading)'
                             }}>
                                 {language === 'es' ? '365 Días de Gracia' : '365 Days of Grace'}
                             </h2>
@@ -1130,77 +1129,20 @@ export default function BibleInYearScreen({ onBack }: Props) {
                         onDaySelect={setCurrentDay}
                     />
                 )}
-                {showRenewModal && (
-                    <div style={{
-                        position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
-                        backgroundColor: 'rgba(0, 0, 0, 0.8)', zIndex: 1000,
-                        display: 'flex', alignItems: 'center', justifyContent: 'center',
-                        padding: '1.5rem',
-                        backdropFilter: 'blur(4px)'
-                    }}>
-                        <div style={{
-                            backgroundColor: '#191b1f',
-                            borderRadius: '24px',
-                            padding: '2.5rem 2rem',
-                            border: '1px solid rgba(212, 175, 55, 0.15)',
-                            textAlign: 'center',
-                            maxWidth: '360px',
-                            width: '100%',
-                            boxShadow: '0 20px 40px rgba(0,0,0,0.5)'
-                        }}>
-                            <h3 style={{
-                                fontFamily: "'Playfair Display', serif",
-                                fontSize: '1.6rem',
-                                color: '#ffffff',
-                                margin: '0 0 1rem 0'
-                            }}>
-                                {language === 'es' ? '¿Renovar tu Camino?' : 'Renew Your Journey?'}
-                            </h3>
-                            <div style={{
-                                width: '32px', height: '2px', backgroundColor: '#D4AF37', margin: '0 auto 1.5rem auto', opacity: 0.5
-                            }} />
-                            <p style={{ color: 'var(--text-secondary, #9ca3af)', marginBottom: '2.5rem', lineHeight: '1.6', fontSize: '0.95rem' }}>
-                                {language === 'es'
-                                    ? '¿Estás seguro? Esto archivará tus logros actuales y establecerá hoy como tu fecha de inicio. Puedes cambiar esto a cualquier fecha en configuración.'
-                                    : 'Are you sure? This will archive your current achievements and set your start date to today. You can change this to any date in settings.'}
-                            </p>
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-                                <button
-                                    onClick={confirmRestartYear}
-                                    style={{
-                                        backgroundColor: '#D4AF37', color: '#000', border: 'none', borderRadius: '12px',
-                                        padding: '1rem', fontWeight: 'bold', fontSize: '1rem', cursor: 'pointer',
-                                        transition: 'opacity 0.2s',
-                                    }}
-                                    onMouseOver={(e) => e.currentTarget.style.opacity = '0.9'}
-                                    onMouseOut={(e) => e.currentTarget.style.opacity = '1'}
-                                >
-                                    {language === 'es' ? 'Sí, Renovar Camino' : 'Yes, Renew Journey'}
-                                </button>
-                                <button
-                                    onClick={() => setShowRenewModal(false)}
-                                    style={{
-                                        backgroundColor: 'transparent', color: '#9ca3af', border: 'none',
-                                        padding: '1rem', fontWeight: '500', fontSize: '0.95rem', cursor: 'pointer',
-                                    }}
-                                    onMouseOver={(e) => e.currentTarget.style.color = '#ffffff'}
-                                    onMouseOut={(e) => e.currentTarget.style.color = '#9ca3af'}
-                                >
-                                    {language === 'es' ? 'Mantener mi Progreso' : 'Keep My Progress'}
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                )}
+                <ConfirmModal
+                    isOpen={showRenewModal}
+                    look="primary"
+                    title={language === 'es' ? '¿Renovar tu Camino?' : 'Renew Your Journey?'}
+                    message={language === 'es'
+                        ? '¿Estás seguro? Esto archivará tus logros actuales y establecerá hoy como tu fecha de inicio. Puedes cambiar esto a cualquier fecha en configuración.'
+                        : 'Are you sure? This will archive your current achievements and set your start date to today. You can change this to any date in settings.'}
+                    confirmText={language === 'es' ? 'Sí, Renovar Camino' : 'Yes, Renew Journey'}
+                    cancelText={language === 'es' ? 'Mantener mi Progreso' : 'Keep My Progress'}
+                    closeLabel={language === 'es' ? 'Cerrar' : 'Close'}
+                    onConfirm={confirmRestartYear}
+                    onCancel={() => setShowRenewModal(false)}
+                />
             </div>
         </div>
     );
 }
-// Trigger reload
-
-
-
-
-
-
-

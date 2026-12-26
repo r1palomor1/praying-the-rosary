@@ -5,6 +5,7 @@ import { requestAudio, stopAudioOf } from '../audio/audioOwner';
 import { sanitizeAIResponseForSpeech } from '../utils/textSanitizer';
 import { saveReflection, loadReflections, deleteReflection, updateReflectionFlags, updateReflectionTranslation, deriveCategory, type SavedReflection } from '../utils/savedReflections';
 
+import { EmptyState } from './ui/EmptyState';
 import './AIChatWindow.css';
 
 interface Message {
@@ -638,11 +639,11 @@ export function AIChatWindow({ contextStr, topicName, source = 'Daily Readings',
           </div>
 
           {filteredSaved.length === 0 ? (
-            <div className="ai-saved-empty">
+            <EmptyState icon={<Bookmark size={28} aria-hidden="true" />}>
               {language === 'es'
                 ? 'No hay reflexiones guardadas aún. Chatea con el compañero y guarda las respuestas que te inspiren.'
                 : 'No saved reflections yet. Chat with the companion and save the responses that inspire you.'}
-            </div>
+            </EmptyState>
           ) : (
             <div className="ai-saved-list-scroll-area">
               <div className="ai-saved-groups-layout">

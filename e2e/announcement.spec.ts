@@ -35,7 +35,7 @@ for (const language of ['en', 'es'] as const) {
                 await page.getByRole('button', { name: t.settings, exact: true }).last().click();
                 await settingsWindow(page).getByRole('button', { name: t.announcement }).click();
                 await page.locator('.settings-picker-option', { hasText: length }).click();
-                await expect(page.locator('.settings-picker-modal')).toHaveCount(0);
+                await expect(page.locator('.settings-picker')).toHaveCount(0);
                 await settingsWindow(page).getByRole('button', { name: language === 'en' ? 'CLOSE' : 'CERRAR' }).click();
             };
             const spoken = (text: string) => text.replace(/[¡¿"“”]/g, '');
@@ -72,8 +72,8 @@ test('Back closes the choice of the announcement, not the settings', async ({ pa
         await settingsWindow(where).getByRole('button', { name: /^Mystery Announcement/ }).click();
     };
     await open(page);
-    await expect(page.locator('.settings-picker-modal')).toBeVisible();
+    await expect(page.locator('.settings-picker')).toBeVisible();
     await page.goBack();
-    await expect(page.locator('.settings-picker-modal')).toHaveCount(0);
+    await expect(page.locator('.settings-picker')).toHaveCount(0);
     await expect(settingsWindow(page)).toBeVisible();
 });

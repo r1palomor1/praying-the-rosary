@@ -1,4 +1,5 @@
 
+import { Icon } from './ui/Icon';
 import { useApp } from '../context/AppContext';
 import { getLiturgicalColorHex, getSeasonName, type LiturgicalDay } from '../utils/liturgicalCalendar';
 import './LiturgicalCard.css';
@@ -30,12 +31,7 @@ export function LiturgicalCard({ dayData }: LiturgicalCardProps) {
                     className="divider-line"
                     style={{ background: `linear-gradient(to right, transparent, ${colorHex})` }}
                 ></div>
-                <span
-                    className="material-symbols-outlined divider-icon"
-                    style={{ color: colorHex }}
-                >
-                    church
-                </span>
+                <Icon name="church" className="divider-icon" color={colorHex} />
                 <div
                     className="divider-line"
                     style={{ background: `linear-gradient(to left, transparent, ${colorHex})` }}
@@ -67,12 +63,7 @@ export function LiturgicalCard({ dayData }: LiturgicalCardProps) {
                     className="divider-line"
                     style={{ background: `linear-gradient(to right, transparent, ${colorHex})` }}
                 ></div>
-                <span
-                    className="material-symbols-outlined divider-icon"
-                    style={{ color: colorHex }}
-                >
-                    church
-                </span>
+                <Icon name="church" className="divider-icon" color={colorHex} />
                 <div
                     className="divider-line"
                     style={{ background: `linear-gradient(to left, transparent, ${colorHex})` }}

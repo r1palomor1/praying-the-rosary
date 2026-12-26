@@ -1,0 +1,36 @@
+.ui-skeleton {
+    display: grid;
+    gap: var(--space-3);
+}
+
+.ui-skeleton-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+.ui-skeleton-line {
+    height: 1em;
+    border-radius: var(--corner-small);
+    background: rgba(148, 163, 184, 0.2);
+    animation: ui-skeleton-breathe 1.6s ease-in-out infinite;
+}
+
+.ui-skeleton-line:last-child {
+    width: 60%;
+}
+
+@keyframes ui-skeleton-breathe {
+    50% {
+        opacity: 0.45;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .ui-skeleton-line {
+        animation: none;
+    }
+}

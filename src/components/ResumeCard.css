@@ -41,8 +41,8 @@
 
 .resume-card-btn-main {
     border-color: transparent;
-    background: #C5A059;
-    color: #161925;
+    background: var(--accent);
+    color: var(--on-accent);
 }
 
 .resume-card-btn:hover {

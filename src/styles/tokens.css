@@ -1,0 +1,216 @@
+/**
+ * The colours, sizes and times that every screen shares. The app has one theme, and it is dark.
+ *
+ * The names in the first part are for all new work. The second part keeps the older names alive
+ * until their screens have moved over; do not use those in new work.
+ *
+ * tokens.test.ts calculates the contrast of the text colours, and checks that no screen
+ * sets names for the whole page: those would change the other tabs too.
+ */
+:root {
+    color-scheme: dark;
+
+    /* Backgrounds: the page, a card on it, and a window in front of both */
+    --surface-0: #0F172A;
+    --surface-1: #1E293B;
+    --surface-2: #273449;
+    /* Behind a window */
+    --scrim: rgba(0, 0, 0, 0.7);
+
+    --text-strong: #F1F5F9;
+    --text: #CBD5E1;
+    --text-quiet: #94A3B8;
+
+    --hairline: #334155;
+    /* The edge of something that can be pressed or filled in */
+    --outline: #74849C;
+
+    --danger: #DC2626;
+    --danger-text: #FCA5A5;
+    --success-text: #4ADE80;
+
+    /* Titles, prayers and readings, buttons and labels */
+    --font-heading: 'Cinzel', serif;
+    --font-body: 'Crimson Text', serif;
+    --font-ui: 'Manrope', system-ui, sans-serif;
+
+    /* Distances, in steps of 4 pixels. They do not grow with the letters, so large text keeps its room. */
+    --space-1: 4px;
+    --space-2: 8px;
+    --space-3: 12px;
+    --space-4: 16px;
+    --space-5: 20px;
+    --space-6: 24px;
+    --space-8: 32px;
+    --space-12: 48px;
+
+    --corner-small: 8px;
+    --corner-medium: 12px;
+    --corner-large: 20px;
+
+    --shadow-low: 0 4px 12px rgba(0, 0, 0, 0.3);
+    --shadow-high: 0 20px 48px rgba(0, 0, 0, 0.5);
+
+    --motion-fast: 150ms;
+    --motion: 300ms;
+    --motion-slow: 700ms;
+    --ease: cubic-bezier(0.4, 0, 0.2, 1);
+
+    /* What lies in front of what. Windows are in front of all of these: the browser puts a <dialog> there. */
+    --z-raised: 10;
+    --z-bar: 100;
+    --z-window: 1000;
+    --z-message: 2000;
+    --z-loading: 9999;
+
+    /* The smallest thing a finger can press */
+    --tap: 44px;
+
+    /* What the phone needs for its own bar or rounded corners */
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+    --safe-left: env(safe-area-inset-left, 0px);
+    --safe-right: env(safe-area-inset-right, 0px);
+}
+
+/*
+ * One accent per screen, chosen with data-accent on its root element. Without it, or with "gold": the app's gold.
+ * --accent and --accent-fill are for fills and borders, --accent-text for letters and thin lines,
+ * --on-accent for letters on --accent.
+ */
+:root,
+[data-accent="gold"] {
+    --accent: #D4AF37;
+    --accent-fill: #D4AF37;
+    --accent-bright: #D4AF37;
+    --accent-text: #D4AF37;
+    --accent-glow: rgba(212, 175, 55, 0.4);
+    --accent-tint: rgba(212, 175, 55, 0.12);
+    --on-accent: #1C1917;
+}
+
+[data-accent="joyful"] {
+    --accent: #3B5B8C;
+    --accent-fill: rgba(59, 91, 140, 0.85);
+    --accent-bright: rgba(75, 110, 156, 0.85);
+    --accent-text: #88A8D7;
+    --accent-glow: rgba(59, 91, 140, 0.4);
+    --accent-tint: rgba(59, 91, 140, 0.18);
+    --on-accent: #FFFFFF;
+}
+
+[data-accent="luminous"] {
+    --accent: #6E4A8D;
+    --accent-fill: rgba(110, 74, 141, 0.85);
+    --accent-bright: rgba(138, 100, 169, 0.85);
+    --accent-text: #BD98DD;
+    --accent-glow: rgba(110, 74, 141, 0.4);
+    --accent-tint: rgba(110, 74, 141, 0.18);
+    --on-accent: #FFFFFF;
+}
+
+[data-accent="sorrowful"] {
+    --accent: #8B2A3D;
+    --accent-fill: rgba(139, 42, 61, 0.85);
+    --accent-bright: rgba(163, 58, 78, 0.85);
+    --accent-text: #DD8D9D;
+    --accent-glow: rgba(139, 42, 61, 0.4);
+    --accent-tint: rgba(139, 42, 61, 0.18);
+    --on-accent: #FFFFFF;
+}
+
+[data-accent="glorious"] {
+    --accent: #C5A059;
+    --accent-fill: rgba(197, 160, 89, 0.85);
+    --accent-bright: rgba(214, 179, 109, 0.85);
+    --accent-text: #D6B36D;
+    --accent-glow: rgba(197, 160, 89, 0.4);
+    --accent-tint: rgba(197, 160, 89, 0.12);
+    --on-accent: #161925;
+}
+
+[data-accent="sacred"] {
+    --accent: #5B21B6;
+    --accent-fill: rgba(91, 33, 182, 0.85);
+    --accent-bright: rgba(91, 33, 182, 0.85);
+    --accent-text: #B897EC;
+    --accent-glow: rgba(91, 33, 182, 0.4);
+    --accent-tint: rgba(91, 33, 182, 0.18);
+    --on-accent: #FFFFFF;
+}
+
+/* ===== Older names ===== */
+:root {
+    --color-primary: #5B21B6;
+    --color-primary-light: #7C3AED;
+    --color-primary-dark: #4C1D95;
+
+    --color-secondary: #B45309;
+    --color-secondary-light: #D97706;
+    --color-secondary-lighter: #F59E0B;
+    --color-secondary-dark: #92400E;
+
+    --color-success: #059669;
+
+    --color-bg-primary: var(--surface-0);
+    --color-bg-secondary: var(--surface-1);
+    --color-bg-tertiary: #334155;
+    --color-bg-elevated: var(--surface-1);
+
+    --color-text-primary: var(--text-strong);
+    --color-text-secondary: var(--text);
+    --color-text-tertiary: var(--text-quiet);
+
+    --color-border: #475569;
+    --color-border-light: var(--hairline);
+    --color-shadow: rgba(0, 0, 0, 0.3);
+
+    --font-size-xs: 0.75rem;
+    --font-size-sm: 0.875rem;
+    --font-size-base: 1.0625rem;
+    --font-size-lg: 1.1875rem;
+    --font-size-xl: 1.375rem;
+    --font-size-2xl: 1.625rem;
+    --font-size-3xl: 2rem;
+    --font-size-4xl: 2.5rem;
+
+    --letter-spacing-tight: -0.025em;
+    --letter-spacing-normal: 0;
+    --letter-spacing-wide: 0.025em;
+    --letter-spacing-wider: 0.05em;
+    --letter-spacing-widest: 0.1em;
+
+    --spacing-xs: 0.25rem;
+    --spacing-sm: 0.5rem;
+    --spacing-md: 1rem;
+    --spacing-lg: 1.5rem;
+    --spacing-xl: 2rem;
+    --spacing-2xl: 3rem;
+
+    --radius-md: 0.5rem;
+    --radius-lg: 0.75rem;
+    --radius-xl: 1rem;
+    --radius-2xl: 1.5rem;
+    --radius-full: 9999px;
+
+    --transition-base: 250ms cubic-bezier(0.4, 0, 0.2, 1);
+    --transition-slow: 350ms cubic-bezier(0.4, 0, 0.2, 1);
+
+    --shadow-sm: 0 1px 2px 0 var(--color-shadow);
+    --shadow-md: 0 4px 6px -1px var(--color-shadow), 0 2px 4px -1px var(--color-shadow);
+    --shadow-lg: 0 10px 15px -3px var(--color-shadow), 0 4px 6px -2px var(--color-shadow);
+    --shadow-xl: 0 20px 25px -5px var(--color-shadow), 0 10px 10px -5px var(--color-shadow);
+
+    /* The bar with Previous, Play and Next: the Play button (48px), its label, and the space around them */
+    --prayer-nav-height: calc(48px + 1.5 * var(--font-size-xs) + 2 * var(--spacing-xs) + 2 * var(--spacing-xs) + var(--spacing-sm) + max(var(--spacing-sm), var(--safe-bottom)));
+
+    --font-scale: 1;
+}
+
+:root[data-font-size="large"] {
+    --font-scale: 1.15;
+}
+
+:root[data-font-size="xl"] {
+    --font-scale: 1.3;
+}

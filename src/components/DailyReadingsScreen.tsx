@@ -10,6 +10,7 @@ import {
     RotateCcw,
     Sparkles
 } from 'lucide-react';
+import { Icon } from './ui/Icon';
 import { useApp } from '../context/AppContext';
 import { useDataVersion } from '../data-safety/dataEvents';
 import { speakerFor } from '../audio/audioOwner';
@@ -27,7 +28,6 @@ import { useAI } from '../context/AIContext';
 import { AIModal } from './AIModal';
 import { AITopicSelectionModal, type TopicOption } from './AITopicSelectionModal';
 import './DailyReadingsScreen.css';
-import { useBackToClose } from '../navigation/useBack';
 
 interface Reading {
     title: string;
@@ -65,7 +65,6 @@ export default function DailyReadingsScreen({ onBack }: { onBack: () => void }) 
     const [activeChapterId, setActiveChapterId] = useState<string | null>(() => getDailyReadingsActiveId());
     const [activeChunkIndex, setActiveChunkIndex] = useState<number | null>(() => getDailyReadingsActiveChunkIndex());
     const [showSettings, setShowSettings] = useState(false);
-    useBackToClose(showSettings, () => setShowSettings(false));
     const [liturgicalColor, setLiturgicalColor] = useState('#a87d3e');
     const [liturgicalData, setLiturgicalData] = useState<any>(null);
     const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({});
@@ -903,7 +902,7 @@ export default function DailyReadingsScreen({ onBack }: { onBack: () => void }) 
                     <div className="header-top-row">
                         <div className="header-side-group left">
                             <button className="icon-btn-ghost" onClick={onBack} aria-label={language === 'es' ? 'Volver' : 'Back'}>
-                                <span className="material-symbols-outlined" style={{ fontSize: '24px' }}>family_home</span>
+                                <Icon name="all-prayers" size={24} />
                             </button>
                         </div>
 
@@ -1003,7 +1002,7 @@ export default function DailyReadingsScreen({ onBack }: { onBack: () => void }) 
 
                     <div className="decorative-divider" style={{ opacity: 0.6, marginTop: '1rem', marginBottom: '1.5rem' }}>
                         <div className="divider-line divider-line-left" style={{ backgroundColor: liturgicalColor }}></div>
-                        <span className="material-symbols-outlined divider-icon" style={{ color: liturgicalColor }}>church</span>
+                        <Icon name="church" className="divider-icon" color={liturgicalColor} />
                         <div className="divider-line divider-line-right" style={{ backgroundColor: liturgicalColor }}></div>
                     </div>
 

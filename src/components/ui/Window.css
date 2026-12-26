@@ -1,0 +1,100 @@
+/* The <dialog> covers the screen and darkens the page. The panel inside it is what a person sees as the window. */
+.ui-window {
+    position: fixed;
+    inset: 0;
+    z-index: var(--z-window);
+    display: none;
+    width: 100%;
+    max-width: none;
+    height: 100%;
+    max-height: none;
+    padding:
+        max(var(--space-4), var(--safe-top))
+        max(var(--space-4), var(--safe-right))
+        max(var(--space-4), var(--safe-bottom))
+        max(var(--space-4), var(--safe-left));
+    border: none;
+    background: var(--scrim);
+    color: var(--text);
+    font-family: var(--font-ui);
+    font-size: 1rem;
+    font-style: normal;
+    font-weight: 400;
+    line-height: 1.5;
+    letter-spacing: normal;
+    text-align: left;
+    text-transform: none;
+}
+
+.ui-window[open] {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.ui-window::backdrop {
+    background: none;
+}
+
+.ui-window-panel {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    max-width: 480px;
+    max-height: 100%;
+    overflow: hidden;
+    border: 1px solid rgba(148, 163, 184, 0.2);
+    border-radius: var(--corner-large);
+    background: var(--surface-2);
+    box-shadow: var(--shadow-high);
+}
+
+.ui-window-panel > .ui-screen-header {
+    flex: none;
+    border-bottom: 1px solid rgba(148, 163, 184, 0.2);
+}
+
+.ui-window-bar {
+    flex: none;
+    padding: var(--space-3) var(--space-5) 0;
+}
+
+.ui-window-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    padding: var(--space-5);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    outline: none;
+}
+
+.ui-window-body p {
+    margin: 0;
+    color: inherit;
+}
+
+.ui-window-footer {
+    flex: none;
+    display: flex;
+    gap: var(--space-3);
+    padding: var(--space-4) var(--space-5);
+    border-top: 1px solid rgba(148, 163, 184, 0.2);
+}
+
+.ui-window-footer > .ui-button {
+    flex: 1 1 0;
+    min-width: 0;
+}
+
+@keyframes ui-window-appear {
+    from {
+        opacity: 0;
+        transform: scale(0.97);
+    }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .ui-window-panel {
+        animation: ui-window-appear var(--motion-fast) var(--ease);
+    }
+}

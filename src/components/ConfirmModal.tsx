@@ -1,6 +1,5 @@
-import { X } from 'lucide-react';
-import './ConfirmModal.css';
-import { useBackToClose } from '../navigation/useBack';
+import { Button } from './ui/Button';
+import { Dialog } from './ui/Dialog';
 
 interface ConfirmModalProps {
     isOpen: boolean;
@@ -10,6 +9,8 @@ interface ConfirmModalProps {
     cancelText: string;
     /** What a screen reader says for the X. */
     closeLabel?: string;
+    /** `primary` when nothing is taken away. */
+    look?: 'danger' | 'primary';
     onConfirm: () => void;
     onCancel: () => void;
 }
@@ -21,31 +22,27 @@ export function ConfirmModal({
     confirmText,
     cancelText,
     closeLabel = cancelText,
+    look = 'danger',
     onConfirm,
     onCancel
 }: ConfirmModalProps) {
-    useBackToClose(isOpen, onCancel);
     if (!isOpen) return null;
 
     return (
-        <div className="confirm-modal-overlay" onClick={onCancel}>
-            <div className="confirm-modal-content" onClick={(e) => e.stopPropagation()}>
-                <button className="confirm-modal-close" onClick={onCancel} aria-label={closeLabel}>
-                    <X size={24} />
-                </button>
-
-                <h2 className="confirm-modal-title">{title}</h2>
-                <p className="confirm-modal-message">{message}</p>
-
-                <div className="confirm-modal-actions">
-                    <button className="confirm-modal-btn confirm-modal-btn-cancel" onClick={onCancel}>
-                        {cancelText}
-                    </button>
-                    <button className="confirm-modal-btn confirm-modal-btn-confirm" onClick={onConfirm}>
-                        {confirmText}
-                    </button>
-                </div>
-            </div>
-        </div>
+        <Dialog
+            size="small"
+            className="confirm-modal"
+            title={title}
+            closeLabel={closeLabel}
+            onClose={onCancel}
+            footer={(
+                <>
+                    <Button look="secondary" onClick={onCancel}>{cancelText}</Button>
+                    <Button look={look} onClick={onConfirm}>{confirmText}</Button>
+                </>
+            )}
+        >
+            <p className="confirm-modal-message">{message}</p>
+        </Dialog>
     );
 }

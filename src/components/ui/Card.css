@@ -1,0 +1,6 @@
+.ui-card {
+    overflow: hidden;
+    border-radius: var(--corner-medium);
+    background: var(--surface-1);
+    box-shadow: var(--shadow-low);
+}

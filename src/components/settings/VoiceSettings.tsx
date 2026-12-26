@@ -6,6 +6,7 @@ import { hailMary } from '../../engine/rosaryScript';
 import type { Language } from '../../types';
 import type { SpeakerRole } from '../../utils/phoneVoices';
 import { ttsManager } from '../../utils/ttsManager';
+import { Button } from '../ui/Button';
 import { DataWindow } from './DataWindow';
 import { voiceText } from './voiceText';
 import './AudioWindows.css';
@@ -67,9 +68,9 @@ export function VoiceSettings({ onClose, language }: { onClose: () => void; lang
                                     {voices[role].map(({ name, lang }) => <option key={`${name} ${lang}`} value={name}>{name}</option>)}
                                 </select>
                             </label>
-                            <button className="import-btn-secondary" onClick={() => listen(role)} aria-label={`${t.preview}: ${t.roles[role]}`}>
+                            <Button look="secondary" onClick={() => listen(role)} aria-label={`${t.preview}: ${t.roles[role]}`}>
                                 <Volume2 size={18} aria-hidden="true" /> {t.preview}
-                            </button>
+                            </Button>
                         </div>
                     );
                 })}

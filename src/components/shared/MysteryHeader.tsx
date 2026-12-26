@@ -152,7 +152,7 @@ export function MysteryHeader({
 
                     {/* Highlighter icon */}
                     <button
-                        className={`text-visibility-btn-header ${highlightingEnabled && !userWantsTextHidden ? 'pulsate-book-icon' : ''} ${(!highlightingEnabled && isPlaying && !userWantsTextHidden) ? 'highlighting-off' : ''}`}
+                        className={`text-visibility-btn-header ${highlightingEnabled && !userWantsTextHidden ? 'pulsate-book-icon' : ''}`}
                         onClick={(e) => {
                             e.currentTarget.blur();
                             if (!isPlaying) return;
@@ -224,7 +224,7 @@ export function MysteryHeader({
                 )}
                 {/* Progress info - Moved to dedicated spacer container to avoid text overlap */}
                 <div style={{ width: '100%', height: '20px', position: 'relative', marginTop: '8px' }}>
-                    <div style={{ position: 'absolute', right: 0, bottom: 0, display: 'flex', alignItems: 'center', gap: '4px', fontSize: '0.875rem', fontWeight: 700, letterSpacing: '0.1em', color: 'var(--color-text-muted)' }}>
+                    <div style={{ position: 'absolute', right: 0, bottom: 0, display: 'flex', alignItems: 'center', gap: '4px', fontSize: '0.875rem', fontWeight: 700, letterSpacing: '0.1em' }}>
                         {Math.round(progress)}% <Flag size={14} />
                     </div>
                 </div>

@@ -1,4 +1,6 @@
 import { Type, Bell, ChevronRight } from 'lucide-react';
+import { Card } from '../ui/Card';
+import { Toggle } from '../ui/Toggle';
 
 interface DisplaySectionProps {
     fontSize: 'normal' | 'large' | 'xl';
@@ -24,7 +26,7 @@ export function DisplaySection({
     return (
         <section>
             <h2 className="settings-section-header">{translations.display}</h2>
-            <div className="settings-card">
+            <Card>
                 {/* Text Size */}
                 <button className="settings-list-item" onClick={onTextSizeClick}>
                     <div className="settings-item-left">
@@ -38,27 +40,17 @@ export function DisplaySection({
                 </button>
 
                 {/* Daily Reminder Toggle */}
-                <div className="settings-list-item settings-toggle-item">
-                    <div className="settings-item-left">
-                        <Bell className="settings-icon" size={20} />
-                        <div className="settings-item-text">
+                <label className="settings-list-item">
+                    <span className="settings-item-left">
+                        <Bell className="settings-icon" size={20} aria-hidden="true" />
+                        <span className="settings-item-text">
                             <span className="settings-item-label">{translations.dailyRosaryReminder}</span>
                             <span className="settings-item-desc">{translations.reminderDesc}</span>
-                        </div>
-                    </div>
-                    <div className="settings-item-right">
-                        <label className="settings-toggle">
-                            <input
-                                type="checkbox"
-                                checked={rosaryReminder}
-                                onChange={(e) => onReminderToggle(e.target.checked)}
-                                className="settings-toggle-input"
-                            />
-                            <span className="settings-toggle-slider"></span>
-                        </label>
-                    </div>
-                </div>
-            </div>
+                        </span>
+                    </span>
+                    <Toggle checked={rosaryReminder} onChange={onReminderToggle} />
+                </label>
+            </Card>
         </section>
     );
 }

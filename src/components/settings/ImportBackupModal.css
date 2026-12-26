@@ -1,69 +1,5 @@
 /* Windows for stored data: import, restore points and past journeys. */
 
-.import-modal-overlay {
-    position: fixed;
-    inset: 0;
-    background-color: rgba(0, 0, 0, 0.7);
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    z-index: 10000;
-    backdrop-filter: blur(5px);
-}
-
-.import-modal {
-    background-color: var(--settings-bg-dark);
-    color: var(--settings-text-primary);
-    border: 1px solid rgba(212, 175, 55, 0.25);
-    border-radius: 16px;
-    width: calc(100% - 24px);
-    max-width: 520px;
-    max-height: calc(100dvh - 24px);
-    overflow-y: auto;
-    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
-}
-
-.import-modal-header {
-    position: sticky;
-    top: 0;
-    z-index: 1;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 12px;
-    padding: 8px 8px 8px 20px;
-    background-color: var(--settings-bg-dark);
-    border-bottom: 1px solid var(--settings-divider);
-}
-
-.import-modal-header h2 {
-    margin: 0;
-    font-size: 1.15rem;
-    color: var(--settings-text-primary);
-}
-
-.import-modal-header button {
-    flex: none;
-    width: 44px;
-    height: 44px;
-    display: grid;
-    place-items: center;
-    background: none;
-    border: none;
-    color: var(--settings-text-secondary);
-    cursor: pointer;
-}
-
-.import-modal-body {
-    padding: 16px;
-    font-size: 0.95rem;
-    line-height: 1.45;
-}
-
-.import-modal-body p {
-    margin: 0;
-}
-
 .import-step {
     display: flex;
     flex-direction: column;
@@ -76,50 +12,20 @@
 .import-step h3 {
     margin: 0;
     font-size: 1.15rem;
-    color: var(--settings-text-primary);
+    color: var(--text-strong);
 }
 
 .import-icon {
-    color: var(--settings-secondary);
+    color: var(--accent-text);
 }
 
 .import-icon.success {
-    color: #10b981;
+    color: var(--success-text);
 }
 
-/* Buttons */
-.import-btn-primary,
-.import-btn-secondary {
-    width: 100%;
-    min-height: 48px;
-    padding: 10px 20px;
-    border-radius: 10px;
-    font: inherit;
-    font-weight: 600;
-    cursor: pointer;
-}
-
-.import-btn-primary {
-    background-color: var(--settings-secondary);
-    border: none;
-    color: #1a1408;
-}
-
-.import-btn-secondary {
-    background-color: transparent;
-    border: 1px solid rgba(212, 175, 55, 0.45);
-    color: var(--settings-text-primary);
-}
-
-.import-btn-primary:disabled,
-.import-btn-secondary:disabled {
-    opacity: 0.45;
-    cursor: default;
-}
-
-.import-modal :is(button, input):focus-visible,
+.import-modal input:focus-visible,
 .import-card:has(input:focus-visible) {
-    outline: 2px solid var(--settings-secondary);
+    outline: 2px solid var(--accent-text);
     outline-offset: 2px;
 }
 
@@ -131,8 +37,8 @@
     gap: 10px;
     margin-top: 8px;
     padding: 14px;
-    border: 1px solid var(--settings-divider);
-    border-radius: 12px;
+    border: 1px solid rgba(148, 163, 184, 0.2);
+    border-radius: var(--corner-medium);
     text-align: left;
 }
 
@@ -150,17 +56,17 @@
 .import-previous p,
 .import-hint {
     font-size: 0.85rem;
-    color: var(--settings-text-secondary);
+    color: var(--text-quiet);
 }
 
 /* The numbers */
 .import-file-date {
     padding-bottom: 12px;
-    color: var(--settings-text-secondary);
+    color: var(--text-quiet);
 }
 
 .import-file-date strong {
-    color: var(--settings-text-primary);
+    color: var(--text-strong);
 }
 
 .import-table {
@@ -171,7 +77,7 @@
 
 .import-table :is(th, td) {
     padding: 6px 4px;
-    border-bottom: 1px solid var(--settings-divider);
+    border-bottom: 1px solid rgba(148, 163, 184, 0.2);
     text-align: center;
     vertical-align: middle;
     font-variant-numeric: tabular-nums;
@@ -181,7 +87,7 @@
     font-size: 0.72rem;
     font-weight: 600;
     line-height: 1.2;
-    color: var(--settings-text-secondary);
+    color: var(--text-quiet);
 }
 
 .import-table tr > :first-child {
@@ -204,15 +110,15 @@
     display: block;
     font-size: 0.75rem;
     font-weight: 400;
-    color: var(--settings-text-secondary);
+    color: var(--text-quiet);
 }
 
 .import-table small.more {
-    color: #34d399;
+    color: var(--success-text);
 }
 
 .import-table small.less {
-    color: #f87171;
+    color: var(--danger-text);
 }
 
 .import-table .off :is(td, span) {
@@ -224,7 +130,7 @@
     width: 20px;
     height: 20px;
     margin: 0;
-    accent-color: var(--settings-secondary);
+    accent-color: var(--accent-text);
 }
 
 /* Choices */
@@ -249,35 +155,35 @@
     gap: 12px;
     min-height: 48px;
     padding: 12px;
-    border: 1px solid rgba(148, 163, 184, 0.25);
-    border-radius: 10px;
+    border: 1px solid var(--outline);
+    border-radius: var(--corner-medium);
     font-size: 0.85rem;
-    color: var(--settings-text-secondary);
+    color: var(--text-quiet);
     cursor: pointer;
 }
 
 .import-card strong {
     display: block;
     font-size: 0.95rem;
-    color: var(--settings-text-primary);
+    color: var(--text-strong);
 }
 
 .import-card.active {
-    border-color: var(--settings-secondary);
-    background-color: rgba(212, 175, 55, 0.1);
+    border-color: var(--accent-text);
+    background-color: var(--accent-tint);
 }
 
 .import-card.replace.active {
-    border-color: var(--settings-reset-color);
+    border-color: var(--danger-text);
     background-color: rgba(239, 68, 68, 0.08);
 }
 
-.import-modal-body .import-notice {
+.import-modal .import-notice {
     display: flex;
     gap: 10px;
     margin-bottom: 12px;
     padding: 12px;
-    border-radius: 10px;
+    border-radius: var(--corner-medium);
     background-color: rgba(148, 163, 184, 0.1);
     font-size: 0.85rem;
 }
@@ -291,13 +197,13 @@
     margin-top: 1px;
 }
 
-.import-modal-body .import-notice.danger {
+.import-modal .import-notice.danger {
     background-color: rgba(239, 68, 68, 0.12);
-    color: #fca5a5;
+    color: var(--danger-text);
 }
 
-.import-modal-body .import-notice.warning {
-    background-color: rgba(212, 175, 55, 0.12);
+.import-modal .import-notice.warning {
+    background-color: var(--accent-tint);
     color: #f0d58a;
 }
 
@@ -339,13 +245,13 @@
     flex-direction: column;
     gap: 4px;
     padding: 14px;
-    border: 1px solid var(--settings-divider);
-    border-radius: 12px;
+    border: 1px solid rgba(148, 163, 184, 0.2);
+    border-radius: var(--corner-medium);
 }
 
 .data-list small {
     font-size: 0.8rem;
-    color: var(--settings-text-secondary);
+    color: var(--text-quiet);
 }
 
 .data-list button {

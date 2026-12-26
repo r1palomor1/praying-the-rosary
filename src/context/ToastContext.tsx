@@ -1,6 +1,8 @@
 import React, { createContext, useContext, useState, useCallback, useEffect, type ReactNode, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import '../components/Toast.css';
 import { Check, Info } from 'lucide-react';
+import { useFrontWindow } from '../components/ui/windowLayer';
 import { useInUse } from '../pwa/inUse';
 import { STORAGE_FULL_EVENT } from '../data-safety/safeStorage';
 import { useApp } from './AppContext';
@@ -57,6 +59,7 @@ function StorageFullWarning({ showToast }: ToastContextType) {
 export const ToastProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
     const [toasts, setToasts] = useState<Toast[]>([]);
     const toastIdCounter = useRef(0);
+    const frontWindow = useFrontWindow();
     // An update would take the Undo button away
     useInUse(toasts.some((toast) => toast.action));
 
@@ -86,7 +89,7 @@ export const ToastProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         <ToastContext.Provider value={{ showToast }}>
             {children}
             <StorageFullWarning showToast={showToast} />
-            <div className="toast-container">
+            {createPortal(<div className="toast-container">
                 {toasts.map((toast) => (
                     <div
                         key={toast.id}
@@ -110,7 +113,7 @@ export const ToastProvider: React.FC<{ children: ReactNode }> = ({ children }) =
                         )}
                     </div>
                 ))}
-            </div>
+            </div>, frontWindow ?? document.body)}
         </ToastContext.Provider>
     );
 };

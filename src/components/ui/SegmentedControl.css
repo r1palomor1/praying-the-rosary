@@ -1,0 +1,50 @@
+.ui-segments {
+    display: flex;
+    gap: var(--space-1);
+    padding: var(--space-1);
+    border-radius: var(--corner-medium);
+    background: rgba(0, 0, 0, 0.25);
+}
+
+.ui-segment {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: var(--tap);
+    padding: var(--space-1) var(--space-2);
+    border: none;
+    border-radius: var(--corner-small);
+    background: transparent;
+    color: var(--text);
+    font-family: var(--font-ui);
+    font-size: 0.875rem;
+    font-weight: 600;
+    line-height: 1.2;
+    overflow-wrap: break-word;
+    cursor: pointer;
+    transition: background-color var(--motion-fast) var(--ease), color var(--motion-fast) var(--ease);
+}
+
+.ui-segment[aria-pressed="true"] {
+    background: var(--accent);
+    color: var(--on-accent);
+}
+
+@media (hover: hover) {
+    .ui-segment[aria-pressed="false"]:hover:not(:disabled) {
+        background: rgba(255, 255, 255, 0.08);
+    }
+}
+
+.ui-segment:active:not(:disabled) {
+    filter: brightness(0.9);
+}
+
+.ui-segment:focus-visible {
+    outline: 2px solid var(--accent-text);
+    outline-offset: 1px;
+}
+
+.ui-segment:disabled {
+    opacity: 0.45;
+    cursor: default;
+}

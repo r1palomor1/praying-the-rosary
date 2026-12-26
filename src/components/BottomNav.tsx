@@ -1,4 +1,5 @@
 import { CalendarCheck } from 'lucide-react';
+import { Icon } from './ui/Icon';
 import { useApp } from '../context/AppContext';
 import './BottomNav.css';
 
@@ -11,14 +12,6 @@ interface BottomNavProps {
 
 export function BottomNav({ activeTab, onTabChange, onStartPrayer, showProgress = false }: BottomNavProps) {
     const { language, currentMysterySet } = useApp();
-
-    const mysteryColors: Record<string, string> = {
-        joyful: '#3B5B8C',
-        luminous: '#6E4A8D',
-        sorrowful: '#8B2A3D',
-        glorious: '#C5A059',
-    };
-    const activeColor = mysteryColors[currentMysterySet as string] || 'var(--color-primary)';
 
     const translations = {
         en: {
@@ -46,7 +39,7 @@ export function BottomNav({ activeTab, onTabChange, onStartPrayer, showProgress 
     };
 
     return (
-        <nav className="bottom-nav" style={{ '--active-nav-color': activeColor } as React.CSSProperties}>
+        <nav className="bottom-nav" data-accent={currentMysterySet}>
             {/* First tab: Either Progress (on Home) or Home (on other pages) */}
             {showProgress ? (
                 <button
@@ -63,7 +56,7 @@ export function BottomNav({ activeTab, onTabChange, onStartPrayer, showProgress 
                     onClick={() => handleTabClick('home')}
                     aria-label={t.home}
                 >
-                    <span className="material-icons">home</span>
+                    <Icon name="home" size={24} />
                     <span className="nav-label">{t.home}</span>
                 </button>
             )}
@@ -73,7 +66,7 @@ export function BottomNav({ activeTab, onTabChange, onStartPrayer, showProgress 
                 onClick={() => handleTabClick('mysteries')}
                 aria-label={t.mysteries}
             >
-                <span className="material-icons">auto_stories</span>
+                <Icon name="mysteries" size={24} />
                 <span className="nav-label">{t.mysteries}</span>
             </button>
 
@@ -82,7 +75,7 @@ export function BottomNav({ activeTab, onTabChange, onStartPrayer, showProgress 
                 onClick={() => handleTabClick('prayers')}
                 aria-label={t.prayers}
             >
-                <span className="material-icons">book</span>
+                <Icon name="prayers" size={24} />
                 <span className="nav-label">{t.prayers}</span>
             </button>
 
@@ -91,7 +84,7 @@ export function BottomNav({ activeTab, onTabChange, onStartPrayer, showProgress 
                 onClick={onStartPrayer}
                 aria-label={t.start}
             >
-                <span className="material-icons">start</span>
+                <Icon name="pray" size={24} />
                 <span className="nav-label">{t.start}</span>
             </button>
         </nav>

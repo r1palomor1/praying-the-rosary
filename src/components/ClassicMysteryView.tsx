@@ -1,6 +1,7 @@
 import { Volume2, VolumeX } from 'lucide-react';
 import type { AnnouncementPart } from '../engine/prayerSession';
 import type { Announcement } from '../types';
+import './shared/Beads.css';
 import './ClassicMysteryView.css';
 import { LitanyRow, type HeardInLitany } from './shared/LitanyRow';
 

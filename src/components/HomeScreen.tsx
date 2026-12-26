@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { Settings as SettingsIcon, Lightbulb, Play, Square } from 'lucide-react';
+import { Icon } from './ui/Icon';
 import { useApp } from '../context/AppContext';
 import { usePrayerSession, useSessionState } from '../context/prayerSessionContext';
 import { silenceEveryone } from '../audio/audioOwner';
@@ -21,7 +22,6 @@ import './HomeScreen.css';
 import educationalDataEs from '../data/es-rosary-educational-content.json';
 import educationalDataEn from '../data/en-rosary-educational-content.json';
 import { LearnMoreModal, type EducationalContent } from './LearnMoreModal';
-import { useBackToClose } from '../navigation/useBack';
 
 interface HomeScreenProps {
     onStartPrayer: () => void;
@@ -40,7 +40,6 @@ export function HomeScreen({ onStartPrayer, onStartPrayerWithContinuous, onConti
     const { status, part } = useSessionState();
     const isPlaying = isSharedPlayer ? status === 'playing' : isSpeaking;
     const [showSettings, setShowSettings] = useState(false);
-    useBackToClose(showSettings, () => setShowSettings(false));
     const [showLearnMore, setShowLearnMore] = useState(false);
 
 
@@ -213,7 +212,7 @@ export function HomeScreen({ onStartPrayer, onStartPrayerWithContinuous, onConti
     });
 
     return (
-        <div className="home-container">
+        <div className="home-container" data-accent={currentMysterySet}>
             {/* Hero Section with Overlay Header */}
             <div className="hero-section">
                 <div className="hero-image"></div>
@@ -228,7 +227,7 @@ export function HomeScreen({ onStartPrayer, onStartPrayerWithContinuous, onConti
                                     onClick={onNavigateToSelection}
                                     aria-label={t.returnToMenu}
                                 >
-                                    <span className="material-symbols-outlined" style={{ fontSize: '22px' }}>family_home</span>
+                                    <Icon name="all-prayers" size={22} />
                                 </button>
                             )}
                         </div>
@@ -270,7 +269,7 @@ export function HomeScreen({ onStartPrayer, onStartPrayerWithContinuous, onConti
                     <p className="mystery-card-subtitle">{t.forDays} {getDaysText()}</p>
                     <div className="devotion-play-wrapper">
                         <button
-                            className={`play-all-btn-large play-all-btn-${currentMysterySet}`}
+                            className="play-all-btn-large"
                             onClick={handleContinuousStart}
                             aria-label={isPlaying ? t.stopAudio : t.continuousAudio}
                         >

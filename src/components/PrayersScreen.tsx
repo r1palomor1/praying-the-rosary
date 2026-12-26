@@ -1,3 +1,4 @@
+import { Icon } from './ui/Icon';
 import { useApp } from '../context/AppContext';
 import { prayers } from '../data/prayers';
 import { mysterySets } from '../data/mysteries';
@@ -93,7 +94,7 @@ export function PrayersScreen({ onNavigateHome, onNavigateToMysteries, onStartPr
                     elements.push(
                         <div key={i} className="litany-divider">
                             <div className="prayer-divider-line prayer-divider-line-left"></div>
-                            <span className="material-symbols-outlined prayer-divider-icon">church</span>
+                            <Icon name="church" className="prayer-divider-icon" />
                             <div className="prayer-divider-line prayer-divider-line-right"></div>
                         </div>
                     );
@@ -141,7 +142,7 @@ export function PrayersScreen({ onNavigateHome, onNavigateToMysteries, onStartPr
                         <h3 className="prayer-name">{prayer.name[language]}</h3>
                         <div className="prayer-divider">
                             <div className="prayer-divider-line prayer-divider-line-left"></div>
-                            <span className="material-symbols-outlined prayer-divider-icon">church</span>
+                            <Icon name="church" className="prayer-divider-icon" />
                             <div className="prayer-divider-line prayer-divider-line-right"></div>
                         </div>
                         {isLitany ? (
@@ -160,7 +161,7 @@ export function PrayersScreen({ onNavigateHome, onNavigateToMysteries, onStartPr
             <h3 className="prayer-name">{t.mysteries[currentMysterySet]}</h3>
             <div className="prayer-divider">
                 <div className="prayer-divider-line prayer-divider-line-left"></div>
-                <span className="material-symbols-outlined prayer-divider-icon">church</span>
+                <Icon name="church" className="prayer-divider-icon" />
                 <div className="prayer-divider-line prayer-divider-line-right"></div>
             </div>
             <div className="mysteries-list">
@@ -186,7 +187,7 @@ export function PrayersScreen({ onNavigateHome, onNavigateToMysteries, onStartPr
     });
 
     return (
-        <div className="prayers-container">
+        <div className="prayers-container" data-accent={currentMysterySet}>
             <header className="prayers-header">
                 <h1 className="prayers-title">{t.title}</h1>
             </header>
@@ -203,7 +204,7 @@ export function PrayersScreen({ onNavigateHome, onNavigateToMysteries, onStartPr
                         <h3 className="prayer-name">{prayers.sequence.ourFather.name[language]}</h3>
                         <div className="prayer-divider">
                             <div className="prayer-divider-line prayer-divider-line-left"></div>
-                            <span className="material-symbols-outlined prayer-divider-icon">church</span>
+                            <Icon name="church" className="prayer-divider-icon" />
                             <div className="prayer-divider-line prayer-divider-line-right"></div>
                         </div>
                         <p className="prayer-text">{prayers.sequence.ourFather.text[language]}</p>
@@ -220,7 +221,7 @@ export function PrayersScreen({ onNavigateHome, onNavigateToMysteries, onStartPr
                         <h3 className="prayer-name">{t.hailMaryWithCount}</h3>
                         <div className="prayer-divider">
                             <div className="prayer-divider-line prayer-divider-line-left"></div>
-                            <span className="material-symbols-outlined prayer-divider-icon">church</span>
+                            <Icon name="church" className="prayer-divider-icon" />
                             <div className="prayer-divider-line prayer-divider-line-right"></div>
                         </div>
                         <p className="prayer-text">{prayers.sequence.hailMary.text[language]}</p>
@@ -231,7 +232,7 @@ export function PrayersScreen({ onNavigateHome, onNavigateToMysteries, onStartPr
                         <h3 className="prayer-name">{prayers.sequence.gloryBe.name[language]}</h3>
                         <div className="prayer-divider">
                             <div className="prayer-divider-line prayer-divider-line-left"></div>
-                            <span className="material-symbols-outlined prayer-divider-icon">church</span>
+                            <Icon name="church" className="prayer-divider-icon" />
                             <div className="prayer-divider-line prayer-divider-line-right"></div>
                         </div>
                         <p className="prayer-text">{prayers.sequence.gloryBe.text[language]}</p>
@@ -242,7 +243,7 @@ export function PrayersScreen({ onNavigateHome, onNavigateToMysteries, onStartPr
                         <h3 className="prayer-name">{prayers.sequence.oMyJesus.name[language]}</h3>
                         <div className="prayer-divider">
                             <div className="prayer-divider-line prayer-divider-line-left"></div>
-                            <span className="material-symbols-outlined prayer-divider-icon">church</span>
+                            <Icon name="church" className="prayer-divider-icon" />
                             <div className="prayer-divider-line prayer-divider-line-right"></div>
                         </div>
                         <p className="prayer-text">{prayers.sequence.oMyJesus.text[language]}</p>
@@ -256,7 +257,7 @@ export function PrayersScreen({ onNavigateHome, onNavigateToMysteries, onStartPr
                     <div className="completion-section">
                         <div className="prayer-divider">
                             <div className="prayer-divider-line prayer-divider-line-left"></div>
-                            <span className="material-symbols-outlined prayer-divider-icon">church</span>
+                            <Icon name="church" className="prayer-divider-icon" />
                             <div className="prayer-divider-line prayer-divider-line-right"></div>
                         </div>
                         <div className="completion-card">

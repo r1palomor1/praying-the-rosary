@@ -35,7 +35,7 @@ export function ResumeCard({ onContinue, onStartTodays }: ResumeCardProps) {
     const mystery = mysterySets.find(({ type }) => type === unfinished.mysteryType)?.name[language].replace(/^(The|Los) /, '');
 
     return (
-        <section className="glass-card resume-card" aria-labelledby="resume-card-title">
+        <section className="glass-card resume-card" data-accent={unfinished.mysteryType} aria-labelledby="resume-card-title">
             <h2 id="resume-card-title" className="resume-card-title">{unfinished.lastNight ? t.lastNight : t.earlier}</h2>
             <p className="resume-card-place">{mystery}, {t.parts[partOfRosary(unfinished)]}</p>
             <div className="resume-card-actions">

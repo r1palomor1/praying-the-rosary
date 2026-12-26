@@ -31,7 +31,7 @@ export function CompletionScreen({ onHome, mysteryType, autoPlayAudio = false }:
     }, []);
 
     return (
-        <div className="completion-container">
+        <div className="completion-container" data-accent={mysteryType}>
             <div className="completion-content">
                 <div className="completion-icon">
                     <CheckCircle size={80} />

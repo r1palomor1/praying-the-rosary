@@ -13,6 +13,9 @@ export default defineConfig({
     timeout: 60_000,
     forbidOnly: true,
     reporter: 'list',
+    // The pictures of e2e/visual.spec.ts: a difference above 0.1% of a picture is shown
+    snapshotPathTemplate: 'e2e/pictures/{arg}{ext}',
+    expect: { toHaveScreenshot: { maxDiffPixelRatio: 0.001, threshold: 0.05, animations: 'disabled', caret: 'hide', scale: 'css' } },
     use: {
         baseURL: APP_URL,
         browserName: 'chromium',

@@ -1,5 +1,5 @@
-/* Sacred Modernism Theme Variables */
-:root {
+/* Sacred Modernism Theme Variables: only for this tab */
+.bible-screen-wrapper {
   --color-primary: #a87d3e;
   --color-background-light: #f6f3ef;
   --color-background-dark: #191b1f;
@@ -8,8 +8,8 @@
   --color-text-light: #f1f5f9;
   --color-text-muted: #94a3b8;
 
-  --font-display: 'Noto Serif', serif;
-  --font-sans: 'Manrope', sans-serif;
+  --font-display: var(--font-heading);
+  --font-sans: var(--font-ui);
 
   --shadow-gold: 0 4px 14px 0 rgba(168, 125, 62, 0.39);
 }
@@ -24,7 +24,7 @@
   justify-content: center;
 }
 
-.bible-container {
+.bible-screen-wrapper .bible-container {
   width: 100%;
   min-height: 100vh;
   min-height: 100dvh;
@@ -41,13 +41,13 @@
 }
 
 /* Header Section */
-.sacred-header {
+.bible-screen-wrapper .sacred-header {
   padding: 2rem 1.5rem 1.5rem;
   text-align: center;
   position: relative;
 }
 
-.header-top-row {
+.bible-screen-wrapper .header-top-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -60,7 +60,7 @@
   width: calc(100% + 1rem);
 }
 
-.icon-btn-ghost {
+.bible-screen-wrapper .icon-btn-ghost {
   width: 2.5rem;
   height: 2.5rem;
   display: flex;
@@ -76,22 +76,11 @@
   z-index: 30;
 }
 
-.icon-btn-ghost:hover {
+.bible-screen-wrapper .icon-btn-ghost:hover {
   color: var(--color-primary);
 }
 
-/* Shaded circle variant — matches Rosary HomeScreen back button style */
-.icon-btn-ghost-circle {
-  background: var(--color-surface);
-  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.2);
-  color: var(--color-text-muted);
-}
-
-.icon-btn-ghost-circle:hover {
-  background-color: rgba(168, 125, 62, 0.15);
-}
-
-.header-title {
+.bible-screen-wrapper .header-title {
   font-family: var(--font-display);
   font-size: 1.25rem;
   font-weight: 700;
@@ -103,7 +92,7 @@
   padding: 0 1rem;
 }
 
-.date-row {
+.bible-screen-wrapper .date-row {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -111,7 +100,7 @@
   margin-bottom: 0.5rem;
 }
 
-.date-text {
+.bible-screen-wrapper .date-text {
   color: var(--color-primary);
   font-family: var(--font-display);
   font-style: italic;
@@ -121,7 +110,7 @@
 }
 
 /* Controls Row */
-.controls-row {
+.bible-screen-wrapper .controls-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -129,7 +118,7 @@
   margin-top: 1rem;
 }
 
-.play-all-btn-large {
+.bible-screen-wrapper .play-all-btn-large {
   width: 2.5rem;
   height: 2.5rem;
   border-radius: 50%;
@@ -144,15 +133,15 @@
   transition: transform 0.2s;
 }
 
-.play-all-btn-large:hover {
+.bible-screen-wrapper .play-all-btn-large:hover {
   transform: scale(1.05);
 }
 
-.play-all-btn-large:active {
+.bible-screen-wrapper .play-all-btn-large:active {
   transform: scale(0.95);
 }
 
-.phase-tag {
+.bible-screen-wrapper .phase-tag {
   display: inline-flex;
   align-items: center;
   padding: 0.25rem 1rem;
@@ -168,7 +157,7 @@
   gap: 0.5rem;
 }
 
-.day-counter-small {
+.bible-screen-wrapper .day-counter-small {
   font-size: 0.875rem;
   font-weight: 700;
   letter-spacing: 0.1em;
@@ -177,7 +166,7 @@
 }
 
 /* Progress Bar */
-.progress-container {
+.bible-screen-wrapper .progress-container {
   width: 100%;
   height: 4px;
   background-color: rgba(168, 125, 62, 0.1);
@@ -187,7 +176,7 @@
   overflow: hidden;
 }
 
-.progress-fill {
+.bible-screen-wrapper .progress-fill {
   height: 100%;
   background-color: var(--color-primary);
   border-radius: 9999px;
@@ -195,7 +184,7 @@
 }
 
 /* Content Area */
-.sacred-content {
+.bible-screen-wrapper .sacred-content {
   padding: 0 1.5rem 2rem;
   /* Bottom padding for fixed footer */
   display: flex;
@@ -203,13 +192,13 @@
   gap: 2.5rem;
 }
 
-.reading-section-sacred {
+.bible-screen-wrapper .reading-section-sacred {
   display: flex;
   flex-direction: column;
   gap: 1rem;
 }
 
-.section-header-sacred {
+.bible-screen-wrapper .section-header-sacred {
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -217,7 +206,7 @@
   padding-bottom: 0.5rem;
 }
 
-.section-title-sacred {
+.bible-screen-wrapper .section-title-sacred {
   font-family: var(--font-display);
   font-size: 1.125rem;
   color: var(--color-primary);
@@ -225,7 +214,7 @@
   margin: 0;
 }
 
-.section-play-btn-small {
+.bible-screen-wrapper .section-play-btn-small {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -240,14 +229,14 @@
   transition: all 0.2s;
 }
 
-.section-play-btn-small:hover,
-.section-play-btn-small.active {
+.bible-screen-wrapper .section-play-btn-small:hover,
+.bible-screen-wrapper .section-play-btn-small.active {
   color: var(--color-primary);
   background-color: rgba(168, 125, 62, 0.1);
 }
 
 /* Reading Card / Accordion */
-.reading-card-sacred {
+.bible-screen-wrapper .reading-card-sacred {
   background-color: rgba(42, 44, 48, 0.5);
   /* Surface/50 */
   padding: 1rem;
@@ -260,50 +249,46 @@
   border: 1px solid transparent;
 }
 
-.reading-card-sacred:hover,
-.reading-card-sacred.active-playing-card {
+.bible-screen-wrapper .reading-card-sacred:hover,
+.bible-screen-wrapper .reading-card-sacred.active-playing-card {
   background-color: var(--color-surface);
   border-color: rgba(168, 125, 62, 0.4);
   /* Make it stand out strongly */
 }
 
-.card-summary-row {
+.bible-screen-wrapper .card-summary-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
   width: 100%;
 }
 
-.card-left {
+.bible-screen-wrapper .card-left {
   display: flex;
   align-items: center;
   gap: 1rem;
 }
 
-.play-icon-primary {
-  color: var(--color-primary);
-}
-
-.chapter-label {
+.bible-screen-wrapper .chapter-label {
   font-size: 1rem;
-  font-family: 'Georgia', serif;
+  font-family: var(--font-body);
   font-weight: 500;
   letter-spacing: 0.025em;
   color: var(--color-text-light);
 }
 
-.expand-chevron {
+.bible-screen-wrapper .expand-chevron {
   color: var(--color-text-muted);
   transition: transform 0.3s ease;
 }
 
-.expand-chevron.expanded {
+.bible-screen-wrapper .expand-chevron.expanded {
   transform: rotate(180deg);
   color: var(--color-primary);
 }
 
 /* Expanded Content */
-.card-content-expanded {
+.bible-screen-wrapper .card-content-expanded {
   margin-top: 1rem;
   padding-top: 1rem;
   border-top: 1px solid rgba(255, 255, 255, 0.05);
@@ -316,7 +301,7 @@
 }
 
 /* Footer Scrollable */
-.footer-scrollable {
+.bible-screen-wrapper .footer-scrollable {
   margin-top: 0;
   display: flex;
   flex-direction: column;
@@ -325,7 +310,7 @@
   padding-bottom: 2rem;
 }
 
-.source-container-sacred {
+.bible-screen-wrapper .source-container-sacred {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -333,13 +318,13 @@
   width: 100%;
 }
 
-.source-row {
+.bible-screen-wrapper .source-row {
   display: flex;
   align-items: center;
   gap: 0.25rem;
 }
 
-.source-link-sacred {
+.bible-screen-wrapper .source-link-sacred {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -352,13 +337,13 @@
   letter-spacing: 0.05em;
 }
 
-.source-link-sacred:hover {
+.bible-screen-wrapper .source-link-sacred:hover {
   opacity: 1;
   color: var(--color-primary);
   text-decoration: underline;
 }
 
-.info-icon-btn {
+.bible-screen-wrapper .info-icon-btn {
   background: transparent;
   border: none;
   color: var(--color-text-muted);
@@ -372,13 +357,13 @@
   border-radius: 50%;
 }
 
-.info-icon-btn:hover {
+.bible-screen-wrapper .info-icon-btn:hover {
   opacity: 1;
   color: var(--color-primary);
   background: rgba(255, 255, 255, 0.05);
 }
 
-.source-details-text {
+.bible-screen-wrapper .source-details-text {
   font-size: 0.65rem;
   color: var(--color-text-muted);
   text-align: center;
@@ -388,10 +373,10 @@
   margin: 0;
   margin-top: 0.25rem;
   font-style: italic;
-  animation: fadeIn 0.3s ease-in-out;
+  animation: bible-date-appear 0.3s ease-in-out;
 }
 
-@keyframes fadeIn {
+@keyframes bible-date-appear {
   from {
     opacity: 0;
     transform: translateY(-5px);
@@ -403,7 +388,7 @@
   }
 }
 
-.mark-complete-btn {
+.bible-screen-wrapper .mark-complete-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -421,13 +406,13 @@
   transition: background-color 0.2s, border-color 0.2s, transform 0.15s;
 }
 
-.mark-complete-btn:hover:not(:disabled) {
+.bible-screen-wrapper .mark-complete-btn:hover:not(:disabled) {
   background-color: rgba(168, 125, 62, 0.12);
   border-color: rgba(168, 125, 62, 0.85);
   transform: scale(1.02);
 }
 
-.mark-complete-btn:disabled {
+.bible-screen-wrapper .mark-complete-btn:disabled {
   cursor: default;
   opacity: 1;
   border-color: rgba(34, 197, 94, 0.45);
@@ -436,7 +421,7 @@
 }
 
 /* Inline Mark as Read — appears at bottom of each expanded chapter */
-.mark-read-btn {
+.bible-screen-wrapper .mark-read-btn {
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
@@ -454,13 +439,13 @@
   transition: background-color 0.2s, border-color 0.2s;
 }
 
-.mark-read-btn:hover {
+.bible-screen-wrapper .mark-read-btn:hover {
   background-color: rgba(168, 125, 62, 0.12);
   border-color: rgba(168, 125, 62, 0.7);
 }
 
 /* Flourish */
-.flourish-container {
+.bible-screen-wrapper .flourish-container {
   display: flex;
   justify-content: center;
   align-items: center;
@@ -471,13 +456,13 @@
   /* Counteract parent gap */
 }
 
-.flourish-line {
+.bible-screen-wrapper .flourish-line {
   height: 1px;
   width: 2rem;
   background-color: var(--color-primary);
 }
 
-.flourish-text {
+.bible-screen-wrapper .flourish-text {
   margin: 0 1rem;
   font-family: var(--font-display);
   font-style: italic;
@@ -487,7 +472,7 @@
 
 
 /* Loading / Error States */
-.loading-container {
+.bible-screen-wrapper .loading-container {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -496,7 +481,7 @@
   color: var(--color-primary);
 }
 
-.error-msg {
+.bible-screen-wrapper .error-msg {
   color: #ef4444;
   text-align: center;
   padding: 2rem;

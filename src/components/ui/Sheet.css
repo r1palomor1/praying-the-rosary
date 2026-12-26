@@ -1,0 +1,53 @@
+@media (max-width: 599.98px) {
+    .ui-sheet {
+        padding: max(var(--space-6), var(--safe-top)) 0 0;
+    }
+
+    .ui-sheet[open] {
+        align-items: flex-end;
+    }
+
+    .ui-sheet > .ui-window-panel {
+        max-width: none;
+        border-width: 1px 0 0;
+        border-radius: var(--corner-large) var(--corner-large) 0 0;
+    }
+
+    /* The last thing in the sheet keeps clear of the phone's own bar */
+    .ui-sheet > .ui-window-panel > :last-child {
+        padding-bottom: max(var(--space-5), var(--safe-bottom));
+    }
+}
+
+.ui-sheet-tall > .ui-window-panel {
+    max-width: 720px;
+    height: 100%;
+}
+
+.ui-sheet-full {
+    padding: 0;
+}
+
+.ui-sheet-full > .ui-window-panel {
+    max-width: none;
+    height: 100%;
+    border: none;
+    border-radius: 0;
+    background: var(--surface-0);
+}
+
+.ui-sheet-full > .ui-window-panel > .ui-screen-header {
+    padding-top: calc(var(--space-2) + var(--safe-top));
+}
+
+@media (max-width: 599.98px) and (prefers-reduced-motion: no-preference) {
+    .ui-sheet > .ui-window-panel {
+        animation: ui-sheet-appear var(--motion) var(--ease);
+    }
+}
+
+@keyframes ui-sheet-appear {
+    from {
+        transform: translateY(100%);
+    }
+}

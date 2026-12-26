@@ -1,0 +1,32 @@
+/* The ten Hail Marys of a decade */
+.bead-counter {
+    display: flex;
+    justify-content: center;
+}
+
+.bead-counter .bead {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border: 2px solid var(--color-border-light);
+    border-radius: 50%;
+    background: var(--color-bg-tertiary);
+    transition: all var(--transition-base);
+}
+
+.bead-counter .bead-active {
+    border-color: var(--color-secondary-light);
+    background: var(--color-primary);
+    box-shadow: 0 0 10px rgba(124, 58, 237, 0.5);
+    transform: scale(1.1);
+}
+
+.bead-counter .bead-number {
+    padding-top: 1px;
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1;
+    color: white;
+}

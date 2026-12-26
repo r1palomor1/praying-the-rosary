@@ -1,6 +1,6 @@
-import { X } from 'lucide-react';
 import type { VersionInfo } from '../utils/version';
 import { formatDate, formatDateTime } from '../utils/version';
+import { Dialog } from './ui/Dialog';
 import './VersionModal.css';
 
 interface VersionModalProps {
@@ -32,54 +32,37 @@ export function VersionModal({ versionInfo, onClose, language }: VersionModalPro
     }[language];
 
     return (
-        <div className="version-modal-overlay" onClick={onClose}>
-            <div className="version-modal-container" onClick={(e) => e.stopPropagation()}>
-                {/* Header */}
-                <div className="version-modal-header">
-                    <h2 className="version-modal-title">{t.title}</h2>
-                    <button
-                        onClick={onClose}
-                        className="version-modal-close"
-                        aria-label={t.close}
-                    >
-                        <X size={20} />
-                    </button>
+        <Dialog className="version-modal" title={t.title} closeLabel={t.close} onClose={onClose}>
+            <div className="version-info-grid">
+                <div className="version-info-item">
+                    <span className="version-info-label">{t.commitHash}:</span>
+                    <span className="version-info-value version-hash">{versionInfo.hash}</span>
                 </div>
 
-                {/* Content */}
-                <div className="version-modal-content">
-                    <div className="version-info-grid">
-                        <div className="version-info-item">
-                            <span className="version-info-label">{t.commitHash}:</span>
-                            <span className="version-info-value version-hash">{versionInfo.hash}</span>
-                        </div>
+                <div className="version-info-item">
+                    <span className="version-info-label">{t.commitDate}:</span>
+                    <span className="version-info-value">{formatDate(versionInfo.date)}</span>
+                </div>
 
-                        <div className="version-info-item">
-                            <span className="version-info-label">{t.commitDate}:</span>
-                            <span className="version-info-value">{formatDate(versionInfo.date)}</span>
-                        </div>
+                <div className="version-info-item">
+                    <span className="version-info-label">{t.environment}:</span>
+                    <span className={`version-info-value version-env ${versionInfo.environment}`}>
+                        {versionInfo.environment}
+                    </span>
+                </div>
 
-                        <div className="version-info-item">
-                            <span className="version-info-label">{t.environment}:</span>
-                            <span className={`version-info-value version-env ${versionInfo.environment}`}>
-                                {versionInfo.environment}
-                            </span>
-                        </div>
+                <div className="version-info-item version-message">
+                    <span className="version-info-label">{t.commitMessage}:</span>
+                    <span className="version-info-value">{versionInfo.message}</span>
+                </div>
 
-                        <div className="version-info-item version-message">
-                            <span className="version-info-label">{t.commitMessage}:</span>
-                            <span className="version-info-value">{versionInfo.message}</span>
-                        </div>
-
-                        <div className="version-info-item">
-                            <span className="version-info-label">{t.lastUpdated}:</span>
-                            <span className="version-info-value version-timestamp">
-                                {formatDateTime(versionInfo.timestamp, language)}
-                            </span>
-                        </div>
-                    </div>
+                <div className="version-info-item">
+                    <span className="version-info-label">{t.lastUpdated}:</span>
+                    <span className="version-info-value version-timestamp">
+                        {formatDateTime(versionInfo.timestamp, language)}
+                    </span>
                 </div>
             </div>
-        </div>
+        </Dialog>
     );
 }

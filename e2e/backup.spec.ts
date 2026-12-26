@@ -187,7 +187,7 @@ test.describe('every screen shows the new numbers without reloading', () => {
     test('Home and Progress', async ({ page }) => {
         await openImport(page);
         await expect(page.locator('.prayer-card', { hasText: 'BIBLE' })).toContainText('Day 1 of 365');
-        await expect(rosaryCard(page)).not.toContainText('check');
+        await expect(rosaryCard(page).getByLabel('Completed today')).toHaveCount(0);
         const file = structuredClone(full);
         file.data.rosary_prayer_history.push({ date: '2026-12-23', mysteryType: 'glorious' });
         await chooseFile(page, file);
@@ -196,7 +196,7 @@ test.describe('every screen shows the new numbers without reloading', () => {
         await settingsWindow(page).getByRole('button', { name: 'Close' }).click();
 
         await expect(page.locator('.prayer-card', { hasText: 'BIBLE' })).toContainText('Day 91 of 365');
-        await expect(rosaryCard(page)).toContainText('check');
+        await expect(rosaryCard(page).getByLabel('Completed today')).toBeVisible();
         await rosaryCard(page).click();
         await page.getByRole('button', { name: 'Progress', exact: true }).click();
         const thisYear = file.data.rosary_prayer_history.filter(({ date }: { date: string }) => date.startsWith('2026')).length;
@@ -299,7 +299,7 @@ test.describe('restore points', () => {
 
         await page.getByRole('button', { name: 'Undo' }).click();
         await expect.poll(async () => ((await stored(page, 'rosary_prayer_history')) as unknown[]).length).toBe(401);
-        await expect(rosaryCard(page)).toContainText('check');
+        await expect(rosaryCard(page).getByLabel('Completed today')).toBeVisible();
     });
 
     test('a restore can be undone later from the same list', async ({ page, context }) => {

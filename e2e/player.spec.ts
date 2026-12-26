@@ -155,7 +155,7 @@ test('R12: an answer in the AI chat makes the Rosary wait, also after the chat i
     await button(page, 'Play audio').first().click();
     await expect.poll(() => voice.now()).toMatch(/^I have read the section/);
     await page.goBack();
-    await expect(page.locator('.learn-more-overlay')).toHaveCount(0);
+    await expect(page.locator('.learn-more')).toHaveCount(0);
     await expect.poll(() => voice.now()).toBeNull();
     await expect(audioButton(page)).toHaveAccessibleName('Play');
     expect(await step(page)).toBe(12);
@@ -171,7 +171,7 @@ test('closing the chat without playing an answer does not stop the Rosary', asyn
     await button(page, 'Learn More').click();
     await page.getByRole('button', { name: 'AI Chat' }).click();
     await page.goBack();
-    await expect(page.locator('.learn-more-overlay')).toHaveCount(0);
+    await expect(page.locator('.learn-more')).toHaveCount(0);
     expect(await voice.now()).toMatch(/^Hail Mary/);
     await expect(audioButton(page)).toHaveAccessibleName('Stop');
 });

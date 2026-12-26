@@ -24,7 +24,7 @@ import { CinematicMysteryView } from '../components/CinematicMysteryView';
 
 import '../components/MysteryScreen.css';
 import '../components/MysteryBottomNav.css';
-import { useBackToClose, useBeforeLeaving } from '../navigation/useBack';
+import { useBeforeLeaving } from '../navigation/useBack';
 
 const DebugOpacitySlider = lazy(() => import('../components/DebugOpacitySlider').then(({ DebugOpacitySlider }) => ({ default: DebugOpacitySlider })));
 
@@ -46,7 +46,6 @@ export function MysteryScreen({ onComplete, onBack, startWithContinuous = false 
     } = useApp();
     const { showToast } = useToast();
     const [showSettings, setShowSettings] = useState(false);
-    useBackToClose(showSettings, () => setShowSettings(false));
     const [showLearnMore, setShowLearnMore] = useState(false);
     const [userWantsTextHidden, setUserWantsTextHidden] = useState(false);
     const [showPrayerText, setShowPrayerText] = useState(true);

@@ -1,20 +1,19 @@
 import { useState } from 'react';
-import { ChevronLeft, ChevronRight, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { hasSacredCompletionOnDate, getMysteryTypeForDate } from '../utils/sacredHistory';
 import { localISODate } from '../utils/dates';
 import { getAvailableYears, getEnhancedYTDStats, isYearEndArchiveView } from '../utils/yearlyHistory';
 import { EnhancedStatsCards } from './EnhancedStatsCards';
-import './ProgressScreen.css'; // Reusing the same styles as Rosary progress
+import { Dialog } from './ui/Dialog';
+import './shared/Calendar.css';
 import './SacredProgressModal.css';
-import { useBackToClose } from '../navigation/useBack';
 
 interface SacredProgressModalProps {
     onClose: () => void;
 }
 
 export function SacredProgressModal({ onClose }: SacredProgressModalProps) {
-    useBackToClose(true, onClose);
     const { language } = useApp();
     const [currentDate, setCurrentDate] = useState(new Date());
     const [selectedYear, setSelectedYear] = useState<number | null>(null);
@@ -130,98 +129,76 @@ export function SacredProgressModal({ onClose }: SacredProgressModalProps) {
     };
 
     return (
-        <div className="sacred-modal-overlay">
-            <div className="sacred-modal-container">
+        <Dialog size="large" className="sacred-progress" title={t.title} closeLabel={t.close} onClose={onClose}>
+            <p className="sacred-progress-date">
+                {monthNames[language][currentMonth]} {currentDate.getDate()}, {currentYear}
+            </p>
 
-                {/* Header */}
-                <div className="border-b border-white/10 bg-[#16213e] sacred-modal-header">
-                    <div style={{ textAlign: 'center', width: '100%' }}>
-                        <h2 className="text-2xl font-serif text-[#D4AF37] whitespace-nowrap">{t.title}</h2>
-                        <p className="progress-date" style={{ marginTop: '0.5rem' }}>
-                            {monthNames[language][currentMonth]} {currentDate.getDate()}, {currentYear}
-                        </p>
+            {/* Enhanced Stats Cards */}
+            <EnhancedStatsCards
+                ytdTotal={stats.totalCompletions}
+                ytdCurrentStreak={stats.currentStreak}
+                ytdBestStreak={stats.bestStreak}
+                ytdProgress={stats.yearProgress}
+                ytdGoal={stats.daysInYear}
+                ytdLastYear={stats.ytdLastYear}
+                mtdTotal={stats.mtdTotal}
+                mtdCurrentStreak={stats.mtdCurrentStreak}
+                mtdBestStreak={stats.mtdBestStreak}
+                mtdProgress={stats.monthProgress}
+                mtdGoal={stats.daysInMonth}
+                mtdLastYear={stats.mtdLastYear}
+                yearOverYearPercent={stats.yearOverYearPercent}
+                year={currentYear}
+                monthName={monthNames[language][currentMonth]}
+                language={language}
+                prayerType="prayers"
+            />
+
+            {/* Calendar */}
+            <div className="calendar-section-v2">
+                <div className="calendar-header-v2">
+                    <button className="month-nav-btn-v2" onClick={goToPreviousMonth} aria-label={t.previousMonth}><ChevronLeft size={20} /></button>
+
+                    <div className="calendar-header-inline">
+                        <h2 className="calendar-month-v2">
+                            {monthNames[language][currentMonth].toUpperCase()}
+                            {isArchiveView && <span className="text-sm opacity-75"> - {t.yearEnd}</span>}
+                        </h2>
+
+                        {/* Inline Year Selector */}
+                        {availableYears.length > 1 && (
+                            <select
+                                value={selectedYear || currentYear}
+                                onChange={(e) => {
+                                    const year = parseInt(e.target.value);
+                                    setSelectedYear(year);
+                                    // Default to December for past years, current month for current year
+                                    const today = new Date();
+                                    const targetMonth = year < today.getFullYear() ? 11 : today.getMonth();
+                                    setCurrentDate(new Date(year, targetMonth, 1));
+                                }}
+                                className="year-selector-inline"
+                                aria-label={t.selectYear}
+                            >
+                                {availableYears.map(year => (
+                                    <option key={year} value={year}>
+                                        {year}
+                                    </option>
+                                ))}
+                            </select>
+                        )}
                     </div>
 
-                    <button
-                        onClick={onClose}
-                        className="p-2 text-gray-400 hover:text-white transition-colors sacred-modal-close-btn"
-                        aria-label={t.close}
-                    >
-                        <X size={24} />
-                    </button>
+                    <button className="month-nav-btn-v2" onClick={goToNextMonth} disabled={!canGoNext()} aria-label={t.nextMonth}><ChevronRight size={20} /></button>
                 </div>
-
-                {/* Content */}
-                <div className="overflow-y-auto p-3 space-y-4 custom-scrollbar">
-
-                    {/* Enhanced Stats Cards */}
-                    <EnhancedStatsCards
-                        ytdTotal={stats.totalCompletions}
-                        ytdCurrentStreak={stats.currentStreak}
-                        ytdBestStreak={stats.bestStreak}
-                        ytdProgress={stats.yearProgress}
-                        ytdGoal={stats.daysInYear}
-                        ytdLastYear={stats.ytdLastYear}
-                        mtdTotal={stats.mtdTotal}
-                        mtdCurrentStreak={stats.mtdCurrentStreak}
-                        mtdBestStreak={stats.mtdBestStreak}
-                        mtdProgress={stats.monthProgress}
-                        mtdGoal={stats.daysInMonth}
-                        mtdLastYear={stats.mtdLastYear}
-                        yearOverYearPercent={stats.yearOverYearPercent}
-                        year={currentYear}
-                        monthName={monthNames[language][currentMonth]}
-                        language={language}
-                        prayerType="prayers"
-                    />
-
-                    {/* Calendar */}
-                    <div className="calendar-section-v2">
-                        <div className="calendar-header-v2">
-                            <button className="month-nav-btn-v2" onClick={goToPreviousMonth} aria-label={t.previousMonth}><ChevronLeft size={20} /></button>
-
-                            <div className="calendar-header-inline">
-                                <h2 className="calendar-month-v2">
-                                    {monthNames[language][currentMonth].toUpperCase()}
-                                    {isArchiveView && <span className="text-sm opacity-75"> - {t.yearEnd}</span>}
-                                </h2>
-
-                                {/* Inline Year Selector */}
-                                {availableYears.length > 1 && (
-                                    <select
-                                        value={selectedYear || currentYear}
-                                        onChange={(e) => {
-                                            const year = parseInt(e.target.value);
-                                            setSelectedYear(year);
-                                            // Default to December for past years, current month for current year
-                                            const today = new Date();
-                                            const targetMonth = year < today.getFullYear() ? 11 : today.getMonth();
-                                            setCurrentDate(new Date(year, targetMonth, 1));
-                                        }}
-                                        className="year-selector-inline"
-                                        aria-label={t.selectYear}
-                                    >
-                                        {availableYears.map(year => (
-                                            <option key={year} value={year}>
-                                                {year}
-                                            </option>
-                                        ))}
-                                    </select>
-                                )}
-                            </div>
-
-                            <button className="month-nav-btn-v2" onClick={goToNextMonth} disabled={!canGoNext()} aria-label={t.nextMonth}><ChevronRight size={20} /></button>
-                        </div>
-                        <div className="calendar-grid-v2">
-                            {dayNames[language].map((day, i) => (
-                                <div key={i} className="calendar-day-header-v2">{day}</div>
-                            ))}
-                            {renderCalendar()}
-                        </div>
-                    </div>
-
+                <div className="calendar-grid-v2">
+                    {dayNames[language].map((day, i) => (
+                        <div key={i} className="calendar-day-header-v2">{day}</div>
+                    ))}
+                    {renderCalendar()}
                 </div>
             </div>
-        </div>
+        </Dialog>
     );
 }

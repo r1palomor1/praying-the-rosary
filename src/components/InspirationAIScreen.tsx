@@ -19,6 +19,7 @@ import {
   Trash2,
   X
 } from 'lucide-react';
+import { Icon } from './ui/Icon';
 import { useApp } from '../context/AppContext';
 import { subscribeToData } from '../data-safety/dataEvents';
 import { speakerFor } from '../audio/audioOwner';
@@ -26,7 +27,6 @@ import { sanitizeAIResponseForSpeech } from '../utils/textSanitizer';
 import { saveInspiration, updateSavedInspirationTranslation, updateSavedInspirationFlags, loadSavedInspirations, deleteSavedInspiration, type SavedInspiration } from '../utils/savedInspirations';
 import { SettingsModalV2 as SettingsModal } from './settings/SettingsModalV2';
 import './InspirationAIScreen.css';
-import { useBackToClose } from '../navigation/useBack';
 
 /* ─── Strip markdown & structural labels from LLM output for visual display ─── */
 function sanitizeInspirationDisplay(text: string): string {
@@ -123,7 +123,6 @@ export default function InspirationAIScreen({ onBack, initialDate }: { onBack: (
   const [inspirationTone,   setInspirationTone]   = useState<InspirationTone>(() => (localStorage.getItem('sermonAI_sermonTone') as InspirationTone) || 'pastoral');
   const [showStyleOptions, setShowStyleOptions] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
-  useBackToClose(showSettings, () => setShowSettings(false));
 
   /* Output & Result State */
   const [isGenerating, setIsGenerating] = useState(false);
@@ -698,7 +697,7 @@ export default function InspirationAIScreen({ onBack, initialDate }: { onBack: (
       {/* ── Header ── */}
       <header className="inspiration-header">
         <button className="inspiration-back-btn-abs" onClick={onBack} aria-label={language === 'es' ? 'Volver' : 'Back'}>
-          <span className="material-symbols-outlined" style={{ fontSize: '24px' }}>family_home</span>
+          <Icon name="all-prayers" size={24} />
         </button>
         <div className="inspiration-brand-group">
           <h1 className="inspiration-title" style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>

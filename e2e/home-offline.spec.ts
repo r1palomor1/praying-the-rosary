@@ -105,7 +105,7 @@ test('a card that was begun today still shows how far it is', async ({ page, con
     });
     await context.route(/\/api\/bible/, (route) => route.fulfill({ json: { text: '### Genesis 1\nInvented one.\n### Genesis 2\nInvented two.' }, headers: { 'access-control-allow-origin': '*' } }));
     await page.goto('/');
-    await expect(card(page, 'READINGS').locator('.material-symbols-outlined', { hasText: 'check' })).toBeVisible();
+    await expect(card(page, 'READINGS').getByRole('img', { name: 'Completed today' })).toBeVisible();
     await expect(card(page, 'BIBLE')).toContainText('%');
 });
 

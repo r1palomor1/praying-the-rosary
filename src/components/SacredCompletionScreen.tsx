@@ -20,7 +20,7 @@ export default function SacredCompletionScreen({ onHome }: SacredCompletionScree
     };
 
     return (
-        <div className="completion-container fade-in">
+        <div className="completion-container fade-in" data-accent="sacred">
             <div className="completion-card" style={{ maxWidth: '600px', margin: '0 auto' }}>
                 <h1 className="completion-title">{t.title}</h1>
                 <p className="completion-subtitle">{t.subtitle}</p>
