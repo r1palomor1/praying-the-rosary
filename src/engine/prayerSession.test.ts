@@ -4,7 +4,7 @@ import type { Language, MysterySetType } from '../types';
 import { PrayerFlowEngine } from '../utils/prayerFlowEngine';
 import { savePrayerProgress, todaysStep } from '../utils/storage';
 import { PrayerSession, type AudioPlayer, type Phrase, type PhraseOptions, type PlayerEvents } from './prayerSession';
-import { openRosaryScript } from './rosaryScript';
+import { openRosaryScript, rosaryIntro } from './rosaryScript';
 
 /** Remembers what it was asked to say. A test decides when each phrase ends. */
 class FakePlayer implements AudioPlayer {
@@ -34,6 +34,7 @@ class FakePlayer implements AudioPlayer {
 }
 
 const LAST = 91;
+const INTRO: Phrase = { id: 'intro', text: 'Welcome', voice: 'female' };
 let player: FakePlayer;
 let session: PrayerSession;
 const state = () => session.getState();
@@ -79,7 +80,7 @@ describe('recordings', () => {
         session.play();
         expect(player.last.upcoming!()).toEqual([]);
         session.goTo(0);
-        session.play({ intro: 'The Glorious Mysteries.' });
+        session.play({ intro: rosaryIntro('glorious', 'en').phrase });
         expect(player.last.upcoming!()[0].text).toMatch(/^By the sign/);
     });
 });
@@ -274,19 +275,21 @@ describe('the place is kept', () => {
 describe('the introduction', () => {
     it('comes before the first prayer', () => {
         session.open('glorious');
-        session.play({ intro: 'Welcome' });
+        session.play({ intro: INTRO });
         expect(state()).toMatchObject({ status: 'playing', part: 'intro' });
         expect(player.last.text).toBe('Welcome');
+        player.hear({ from: 0, to: 7 });
         player.end();
-        expect(state()).toMatchObject({ part: 'prayers', stepIndex: 0 });
+        expect(state(), 'no word of the prayer is marked yet').toMatchObject({ part: 'prayers', stepIndex: 0, spoken: null });
         expect(player.last.id).toBe('call');
     });
 
     it('makes way when the prayer itself is asked for', () => {
         session.open('glorious');
-        session.play({ intro: 'Welcome' });
+        session.play({ intro: INTRO });
+        player.hear({ from: 0, to: 7 });
         session.play();
-        expect(state()).toMatchObject({ status: 'playing', part: 'prayers' });
+        expect(state()).toMatchObject({ status: 'playing', part: 'prayers', spoken: null });
         expect(player.last.id).toBe('call');
     });
 });

@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { litanyRows, openRosaryScript, openSacredScript } from '../engine/rosaryScript';
+import { dailyDevotions } from '../data/devotions';
+import { litanyRows, openRosaryScript, openSacredScript, rosaryIntro } from '../engine/rosaryScript';
 import type { Phrase } from '../engine/prayerSession';
 import { PrayerFlowEngine } from '../utils/prayerFlowEngine';
 import { SacredPrayerFlowEngine } from '../utils/SacredPrayerFlowEngine';
@@ -63,6 +64,21 @@ describe.each(LANGUAGES)('%s', (language) => {
                     }
                 }
             }
+        }
+    });
+
+    it.each(MYSTERIES)('%s: the introduction is read with every devotion, and no name or number is said wrongly', (type) => {
+        const recorded = new Set(allClips(language).map(({ voice, text }) => `${voice}|${text}`));
+        for (const devotion of dailyDevotions) {
+            const { title, phrase } = rosaryIntro(type, language, devotion);
+            const said = clipsOf(phrase).map(({ text }) => text);
+            expect(said[0]).toBe(`${title}.`);
+            expect(said.every((text) => recorded.has(`${phrase.voice}|${text}`))).toBe(true);
+            expect(phrase.text).toContain(devotion.fullText[language]);
+            // Everything else is said as it is written
+            expect(words(said.join(' ')).replace(/ (and|y) /g, ' & ').replace('Pius the Ninth', 'Pius IX').replace('Pío Noveno', 'Pío IX').replace(/Saint (?=[JP])/, 'St. '))
+                .toBe(words(phrase.text).replace(/ (and|y) /g, ' & ').replace('" - ', '" '));
+            expect(said.filter((text) => /&|\bSt\.|\b[IVX]{2,}\b| - /.test(text))).toEqual([]);
         }
     });
 

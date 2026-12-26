@@ -1,9 +1,10 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import { installFakeSound } from '../test/fakeSound';
+import { allClips } from './clips';
 
 let sound: ReturnType<typeof installFakeSound>;
 let offline: typeof import('./offlineAudio');
-const TOTAL = 317;
+const TOTAL = allClips('en').length;
 
 beforeEach(async () => {
     vi.resetModules();

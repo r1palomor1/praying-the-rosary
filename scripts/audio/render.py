@@ -2,8 +2,9 @@
 
     render.py samples --home <kokoro folder> --out <folder>
         the voices to choose from, saying the same prayers
-    render.py record --home <kokoro folder> --out public/audio/v1 [--ids <file>]
+    render.py record --home <kokoro folder> --out public/audio/v1 [--missing | --ids <file>]
         every phrase in the voices of voices.json, and a manifest for each language
+        --missing: only the phrases that have no recording yet. The others stay as they are.
         --ids: only the phrases whose ids are in this file, one on each line
 
 It never downloads anything: the voice program and its files are in the kokoro folder, outside this project.
@@ -159,17 +160,22 @@ def samples(voices: Voices, out: Path):
     print(f'{len(lengths)} files, {sum(lengths.values()):.0f} seconds')
 
 
-def record(voices: Voices, out: Path, only: set | None):
+def record(voices: Voices, out: Path, only: set | None, keep: bool):
     chosen = load_json('voices.json')
     for language in LANGUAGES:
         phrases = [p for p in load_json(f'phrases.{language}.json') if only is None or p['id'] in only]
+        manifest_file = out / language / 'manifest.json'
+        kept = dict(json.loads(manifest_file.read_text(encoding='utf-8'))['clips'].values()) if keep and manifest_file.exists() else {}
         with ThreadPoolExecutor(8) as pool:
             lengths = {}
             for phrase in phrases:
+                if phrase['id'] in kept:
+                    continue
                 pace = chosen[language]['pace']['litany' if phrase.get('litany') else 'prayers']
                 audio, _ = voices.say(language, chosen[language][phrase['role']], phrase['text'], pace)
                 lengths[phrase['id']] = pool.submit(save, trimmed(audio), out / language / f"{phrase['id']}.m4a")
-            lengths = {name: length.result() for name, length in lengths.items()}
+            made = {name: length.result() for name, length in lengths.items()}
+        lengths = {p['id']: made.get(p['id'], kept.get(p['id'])) for p in phrases}
         # What is left of a text that has changed
         if only is None:
             for path in (out / language).glob('*.m4a'):
@@ -177,8 +183,8 @@ def record(voices: Voices, out: Path, only: set | None):
                     path.unlink()
         size = sum((out / language / f'{name}.m4a').stat().st_size for name in lengths)
         manifest = {'bytes': size, 'clips': {f"{p['role']}|{p['text']}": [p['id'], lengths[p['id']]] for p in phrases}}
-        (out / language / 'manifest.json').write_text(json.dumps(manifest, ensure_ascii=False, separators=(',', ':')) + '\n', encoding='utf-8')
-        print(f'{language}: {len(lengths)} files, {sum(lengths.values()) / 60:.1f} minutes, {size / 1e6:.1f} MB')
+        manifest_file.write_text(json.dumps(manifest, ensure_ascii=False, separators=(',', ':')) + '\n', encoding='utf-8')
+        print(f'{language}: {len(lengths)} files ({len(made)} new), {sum(lengths.values()) / 60:.1f} minutes, {size / 1e6:.1f} MB')
 
 
 if __name__ == '__main__':
@@ -187,8 +193,9 @@ if __name__ == '__main__':
     parser.add_argument('--home', type=Path, required=True, help='the kokoro folder')
     parser.add_argument('--out', type=Path, required=True)
     parser.add_argument('--ids', type=Path)
+    parser.add_argument('--missing', action='store_true')
     options = parser.parse_args()
     if options.command == 'samples':
         samples(Voices(options.home), options.out)
     else:
-        record(Voices(options.home), options.out, set(options.ids.read_text().split()) if options.ids else None)
+        record(Voices(options.home), options.out, set(options.ids.read_text().split()) if options.ids else None, options.missing)

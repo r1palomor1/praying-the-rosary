@@ -3,7 +3,8 @@
  * them with the same function, so each always knows what the other one means.
  */
 import { mysterySets } from '../data/mysteries';
-import { completionWords, fruitPhrase, openRosaryScript, openSacredScript } from '../engine/rosaryScript';
+import { dailyDevotions } from '../data/devotions';
+import { completionWords, fruitPhrase, openRosaryScript, openSacredScript, rosaryIntro } from '../engine/rosaryScript';
 import type { Phrase } from '../engine/prayerSession';
 import type { Language } from '../types';
 import { splitAfter } from '../utils/splitAfter';
@@ -76,5 +77,6 @@ export function allClips(language: Language): RecordedClip[] {
     for (const { fruit } of mysterySets.flatMap(({ mysteries }) => mysteries)) {
         if (fruit) add([fruitPhrase(fruit[language], language)]);
     }
+    for (const { type } of mysterySets) add(dailyDevotions.map((devotion) => rosaryIntro(type, language, devotion).phrase));
     return [...clips.values()];
 }

@@ -42,7 +42,7 @@ export function useLockScreen(isHere: boolean): void {
     const session = usePrayerSession();
     const { prayerId, stepIndex, status, part } = useSessionState();
     const { language, prayerVoice } = useApp();
-    const isShown = isHere && prayerId !== null && prayerVoice === 'recorded' && part === 'prayers' && (status === 'playing' || status === 'paused');
+    const isShown = isHere && prayerId !== null && prayerVoice === 'recorded' && part !== 'blessing' && (status === 'playing' || status === 'paused');
 
     useEffect(() => {
         if (!isShown) return;

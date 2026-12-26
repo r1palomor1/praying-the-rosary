@@ -45,7 +45,8 @@ npm test
 
 ## When something changes
 
-- **The words of a prayer:** run `extract-phrases.mjs`, then record and check. A test fails until that is done.
+- **The words of a prayer, or a new text:** run `extract-phrases.mjs`, then record with `--missing` and check. A test fails
+  until that is done. `--missing` records only the new words. Every other recording stays exactly as it is.
 - **The sound of the same words** (another voice, speed or pronunciation): first raise the number in
   `src/audio/recordings.ts` from `v1` to `v2`, for the folder and for the cache, and record into `public/audio/v2`.
   Phones keep the recordings they have, so with the same number they would go on using the old ones.

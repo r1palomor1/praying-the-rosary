@@ -183,12 +183,12 @@ export function HomeScreen({ onStartPrayer, onStartPrayerWithContinuous, onConti
             // No progress - Play home page audio FIRST, then navigate
             startNewSession(currentMysterySet);
 
-            const intro = rosaryIntro(currentMysterySet, language).text;
+            const intro = rosaryIntro(currentMysterySet, language).phrase;
             if (isSharedPlayer) {
                 session.open(currentMysterySet);
                 session.play({ intro });
             } else {
-                playAudio(intro, onStartPrayerWithContinuous);
+                playAudio(intro.text, onStartPrayerWithContinuous);
             }
         }
     };

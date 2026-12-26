@@ -2,7 +2,7 @@
 import { mysterySets } from '../data/mysteries';
 import { prayerData } from '../data/prayerData';
 import type { Announcement, DayOfWeek, Language, MysterySetType } from '../types';
-import { getTodaysDevotion } from '../data/devotions';
+import { getTodaysDevotion, type Devotion } from '../data/devotions';
 import { PrayerFlowEngine, type PrayerStep, type PrayerStepType } from '../utils/prayerFlowEngine';
 import { SacredPrayerFlowEngine, type SacredPrayerStepType } from '../utils/SacredPrayerFlowEngine';
 import type { AnnouncementPart, Phrase, PrayerScript } from './prayerSession';
@@ -41,14 +41,21 @@ const DAYS: Record<Language, Record<DayOfWeek, string>> = {
     es: { monday: 'Lunes', tuesday: 'Martes', wednesday: 'Miércoles', thursday: 'Jueves', friday: 'Viernes', saturday: 'Sábado', sunday: 'Domingo' },
 };
 
+/** Written for the eye, and what a voice says for it. */
+const READ_AS: Record<Language, [written: string, said: string][]> = {
+    en: [[' & ', ' and '], ['" - ', '" '], ['St. ', 'Saint '], ['Pius IX', 'Pius the Ninth']],
+    es: [[' & ', ' y '], ['" - ', '" '], ['Pío IX', 'Pío Noveno']],
+};
+
 /** Said before a Rosary that begins on the Rosary home or by quick play. */
-export function rosaryIntro(mysteryType: MysterySetType, language: Language): { title: string; text: string } {
+export function rosaryIntro(mysteryType: MysterySetType, language: Language, devotion: Devotion = getTodaysDevotion()): { title: string; phrase: Phrase } {
     const mysteries = mysterySets.find((set) => set.type === mysteryType);
     const title = mysteries?.name[language] ?? '';
     const days = mysteries?.days.map((day) => DAYS[language][day]).join(' & ') ?? '';
-    const devotion = getTodaysDevotion();
     const words = WORDS[language];
-    return { title, text: `${title}. ${words.for} ${days}. ${words.devotion}. ${devotion.title[language]}. ${devotion.fullText[language]}` };
+    const text = `${title}. ${words.for} ${days}. ${words.devotion}. ${devotion.title[language]}. ${devotion.fullText[language]}`;
+    const say = READ_AS[language].reduce((said, [written, spoken]) => said.replaceAll(written, spoken), text);
+    return { title, phrase: { id: 'intro', text, say, voice: 'female' } };
 }
 
 const COMPLETED = {

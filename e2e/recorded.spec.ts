@@ -35,17 +35,25 @@ for (const language of ['en', 'es'] as const) {
     const settings = (more = {}) => ({ rosary_settings: JSON.stringify({ language, ...more }) });
 
     test.describe(language, () => {
-        test('R7: quick play from start to finish: the phone says the introduction, the recordings say the prayers', async ({ page, context }) => {
+        test('R7: quick play from start to finish: the recordings say all of it, also with the phone locked during the introduction', async ({ page, context }) => {
             await startWithData(context, settings());
             await page.addInitScript(listenToClips, 'quick');
             await page.goto('/#/home');
+            const voice = await takeOverSpeech(page);
             await page.locator('.play-all-btn-large').click();
+            await expect.poll(async () => (await heard(page)).length).toBeGreaterThan(0);
+            expect(await page.evaluate(() => navigator.mediaSession.metadata?.album)).toMatch(language === 'en' ? /Glorious/ : /Gloriosos/);
+            await hide(page, true);
             await expect(async () => {
                 await page.clock.runFor(3_000);
                 expect(await stored(page, 'rosary_prayer_history')).not.toBeNull();
             }).toPass({ intervals: [0], timeout: 50_000 });
             expect(await stored(page, 'rosary_prayer_history')).toEqual([{ date: '2026-12-23', mysteryType: 'glorious' }]);
-            expect((await heard(page)).length).toBeGreaterThan(280);
+            const all = (await heard(page)).map(({ id }) => clips(language).get(id)!.text);
+            expect(all[0]).toMatch(language === 'en' ? /^The Glorious Mysteries/ : /^Los Misterios Gloriosos/);
+            expect(all.findIndex((text) => (language === 'en' ? /^By the sign/ : /^Por la señal/).test(text))).toBeGreaterThan(6);
+            expect(all.length).toBeGreaterThan(280);
+            expect(await voice.said()).toEqual([]);
         });
 
         test('R9: stop, play, Next and Previous: never two voices, and no prayer is skipped', async ({ page, context }) => {

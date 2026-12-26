@@ -169,7 +169,7 @@ export class PrayerSession {
     }
 
     /** Call it in the tap itself: some phones only speak then. With `intro`, that is said before the first prayer. */
-    play({ intro }: { intro?: string } = {}): void {
+    play({ intro }: { intro?: Phrase } = {}): void {
         const { prayerId, stepIndex, part } = this.state;
         if (!prayerId || (this.isPlaying && part !== 'intro')) return;
         this.silence();
@@ -178,12 +178,12 @@ export class PrayerSession {
             this.finish(true);
         } else if (intro) {
             this.change({ status: 'playing', part: 'intro' });
-            this.say({ id: 'intro', text: intro, voice: 'female' }, false, () => {
-                this.change({ part: 'prayers' });
+            this.say(intro, false, () => {
+                this.change({ part: 'prayers', spoken: null });
                 this.sayPhrase(false);
             });
         } else {
-            this.change({ status: 'playing', part: 'prayers' });
+            this.change({ status: 'playing', part: 'prayers', spoken: null });
             this.sayPhrase(false);
         }
     }

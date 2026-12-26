@@ -293,7 +293,7 @@ export function useRosaryQuickPlayV1(mysteryType: MysteryType, language: Languag
             }
             const intro = rosaryIntro(mysteryType, language);
             change(true, intro.title);
-            playAudio(intro.text, () => {
+            playAudio(intro.phrase.text, () => {
                 if (!isActiveRef.current) return;
                 setIntroTitle(null);
                 playback.play();

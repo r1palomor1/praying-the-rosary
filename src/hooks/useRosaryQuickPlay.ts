@@ -47,7 +47,7 @@ export function useRosaryQuickPlay(mysteryType: MysterySetType, language: Langua
         play: () => {
             // The app may have been open since yesterday, so look again
             session.open(mysteryType);
-            session.play(session.getState().stepIndex === 0 ? { intro: rosaryIntro(mysteryType, language).text } : {});
+            session.play(session.getState().stepIndex === 0 ? { intro: rosaryIntro(mysteryType, language).phrase } : {});
         },
         stop: () => session.pause(),
     };
