@@ -3,6 +3,7 @@ import { Send, AlertCircle, ChevronDown, ChevronUp, Play, Square, Bookmark, Book
 import { useAI } from '../context/AIContext';
 import { requestAudio, stopAudioOf } from '../audio/audioOwner';
 import { sanitizeAIResponseForSpeech } from '../utils/textSanitizer';
+import { scrollToEnd } from '../utils/scrolling';
 import { saveReflection, loadReflections, deleteReflection, updateReflectionFlags, updateReflectionTranslation, deriveCategory, type SavedReflection } from '../utils/savedReflections';
 
 import { EmptyState } from './ui/EmptyState';
@@ -30,7 +31,8 @@ type ActiveTab = 'chat' | 'saved';
 export function AIChatWindow({ contextStr, topicName, source = 'Daily Readings', initialMessage, language = 'en', startTab = 'chat' }: AIChatWindowProps) {
   const { sendMessage, aiEnabled } = useAI();
   const [activeTab, setActiveTab] = useState<ActiveTab>(startTab);
-  const [messages, setMessages] = useState<Message[]>([]);
+  // The greeting is there from the start. Added later, it would appear a moment after the window.
+  const [messages, setMessages] = useState<Message[]>(() => initialMessage ? [{ id: 'greeting', role: 'ai', content: initialMessage }] : []);
   const [inputValue, setInputValue] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [isGuideOpen, setIsGuideOpen] = useState(false);
@@ -41,7 +43,7 @@ export function AIChatWindow({ contextStr, topicName, source = 'Daily Readings',
   const [expandedCategories, setExpandedCategories] = useState<Set<string>>(new Set());
   const [translating, setTranslating] = useState(false);
 
-  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const messagesRef = useRef<HTMLDivElement>(null);
   const guideRef = useRef<HTMLDivElement>(null);
 
   const localizeSource = (src: string) => {
@@ -70,15 +72,7 @@ export function AIChatWindow({ contextStr, topicName, source = 'Daily Readings',
   };
 
 
-  const scrollToBottom = () => messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-
-  useEffect(() => { scrollToBottom(); }, [messages, isLoading]);
-
-  useEffect(() => {
-    if (initialMessage && messages.length === 0) {
-      setMessages([{ id: Date.now().toString(), role: 'ai', content: initialMessage }]);
-    }
-  }, [initialMessage, messages.length]);
+  useEffect(() => { scrollToEnd(messagesRef.current); }, [messages, isLoading]);
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
@@ -500,7 +494,7 @@ export function AIChatWindow({ contextStr, topicName, source = 'Daily Readings',
       {activeTab === 'chat' ? (
         <>
           {/* Chat Messages */}
-          <div className="ai-messages-list">
+          <div className="ai-messages-list" ref={messagesRef}>
             {messages.map((msg) => {
               return (
                 <div key={msg.id} className={`ai-message-wrapper ${msg.role}`}>
@@ -544,7 +538,6 @@ export function AIChatWindow({ contextStr, topicName, source = 'Daily Readings',
                 <div className="ai-loading-dot"></div>
               </div>
             )}
-            <div ref={messagesEndRef} />
           </div>
 
           {/* Input Row */}

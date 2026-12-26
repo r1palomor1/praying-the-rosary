@@ -30,6 +30,11 @@
     animation: ai-chat-appear 0.3s ease;
 }
 
+/* The greeting comes in with its window */
+.ai-message-wrapper:first-child {
+    animation: none;
+}
+
 .ai-message-wrapper.user {
     align-self: flex-end;
     align-items: flex-end;

@@ -42,6 +42,8 @@ export function Window({ title, closeLabel, onClose, closeButton, isBusy = false
         const close = showInFront(element.current);
         // The text gets the focus, so that the keys for scrolling work. The X would get a ring around it.
         body.current?.focus({ preventScroll: true });
+        // Safari before 16 does not know `overflow: clip`, and has now scrolled to a panel that is still sliding in
+        element.current.scrollTop = 0;
         return close;
     }, []);
 

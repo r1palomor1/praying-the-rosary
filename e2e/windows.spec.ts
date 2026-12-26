@@ -12,7 +12,7 @@ const fromSettings = (...names: RegExp[]) => async (page: Page) => {
 };
 const DATA = /^(Data Management|Gestión de Datos)/;
 
-interface Opened { address: string; open: (page: Page) => Promise<unknown>; staysOpen?: boolean; data?: Record<string, string> }
+interface Opened { address: string; open: (page: Page) => Promise<unknown>; staysOpen?: boolean; /** Asks the storage or the internet first, and says so meanwhile. */ looksFirst?: boolean; data?: Record<string, string> }
 const WINDOWS: Record<string, Opened> = {
     Settings: { address: 'home', open: fromSettings() },
     'text size': { address: 'home', open: fromSettings(/^(Text Size|Tamaño)/) },
@@ -20,28 +20,49 @@ const WINDOWS: Record<string, Opened> = {
     'start dates': { address: 'home', open: fromSettings(/^EDIT/) },
     version: { address: 'home', open: fromSettings(/^(View version|Ver información)/) },
     voices: { address: 'home', open: fromSettings(/^(Voices|Voces)/), staysOpen: true },
-    'prayers for offline': { address: 'home', open: fromSettings(/^(Download prayers|Descargar oraciones)/), staysOpen: true },
+    'prayers for offline': { address: 'home', open: fromSettings(/^(Download prayers|Descargar oraciones)/), staysOpen: true, looksFirst: true },
     import: { address: 'home', open: fromSettings(DATA, /^(Import Data|Importar Datos)/), staysOpen: true },
-    'restore points': { address: 'home', open: fromSettings(DATA, /^(Restore points|Puntos de)/), staysOpen: true },
+    'restore points': { address: 'home', open: fromSettings(DATA, /^(Restore points|Puntos de)/), staysOpen: true, looksFirst: true },
     'past journeys': { address: 'home', open: fromSettings(DATA, /^(Past journeys|Recorridos)/), staysOpen: true },
     'Learn More': { address: 'home', open: (page) => button(page, /^(Learn More|Profundizar)$/).click() },
     'Learn More in a prayer': { address: 'prayer', open: (page) => button(page, /^(Learn More|Profundizar)$/).click() },
     'a question': { address: 'mysteries', open: (page) => button(page, /^(Clear All Progress|Borrar Todo el Progreso)$/).click() },
     'a day': { address: 'progress', open: (page) => page.getByRole('button', { name: /^20 (December|Diciembre),/ }).click() },
     'the AI chat': { address: 'prayer-selection', open: (page) => button(page, /^(Ask AI Companion|Preguntar al Compañero IA)$/).click() },
-    'AI topics': { address: 'daily-readings', open: (page) => button(page, /^(Ask AI Companion|Preguntar al Compañero IA)$/).click() },
+    'AI topics': { address: 'daily-readings', looksFirst: true, open: (page) => button(page, /^(Ask AI Companion|Preguntar al Compañero IA)$/).click() },
     'Sacred progress': { address: 'sacred-prayers', open: (page) => button(page, /^(Progress|Progreso)$/).click() },
     'Bible progress': { address: 'bible-in-year', open: (page) => button(page, /^(View Progress|Ver progreso)$/).click() },
 };
 
-const start = async (page: Page, { address, open }: Opened, data: Record<string, string> = {}) => {
+interface Frame { window: number; top: number; frameScrolled: number; bodyScrolled: number; pageTop: number; pageWidth: number; words: string }
+/** From now on, notes in every frame where the window in front is, and whether anything else moves. */
+const writeDownEachFrame = (page: Page) => page.evaluate(() => {
+    const frames: Frame[] = [];
+    Object.assign(window, { frames_: frames });
+    const note = () => {
+        const all = document.querySelectorAll('dialog[open]');
+        const shown = all[all.length - 1];
+        const panel = shown?.querySelector('.ui-window-panel');
+        const body = shown?.querySelector<HTMLElement>('.ui-window-body');
+        const behind = document.querySelector('.app-container')?.getBoundingClientRect();
+        if (panel && body && behind) frames.push({
+            window: all.length, top: panel.getBoundingClientRect().top, frameScrolled: shown.scrollTop + panel.scrollTop, bodyScrolled: body.scrollTop,
+            pageTop: behind.top, pageWidth: behind.width, words: body.innerText,
+        });
+        requestAnimationFrame(note);
+    };
+    requestAnimationFrame(note);
+});
+
+const start = async (page: Page, { address, open }: Opened, data: Record<string, string> = {}, reducedMotion: 'reduce' | 'no-preference' = 'reduce') => {
     await startWithData(page.context(), {
         ...heavyUser, ...progressAt(12), ...data,
         rosary_prayer_progress_sacred_prayers: JSON.stringify({ mysteryType: 'sacred_prayers', currentStepIndex: 3, date: '2026-12-23', language: 'en' }),
     });
-    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.emulateMedia({ reducedMotion });
     await page.goto(`/#/${address}`);
     await expect(page.locator('.loading-screen')).toHaveCount(0);
+    if (reducedMotion === 'no-preference') await writeDownEachFrame(page);
     await open(page);
     await expect(front(page)).toBeVisible();
 };
@@ -49,6 +70,23 @@ const inLanguage = (language: string, more = {}) => ({ rosary_settings: JSON.str
 const hasFocus = (window: Locator) => window.evaluate((element) => element.contains(document.activeElement));
 
 for (const [name, opened] of Object.entries(WINDOWS)) {
+    test(`${name}: opens in one calm movement`, async ({ page }) => {
+        await page.setViewportSize({ width: 375, height: 812 });
+        await start(page, opened, {}, 'no-preference');
+        await page.waitForTimeout(600);
+        const all = await page.evaluate(() => (window as unknown as { frames_: Frame[] }).frames_);
+        const frames = all.filter((frame) => frame.window === all[all.length - 1].window);
+        expect(frames.length).toBeGreaterThan(5);
+        const [first] = frames;
+        for (const [index, frame] of frames.entries()) {
+            expect(frame.frameScrolled, 'the browser does not scroll the window itself').toBe(0);
+            expect(frame.bodyScrolled, 'it opens at the top').toBe(0);
+            expect(frame.top, 'it only goes up, never down again').toBeLessThanOrEqual((frames[index - 1] ?? frame).top + 0.5);
+            expect([frame.pageTop, frame.pageWidth], 'the page behind stands still').toEqual([first.pageTop, first.pageWidth]);
+            if (!opened.looksFirst) expect(frame.words, 'nothing is added after it has opened').toBe(first.words);
+        }
+    });
+
     test(`${name}: the focus stays in it, the page stands still, and Escape gives the focus back`, async ({ page }) => {
         await page.setViewportSize({ width: 375, height: 812 });
         await start(page, opened);
@@ -137,3 +175,11 @@ for (const language of ['en', 'es'] as const) {
         });
     });
 }
+
+test('every typeface is there before a window needs it', async ({ page }) => {
+    await page.goto('/');
+    await expect.poll(() => page.evaluate(() => [...new Set([...document.fonts].filter(({ status }) => status === 'loaded')
+        .map(({ family, weight, style }) => `${family.replaceAll('"', '')} ${weight}${style === 'italic' ? ' italic' : ''}`))].sort())).toEqual([
+        'Cinzel 400', 'Cinzel 600', 'Cinzel 700', 'Crimson Text 400', 'Crimson Text 400 italic', 'Crimson Text 600', 'Manrope 400', 'Manrope 500', 'Manrope 600',
+    ]);
+});
