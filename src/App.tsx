@@ -26,6 +26,7 @@ import { subscribeToData, useDataVersion } from './data-safety/dataEvents';
 import { PrayerFlowEngine } from './utils/prayerFlowEngine';
 import { SacredPrayerFlowEngine } from './utils/SacredPrayerFlowEngine';
 import { cleanupPrayerHistory } from './utils/cleanupHistory';
+import { cleanOldReadingPositions } from './utils/dailyReadingsHistory';
 import { getTodaysMystery } from './utils/mysterySelector';
 import { continueUnfinishedRosary, declineUnfinishedRosary, isCarriedOver, type UnfinishedRosary } from './utils/unfinishedRosary';
 import type { MysterySetType } from './types';
@@ -60,6 +61,7 @@ function AppContent() {
   const session = usePrayerSession();
   const isPraying = useSessionState().status === 'playing';
   const [inspirationAIDate, setInspirationAIDate] = useState<Date | undefined>(undefined);
+  const [keepsReadingBible, setKeepsReadingBible] = useState(false);
 
   const [startWithContinuous, setStartWithContinuous] = useState(false);
   const [autoPlayCompletion, setAutoPlayCompletion] = useState(false);
@@ -128,6 +130,7 @@ function AppContent() {
         console.log(`Removed ${cleanup.removed} contaminated entries from Rosary history`);
       }
     });
+    cleanOldReadingPositions();
   }, []);
 
   // Prayers in progress were reset or brought back: the prayer screens open again at what is stored now
@@ -363,7 +366,14 @@ function AppContent() {
             onSelectSacredPrayers={handleSelectSacredPrayers}
             onStartSacredWithContinuous={handleStartSacredWithContinuous}
             onSelectDailyReadings={() => navigate('daily-readings')}
-            onSelectBibleInYear={() => navigate('bible-in-year')}
+            onSelectBibleInYear={() => {
+              setKeepsReadingBible(false);
+              navigate('bible-in-year');
+            }}
+            onKeepReadingBible={() => {
+              setKeepsReadingBible(true);
+              navigate('bible-in-year');
+            }}
             onSelectInspirationAI={() => {
               setInspirationAIDate(undefined);
               navigate('inspiration-ai');
@@ -386,6 +396,7 @@ function AppContent() {
         {currentScreen === 'bible-in-year' && (
           <BibleInYearScreen
             onBack={handleBackToSelection}
+            keepsReading={keepsReadingBible}
           />
         )}
         {currentScreen === 'sacred-complete' && (

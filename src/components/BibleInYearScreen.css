@@ -141,6 +141,12 @@
   transform: scale(0.95);
 }
 
+.bible-screen-wrapper .play-all-btn-large:disabled {
+  opacity: 0.3;
+  cursor: default;
+  transform: none;
+}
+
 .bible-screen-wrapper .phase-tag {
   display: inline-flex;
   align-items: center;
@@ -479,10 +485,4 @@
   justify-content: center;
   min-height: 200px;
   color: var(--color-primary);
-}
-
-.bible-screen-wrapper .error-msg {
-  color: #ef4444;
-  text-align: center;
-  padding: 2rem;
 }

@@ -101,6 +101,11 @@ const INTENTIONS = {
 
 const SACRED = { rosary_prayer_progress_sacred_prayers: step('sacred_prayers', 3).rosary_prayer_progress_sacred_prayers };
 
+const YEAR_READ = { bible_start_date: '2025-11-01', bible_completed_days: JSON.stringify(Array.from({ length: 365 }, (_, index) => index + 1)) };
+/** The first text of the Bible arrives, the others and the Daily Readings do not. */
+const someTextsAreMissing = (context: BrowserContext) => context.route(/\/api\/(bible|readings)/, (route) => (/Genesis/.test(route.request().url()) ? route.fallback() : route.abort()));
+const FIRST_DAY = { bible_start_date: TODAY, bible_completed_days: '[]', bible_completed_chapters: '{}', bible_chapter_chunk_progress: '{}' };
+
 const VIEWS: Record<string, View> = {
     // ─── The Rosary ───
     'rosary-home': { address: 'home', whole: true },
@@ -171,6 +176,10 @@ const VIEWS: Record<string, View> = {
     'daily-readings': { address: 'daily-readings', whole: true },
     'bible-in-year': { address: 'bible-in-year', whole: true },
     'bible-progress': { address: 'bible-in-year', open: (page, t) => button(page, t.bibleProgress).click() },
+    'bible-year-read': { address: 'bible-in-year', data: YEAR_READ, sizes: PHONE, whole: true },
+    'first-screen-bible-year-read': { address: 'prayer-selection', data: YEAR_READ, sizes: PHONE, whole: true },
+    'bible-text-missing': { address: 'bible-in-year', data: FIRST_DAY, prepare: someTextsAreMissing, sizes: PHONE, whole: true },
+    'daily-readings-missing': { address: 'daily-readings', prepare: someTextsAreMissing, sizes: PHONE, whole: true },
     'inspiration-ai': { address: 'inspiration-ai', whole: true },
     'a-screen-that-failed': {
         address: 'mysteries',

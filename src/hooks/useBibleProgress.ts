@@ -4,7 +4,9 @@ import { JOURNEY_ARCHIVE_KEY } from '../data-safety/keyRegistry';
 import { copiesOfUnreadable } from '../data-safety/mergeLists';
 import { readJson } from '../data-safety/safeStorage';
 import { readEverything, storeAll } from '../data-safety/storeAll';
-import { localISODate } from '../utils/dates';
+import { getPlanDay, isYearRead } from '../utils/biblePlanDay';
+import { chaptersOf, isWhole, type BibleReading } from '../utils/bibleReadings';
+import { diffDays, localISODate } from '../utils/dates';
 
 // Key for localStorage
 export const BIBLE_START_DATE_KEY = 'bible_start_date';
@@ -84,8 +86,13 @@ export interface BibleProgress {
     completedDays: number[]; // Array of day numbers (1-365)
     completedChapters: Record<number, string[]>; // Map of day -> array of completed chapter titles
     missedDays: number[]; // Array of missed day numbers based on start date
-    expectedDay: number; // What day user "should" be on (1-based relative to start)
+    /** The day to read, always 1 to 365. */
+    planDay: number;
+    /** All 365 days were read. */
+    isYearComplete: boolean;
     markDayComplete: (day: number) => void;
+    /** Marks the day when every reading of it was loaded and read. */
+    completeDayIfRead: (day: number, readings: readonly BibleReading[]) => void;
     unmarkDay: (day: number) => void;
     isDayComplete: (day: number) => boolean;
     markChapterComplete: (day: number, chapterId: string) => void;
@@ -117,33 +124,25 @@ export function useBibleProgress(): BibleProgress {
         return parsed;
     });
 
-    // Calculate Expected Day
-    const expectedDay = useMemo(() => {
-        if (!bibleStartDate) return 1;
-        const [y, m, d] = bibleStartDate.split('-').map(Number);
-        const start = new Date(y, m - 1, d);
-        const today = new Date();
-        start.setHours(0, 0, 0, 0);
-        today.setHours(0, 0, 0, 0);
-        const diffTime = today.getTime() - start.getTime();
-        // Use Math.round instead of Math.floor to ensure daylight saving time transitions
-        // don't result in calculating short/long days incorrectly.
-        const diffDays = Math.round(diffTime / (1000 * 60 * 60 * 24));
-        return Math.max(1, diffDays + 1);
-    }, [bibleStartDate]);
+    // Read again each time, so that it is right after midnight too
+    const today = localISODate();
 
     // Calculate Missed Days
     const missedDays = useMemo(() => {
         if (!bibleStartDate) return [];
         const missed: number[] = [];
-        const checkLimit = Math.min(expectedDay, 366);
+        // Today is not missed yet
+        const checkLimit = Math.min(diffDays(bibleStartDate, today) + 1, 366);
         for (let d = 1; d < checkLimit; d++) {
             if (!completedDays.includes(d)) {
                 missed.push(d);
             }
         }
         return missed;
-    }, [bibleStartDate, expectedDay, completedDays]);
+    }, [bibleStartDate, today, completedDays]);
+
+    const planDay = useMemo(() => getPlanDay({ startDate: bibleStartDate, completedDays, today }), [bibleStartDate, completedDays, today]);
+    const isYearComplete = useMemo(() => isYearRead(completedDays), [completedDays]);
 
     // --- Effects ---
 
@@ -253,6 +252,13 @@ export function useBibleProgress(): BibleProgress {
         window.dispatchEvent(new Event('bible-progress-updated'));
     };
 
+    // Looks at what is stored now: reading goes on after the screen was left
+    const completeDayIfRead = (day: number, readings: readonly BibleReading[]) => {
+        if (!isWhole(readings)) return;
+        const read = readJson<Record<string, string[]> | null>(BIBLE_COMPLETED_CHAPTERS_KEY, null)?.[day] ?? [];
+        if (readings.flatMap(chaptersOf).every(({ title }) => read.includes(title))) markDayComplete(day);
+    };
+
     const isDayComplete = (day: number) => completedDays.includes(day);
 
     // It's also complete if the day is fully complete, to avoid edge cases.
@@ -313,8 +319,10 @@ export function useBibleProgress(): BibleProgress {
         completedDays,
         completedChapters,
         missedDays,
-        expectedDay,
+        planDay,
+        isYearComplete,
         markDayComplete,
+        completeDayIfRead,
         unmarkDay,
         isDayComplete,
         markChapterComplete,

@@ -201,6 +201,15 @@
     }
 }
 
+.selection-container .church-hint {
+    position: fixed;
+}
+
+/* The page is longer than the screen: there these lines would lie on a card */
+.selection-container.selection-container-long :is(.version-indicator, .church-hint) {
+    position: absolute;
+}
+
 /* A new version is ready: in the place of the version line, so nothing moves */
 .selection-container .update-ready {
     position: fixed;

@@ -2,10 +2,9 @@ import { useState, useRef, useCallback, useEffect, useMemo } from 'react';
 import { useApp } from '../context/AppContext';
 import { useBibleProgress } from './useBibleProgress';
 import biblePlan from '../data/bibleInYearPlan.json';
-import type { Language } from '../types';
-import { parseBibleChapters, getChapterChunks, type Reading, type Chapter } from '../utils/bibleParser';
+import { getChapterChunks } from '../utils/bibleParser';
+import { chaptersOf, isWhole, loadBibleDay, progressOfDay, type BibleDay, type BibleReading } from '../utils/bibleReadings';
 import { localISODate } from '../utils/dates';
-import { fetchJson } from '../utils/fetchJson';
 import { getLiturgicalColorHex } from '../utils/liturgicalCalendar';
 import { useLiturgicalDay } from './useLiturgicalDay';
 import { useTextOnDemand } from './useTextOnDemand';
@@ -66,44 +65,18 @@ if (typeof window !== 'undefined') {
 }
 // ─────────────────────────────────────────────────────────────────────────────
 
-interface BibleDay {
-    day: number;
-    period: string;
-    first_reading: string;
-    second_reading: string | null;
-    psalm_proverbs: string;
-}
-
-// Removed internal Reading and Chapter interfaces from here
-
-interface BibleReading extends Reading {
-    /** It could not be loaded, and its text says so. */
-    isMissing: boolean;
-}
-
 const NO_READINGS: BibleReading[] = [];
-const TIME_LIMIT_MS = 20_000;
+
+/**
+ * `partly`: something of the day could not be loaded, and the rest is being read.
+ * `nothing-left`: the same, and the rest was read before.
+ */
+export type BiblePlayResult = 'started' | 'partly' | 'nothing-left' | 'stopped' | 'failed';
 
 /** Fails when nothing could be loaded. When only a part is missing, the rest can still be read. */
-async function loadBibleDay(
-    api: string, day: BibleDay | undefined, language: Language, titles: { firstReading: string; secondReading: string; psalmProverbs: string },
-): Promise<BibleReading[]> {
-    if (!day) throw new Error('The plan has no such day');
-    const loadOne = async (citation: string, title: string): Promise<BibleReading> => {
-        try {
-            const { text } = await fetchJson<{ text?: string }>(`${api}/bible?citation=${encodeURIComponent(citation)}&lang=${language}&v=layout_v3`, TIME_LIMIT_MS);
-            return { title, citation, text: text || '', isMissing: false };
-        } catch (error) {
-            console.warn(`${citation} could not be loaded:`, error);
-            return { title, citation, text: `📖 ${citation}\n\n[Error]`, isMissing: true };
-        }
-    };
-    const readings = await Promise.all([
-        loadOne(day.first_reading, titles.firstReading),
-        ...(day.second_reading ? [loadOne(day.second_reading, titles.secondReading)] : []),
-        loadOne(day.psalm_proverbs, titles.psalmProverbs),
-    ]);
-    if (readings.every((reading) => reading.isMissing)) throw new Error('Nothing of this day could be loaded');
+async function loadSomeOfDay(...asked: Parameters<typeof loadBibleDay>): Promise<BibleReading[]> {
+    const readings = await loadBibleDay(...asked);
+    if (readings.every(({ status }) => status === 'failed')) throw new Error('Nothing of this day could be loaded');
     return readings;
 }
 
@@ -122,7 +95,7 @@ export function useBiblePlayback(
         isChapterComplete, 
         isDayComplete, 
         isDayStarted,
-        markDayComplete,
+        completeDayIfRead,
         getChapterChunkProgress,
         saveChapterChunkProgress
     } = useBibleProgress();
@@ -179,12 +152,12 @@ export function useBiblePlayback(
     }, [language]);
 
     // The text itself. Home shows how far a day is once it was begun, and that takes the text; otherwise it waits for a tap.
-    const dayData: BibleDay | undefined = biblePlan.find((d: BibleDay) => d.day === currentDay);
+    const dayData: BibleDay = biblePlan[currentDay - 1];
     const { text, isLoading, getText, stopLoading } = useTextOnDemand(
         `bible|${currentDay}|${language}`,
-        () => loadBibleDay(`${API_BASE}/api`, dayData, language, t),
-        (loaded) => !loaded.some((reading) => reading.isMissing),
-        dayData !== undefined && isDayStarted(currentDay),
+        () => loadSomeOfDay(`${API_BASE}/api`, dayData, language, t),
+        isWhole,
+        isDayStarted(currentDay),
     );
     const readings = text ?? NO_READINGS;
 
@@ -192,8 +165,14 @@ export function useBiblePlayback(
 
     // Replaced chunkText and parseChapters with imported unifed versions
 
-    const start = (readings: BibleReading[]) => {
-        if (isPlayingRef.current || readings.length === 0) return;
+    const start = (readings: BibleReading[]): BiblePlayResult => {
+        if (isPlayingRef.current) return 'started';
+
+        const allChapters = readings.flatMap(chaptersOf);
+        const isAllThere = isWhole(readings);
+        // If everything is complete, allow a full replay by bypassing the skip check.
+        const allComplete = allChapters.every(ch => isChapterComplete(currentDay, ch.title));
+        if (allComplete && !isAllThere && !isDayComplete(currentDay)) return 'nothing-left';
 
         // Increment module-level version — invalidates any orphaned closures
         _playVersion++;
@@ -202,20 +181,6 @@ export function useBiblePlayback(
         _isPlaying = true;
         window.dispatchEvent(new CustomEvent('bible:playState', { detail: { playing: true, type: 'all', id: 'all' } }));
         setCurrentSubtitle(null); // Reset subtitle on start
-
-        // Parse all chapters to check completion
-        const allChapters: Chapter[] = [];
-        readings.forEach(reading => {
-            const chapters = parseBibleChapters(reading);
-            allChapters.push(...chapters);
-        });
-
-        // Check if all chapters are complete
-        const allComplete = allChapters.length > 0 && allChapters.every(ch =>
-            isChapterComplete(currentDay, ch.title)
-        );
-
-        // If everything is complete, allow a full replay by bypassing the skip check.
 
         playbackIdRef.current++;
         const currentPlaybackId = playbackIdRef.current;
@@ -229,7 +194,7 @@ export function useBiblePlayback(
         let isFirstReading = true;
 
         readings.forEach(reading => {
-            const chapters = parseBibleChapters(reading);
+            const chapters = chaptersOf(reading);
             const chaptersToPlay = allComplete ? chapters : chapters.filter(c => !isChapterComplete(currentDay, c.title));
             if (chaptersToPlay.length > 0) {
                 if (isFirstReading) {
@@ -244,7 +209,7 @@ export function useBiblePlayback(
         });
 
         // Add intro
-        if (dayData && !skipDayIntro) {
+        if (!skipDayIntro) {
             const periodString = translatePeriod(dayData.period);
             const introText = `${t.day} ${currentDay}. ${t.phase}: ${periodString}.`;
             segments.push({ text: introText, pause: 800, subtitle: `${t.day} ${currentDay} • ${periodString}` });
@@ -252,7 +217,8 @@ export function useBiblePlayback(
 
         // Process each reading
         readings.forEach(reading => {
-            const chapters = parseBibleChapters(reading);
+            const chapters = chaptersOf(reading);
+            if (chapters.length === 0) return; // It could not be loaded
 
             // Check if all chapters in this reading are complete
             const allChaptersComplete = chapters.every(ch => isChapterComplete(currentDay, ch.title));
@@ -332,14 +298,12 @@ export function useBiblePlayback(
             segments.push({ text: ' ', pause: 1000 });
         });
 
-        // Add blessing and mark day complete structural fix here
-        segments.push({
+        // The blessing says that the day is complete
+        if (isAllThere) segments.push({
             text: blessingText,
             pause: 1000,
             subtitle: blessingText,
-            onComplete: () => {
-                markDayComplete(currentDay);
-            }
+            onComplete: () => completeDayIfRead(currentDay, readings)
         });
 
         // Play sequence
@@ -397,22 +361,19 @@ export function useBiblePlayback(
         };
 
         playNext(0);
+        return isAllThere ? 'started' : 'partly';
     };
     // After loading, what is read depends on what is stored then, not at the tap.
     const startRef = useRef(start);
     useEffect(() => { startRef.current = start; });
 
-    /** Loads the text first if it is not there yet. */
-    const play = useCallback(async (): Promise<'started' | 'stopped' | 'failed'> => {
+    /** Loads the text first if it is not there yet, and asks once more for what was missing. */
+    const play = useCallback(async (): Promise<BiblePlayResult> => {
         if (isPlayingRef.current) return 'started';
-        if (!text) {
-            const result = await getText();
-            if (result.status !== 'loaded') return result.status;
-            startRef.current(result.text);
-        } else {
-            startRef.current(text);
-        }
-        return 'started';
+        if (text && isWhole(text)) return startRef.current(text);
+        const result = await getText();
+        if (result.status === 'loaded') return startRef.current(result.text);
+        return result.status === 'failed' && text ? startRef.current(text) : result.status;
     }, [text, getText]);
 
     const stop = useCallback(() => {
@@ -430,36 +391,8 @@ export function useBiblePlayback(
         window.dispatchEvent(new CustomEvent('bible:chunkActive', { detail: { chapterTitle: null, chunkIndex: null } }));
     }, [stopAudio]);
 
-    // Parse all chapters to check progress
-    const allChapters: Chapter[] = [];
-    readings.forEach(reading => {
-        const chapters = parseBibleChapters(reading);
-        allChapters.push(...chapters);
-    });
-
-    // Calculate granular chunk-level progress percentage
-    let totalChunksCount = 0;
-    let completedChunksCount = 0;
-
-    allChapters.forEach(chapter => {
-        const chunks = getChapterChunks(chapter.text);
-        const numChunks = chunks.length;
-        totalChunksCount += numChunks;
-
-        if (isChapterComplete(currentDay, chapter.title)) {
-            completedChunksCount += numChunks;
-        } else {
-            const savedProgress = getChapterChunkProgress(currentDay, chapter.title);
-            if (savedProgress >= 0) {
-                completedChunksCount += Math.min(savedProgress + 1, numChunks);
-            }
-        }
-    });
-
-    let progressPercentage = totalChunksCount > 0 ? (completedChunksCount / totalChunksCount) * 100 : 0;
-    if (isDayComplete(currentDay)) {
-        progressPercentage = 100;
-    }
+    const progressPercentage = isDayComplete(currentDay) ? 100
+        : progressOfDay(readings, (title) => isChapterComplete(currentDay, title), (title) => getChapterChunkProgress(currentDay, title));
 
     // Auto-mark day complete removed as it's correctly handled structurally by onComplete now
 
@@ -470,8 +403,6 @@ export function useBiblePlayback(
         stop,
         isLoading,
         stopLoading,
-        /** The plan has 365 days. After them there is nothing to play. */
-        hasText: dayData !== undefined,
         liturgicalColor,
         progressPercentage
     };

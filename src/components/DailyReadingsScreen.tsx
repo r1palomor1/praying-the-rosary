@@ -21,12 +21,16 @@ import {
     getDailyReadingsPlaying
 } from '../hooks/useDailyReadingsPlayback';
 import { getDailyReadingChunks, chunkBibleText } from '../utils/bibleParser';
+import { hasWords } from '../utils/bibleReadings';
+import { READINGS_CHANGED_EVENT, markReadingsRead, type LoadedDay } from '../utils/dailyReadingsHistory';
 import { SettingsModalV2 as SettingsModal } from './settings/SettingsModalV2';
 import { fetchLiturgicalDay, getLiturgicalColorHex } from '../utils/liturgicalCalendar';
 import { formatCitation } from '../utils/textSanitizer';
 import { useAI } from '../context/AIContext';
 import { AIModal } from './AIModal';
 import { AITopicSelectionModal, type TopicOption } from './AITopicSelectionModal';
+import { MarkByHand } from './shared/MarkByHand';
+import { MissingText } from './shared/MissingText';
 import './DailyReadingsScreen.css';
 
 interface Reading {
@@ -56,10 +60,13 @@ export default function DailyReadingsScreen({ onBack }: { onBack: () => void }) 
     const { language } = useApp();
     const [currentDate, setCurrentDate] = useState(new Date());
     const [data, setData] = useState<DailyReadingsData | null>(null);
+    // The day `data` belongs to, YYYY-MM-DD
+    const [loadedDate, setLoadedDate] = useState('');
     const [vaticanData, setVaticanData] = useState<{ readings: Reading[], reflection: DailyReflection | null } | null>(null);
     const [reflection, setReflection] = useState<DailyReflection | null>(null);
     const [loading, setLoading] = useState(true);
-    const [error, setError] = useState<string | null>(null);
+    const [hasFailed, setHasFailed] = useState(false);
+    const [isAskingToMark, setIsAskingToMark] = useState(false);
     const [isPlaying, setIsPlaying] = useState(() => getDailyReadingsPlaying());
     const [currentlyPlayingId, setCurrentlyPlayingId] = useState<string | null>(() => getDailyReadingsPlaying() ? (getDailyReadingsActiveId() || 'all') : null);
     const [activeChapterId, setActiveChapterId] = useState<string | null>(() => getDailyReadingsActiveId());
@@ -109,6 +116,7 @@ export default function DailyReadingsScreen({ onBack }: { onBack: () => void }) 
 
         if (readingsToRender) {
             readingsToRender.forEach((reading, rIdx) => {
+                if (!hasWords(reading.text)) return;
                 const citationFormatted = formatCitation(reading.citation, language);
                 const titleWithCitation = reading.citation
                     ? `${normalizeReadingTitle(reading.title)} (${citationFormatted})`
@@ -212,11 +220,16 @@ export default function DailyReadingsScreen({ onBack }: { onBack: () => void }) 
         localStorage.removeItem(`dailyReadings_chunk_progress_${dateKey}_${readingId}`);
     };
 
+    /** The day on the screen, with what was loaded for it. */
+    const getLoadedDay = (): LoadedDay => {
+        const date = getDateKey(currentDate);
+        const readings = loadedDate === date ? data?.readings ?? [] : [];
+        return { date, readingIds: readings.map((_, i) => `usccb-${i}`), hasReflection: reflection !== null };
+    };
+
     // Mark a single section as manually read
     const markSectionComplete = (id: string, collapse = true) => {
-        const newCompleted = completedItems.includes(id) ? completedItems : [...completedItems, id];
-        setCompletedItems(newCompleted);
-        localStorage.setItem(`dailyReadings_completed_${getDateKey(currentDate)}`, JSON.stringify(newCompleted));
+        markReadingsRead(getLoadedDay(), [id]);
         if (collapse) {
             setExpandedSections(prev => ({ ...prev, [id]: false }));
         }
@@ -224,19 +237,8 @@ export default function DailyReadingsScreen({ onBack }: { onBack: () => void }) 
 
     // Mark ALL sections complete at once
     const markAllComplete = () => {
-        const allIds = [
-            ...(readingsToRender ?? []).map((_, i) => `usccb-${i}`),
-            ...(reflection ? ['reflection'] : [])
-        ];
-        setCompletedItems(allIds);
-        localStorage.setItem(`dailyReadings_completed_${getDateKey(currentDate)}`, JSON.stringify(allIds));
-        // Also persist to rosary history so home screen badge updates
-        const today = getDateKey(currentDate);
-        const histKey = 'dailyReadings_history';
-        const existing = JSON.parse(localStorage.getItem(histKey) ?? '[]') as string[];
-        if (!existing.includes(today)) {
-            localStorage.setItem(histKey, JSON.stringify([...existing, today]));
-        }
+        const day = getLoadedDay();
+        markReadingsRead(day, day.hasReflection ? [...day.readingIds, 'reflection'] : day.readingIds);
     };
 
     const blessingText = language === 'es'
@@ -257,6 +259,14 @@ export default function DailyReadingsScreen({ onBack }: { onBack: () => void }) 
         } else {
             setCompletedItems([]);
         }
+
+        // Marked here, or by a reading that goes on. It can belong to another day than the one shown.
+        const handleReadingsChanged = (e: Event) => {
+            const { date, completed } = (e as CustomEvent).detail;
+            if (date === dateKey) setCompletedItems(completed);
+        };
+        window.addEventListener(READINGS_CHANGED_EVENT, handleReadingsChanged);
+        return () => window.removeEventListener(READINGS_CHANGED_EVENT, handleReadingsChanged);
     }, [currentDate, storedVersion]);
 
     const formatDateParam = (date: Date) => {
@@ -278,7 +288,7 @@ export default function DailyReadingsScreen({ onBack }: { onBack: () => void }) 
         }
 
         setLoading(true);
-        setError(null);
+        setHasFailed(false);
 
         try {
             const liturgy = await fetchLiturgicalDay(date, language);
@@ -292,6 +302,7 @@ export default function DailyReadingsScreen({ onBack }: { onBack: () => void }) 
             if (usccbResponse.ok) {
                 const usccbData = await usccbResponse.json();
                 setData(usccbData);
+                setLoadedDate(getDateKey(date));
             } else {
                 setData(null);
             }
@@ -314,7 +325,7 @@ export default function DailyReadingsScreen({ onBack }: { onBack: () => void }) 
 
         } catch (err) {
             console.error('[Readings] Error:', err);
-            setError('Unable to load readings. Please check your connection.');
+            setHasFailed(true);
         } finally {
             setLoading(false);
         }
@@ -329,7 +340,7 @@ export default function DailyReadingsScreen({ onBack }: { onBack: () => void }) 
 
     // The reading goes on when this screen is left, so there is nothing to clean up here.
 
-    // Listen for playState, readingActive, chunkActive, and readingComplete events
+    // Listen for playState, readingActive and chunkActive events
     useEffect(() => {
         // Stop audio if user enters the screen from main UI playing state
         if (getDailyReadingsPlaying()) {
@@ -355,21 +366,15 @@ export default function DailyReadingsScreen({ onBack }: { onBack: () => void }) 
             const detail = (e as CustomEvent).detail;
             setActiveChunkIndex(detail.chunkIndex);
         };
-        const handleReadingComplete = (e: Event) => {
-            const id = (e as CustomEvent).detail.id as string;
-            setCompletedItems(prev => prev.includes(id) ? prev : [...prev, id]);
-        };
 
         window.addEventListener('dailyReading:playState', handlePlayState);
         window.addEventListener('dailyReading:readingActive', handleReadingActive);
         window.addEventListener('dailyReading:chunkActive', handleChunkActive);
-        window.addEventListener('dailyReading:readingComplete', handleReadingComplete);
 
         return () => {
             window.removeEventListener('dailyReading:playState', handlePlayState);
             window.removeEventListener('dailyReading:readingActive', handleReadingActive);
             window.removeEventListener('dailyReading:chunkActive', handleChunkActive);
-            window.removeEventListener('dailyReading:readingComplete', handleReadingComplete);
         };
     }, []);
 
@@ -551,6 +556,7 @@ export default function DailyReadingsScreen({ onBack }: { onBack: () => void }) 
             const savedProgress = getReadingChunkProgress(id);
             const skipHeaders = savedProgress >= 0;
 
+            const day = getLoadedDay();
             const segments: any[] = [];
             
             if (!skipHeaders) {
@@ -590,17 +596,7 @@ export default function DailyReadingsScreen({ onBack }: { onBack: () => void }) 
                             saveReadingChunkProgress(id, chunkIndex);
                         }
                     },
-                    onEnd: () => {
-                        if (isLast) {
-                            setCompletedItems(prev => {
-                                if (prev.includes(id)) return prev;
-                                const updated = [...prev, id];
-                                const dateKey = `${currentDate.getFullYear()}-${String(currentDate.getMonth() + 1).padStart(2, '0')}-${String(currentDate.getDate()).padStart(2, '0')}`;
-                                localStorage.setItem(`dailyReadings_completed_${dateKey}`, JSON.stringify(updated));
-                                return updated;
-                            });
-                        }
-                    }
+                    onEnd: isLast ? () => markReadingsRead(day, [id]) : undefined
                 });
             });
 
@@ -665,8 +661,9 @@ export default function DailyReadingsScreen({ onBack }: { onBack: () => void }) 
         }
 
         const readingsToPlay = data?.readings;
-        if (!readingsToPlay || readingsToPlay.length === 0) return;
+        if (!readingsToPlay?.some(({ text }) => hasWords(text))) return;
 
+        const day = getLoadedDay();
         const segments: any[] = [];
 
         let titleFallback = '';
@@ -676,9 +673,8 @@ export default function DailyReadingsScreen({ onBack }: { onBack: () => void }) 
             titleFallback = vaticanData.readings[0].title;
         }
 
-        const allReadingIds = readingsToPlay.map((_, i) => `usccb-${i}`);
-        const allIds = reflection ? [...allReadingIds, 'reflection'] : allReadingIds;
-        const isAllComplete = allIds.length > 0 && allIds.every(id => completedItems.includes(id));
+        const allIds = getPlayableIds();
+        const isAllComplete = allIds.every(id => completedItems.includes(id));
 
         // Skip day intro if we are resuming any reading
         let skipDayIntro = false;
@@ -709,6 +705,7 @@ export default function DailyReadingsScreen({ onBack }: { onBack: () => void }) 
 
         readingsToPlay.forEach((reading, index) => {
             const id = `usccb-${index}`;
+            if (!hasWords(reading.text)) return;
             if (!isAllComplete && completedItems.includes(id)) return; // Skip if already completed unless replaying
             
             const savedProgress = getReadingChunkProgress(id);
@@ -751,17 +748,7 @@ export default function DailyReadingsScreen({ onBack }: { onBack: () => void }) 
                             saveReadingChunkProgress(id, cIndex);
                         }
                     },
-                    onEnd: () => {
-                        if (isLast) {
-                            setCompletedItems(prev => {
-                                if (prev.includes(id)) return prev;
-                                const updated = [...prev, id];
-                                const dateKey = `${currentDate.getFullYear()}-${String(currentDate.getMonth() + 1).padStart(2, '0')}-${String(currentDate.getDate()).padStart(2, '0')}`;
-                                localStorage.setItem(`dailyReadings_completed_${dateKey}`, JSON.stringify(updated));
-                                return updated;
-                            });
-                        }
-                    }
+                    onEnd: isLast ? () => markReadingsRead(day, [id]) : undefined
                 });
             });
         });
@@ -808,24 +795,15 @@ export default function DailyReadingsScreen({ onBack }: { onBack: () => void }) 
                             saveReadingChunkProgress(id, cIndex);
                         }
                     },
-                    onEnd: () => {
-                        if (isLast) {
-                            setCompletedItems(prev => {
-                                if (prev.includes(id)) return prev;
-                                const updated = [...prev, id];
-                                const dateKey = `${currentDate.getFullYear()}-${String(currentDate.getMonth() + 1).padStart(2, '0')}-${String(currentDate.getDate()).padStart(2, '0')}`;
-                                localStorage.setItem(`dailyReadings_completed_${dateKey}`, JSON.stringify(updated));
-                                return updated;
-                            });
-                        }
-                    }
+                    onEnd: isLast ? () => markReadingsRead(day, [id]) : undefined
                 });
             });
         }
 
         if (segments.length === 0) return;
 
-        segments.push({
+        // The blessing says that the reading is complete
+        if (!isSomethingMissing) segments.push({
             text: blessingText,
             gender: 'female' as const,
             postPause: 1000,
@@ -894,6 +872,20 @@ export default function DailyReadingsScreen({ onBack }: { onBack: () => void }) 
     const htmlDateStr = `${yyyy}-${mm}-${dd}`;
 
     const readingsToRender = data?.readings;
+    const isSomethingMissing = !readingsToRender?.length || readingsToRender.some(({ text }) => !hasWords(text));
+
+    /** What can be read aloud. A text that was not loaded is not among it. */
+    const getPlayableIds = () => [
+        ...(readingsToRender ?? []).flatMap(({ text }, i) => (hasWords(text) ? [`usccb-${i}`] : [])),
+        ...(reflection ? ['reflection'] : []),
+    ];
+    const hasReadingsToPlay = !loading && !hasFailed && getPlayableIds().some((id) => id !== 'reflection');
+    const missingReadings = language === 'es'
+        ? 'Las lecturas no se pudieron cargar. Revisa tu conexión, o léelas en tu propia Biblia.'
+        : 'The readings could not be loaded. Check your connection, or read them in your own Bible.';
+    const missingReading = language === 'es'
+        ? 'Este texto no se pudo cargar. También puedes leerlo en tu propia Biblia.'
+        : 'This text could not be loaded. You can also read it in your own Bible.';
 
     return (
         <div className="readings-screen-wrapper">
@@ -1008,8 +1000,7 @@ export default function DailyReadingsScreen({ onBack }: { onBack: () => void }) 
 
                     <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '0' }}>
                         {(() => {
-                            const allReadingIds = readingsToRender ? readingsToRender.map((_, i) => `usccb-${i}`) : [];
-                            const allIds = reflection ? [...allReadingIds, 'reflection'] : allReadingIds;
+                            const allIds = getPlayableIds();
                             const isAllComplete = allIds.length > 0 && allIds.every(id => completedItems.includes(id));
 
                             return (
@@ -1017,8 +1008,8 @@ export default function DailyReadingsScreen({ onBack }: { onBack: () => void }) 
                                     className="play-all-btn-large"
                                     onClick={handlePlayAll}
                                     aria-label={isPlaying && currentlyPlayingId === 'all' ? (language === 'es' ? 'Detener todo' : 'Stop All') : (isAllComplete ? (language === 'es' ? 'Repetir todo' : 'Replay All') : (language === 'es' ? 'Reproducir todo' : 'Play All'))}
-                                    disabled={loading || error !== null || (!readingsToRender?.length)}
-                                    style={{ opacity: (loading || error || (!readingsToRender?.length)) ? 0.3 : 1, width: '3.5rem', height: '3.5rem' }}
+                                    disabled={!hasReadingsToPlay}
+                                    style={{ opacity: hasReadingsToPlay ? 1 : 0.3, width: '3.5rem', height: '3.5rem' }}
                                 >
                                     {isPlaying && currentlyPlayingId === 'all' ? (
                                         <Square size={20} fill="currentColor" />
@@ -1037,23 +1028,28 @@ export default function DailyReadingsScreen({ onBack }: { onBack: () => void }) 
                     {loading && (
                         <div className="loading-container">
                             <div className="loading-spinner"></div>
-                            <div className="loading-text">Loading...</div>
+                            <div className="loading-text">{language === 'es' ? 'Cargando...' : 'Loading...'}</div>
                         </div>
                     )}
 
-                    {error && <div className="error-msg">{error}</div>}
-
-                    {!loading && !error && readingsToRender?.length === 0 && (
-                        <div style={{ textAlign: 'center', opacity: 0.6, marginTop: '2rem' }}>
-                            <p>No readings found for this date.</p>
-                        </div>
+                    {!loading && (hasFailed || !readingsToRender?.length) && (
+                        <MissingText message={missingReadings} onRetry={() => fetchReadings(currentDate)} />
                     )}
 
-                    {!loading && !error && readingsToRender && readingsToRender.map((reading, index) => {
+                    {!loading && !hasFailed && readingsToRender && readingsToRender.map((reading, index) => {
                         const readingId = `usccb-${index}`;
                         const isActive = activeChapterId === readingId;
                         const isExpanded = expandedSections[readingId];
                         const isCompleted = completedItems.includes(readingId);
+
+                        if (!hasWords(reading.text)) return (
+                            <MissingText
+                                key={index}
+                                name={[normalizeReadingTitle(reading.title), reading.citation && formatCitation(reading.citation, language)].filter(Boolean).join(' · ')}
+                                message={missingReading}
+                                onRetry={() => fetchReadings(currentDate)}
+                            />
+                        );
 
                         return (
                             <section key={index} className="reading-section-sacred fade-in">
@@ -1145,7 +1141,7 @@ export default function DailyReadingsScreen({ onBack }: { onBack: () => void }) 
                     })}
 
                     {/* Reflection Appended to the end */}
-                    {!loading && !error && reflection && (
+                    {!loading && !hasFailed && reflection && (
                         <section className="reading-section-sacred fade-in">
                             <div className="section-header-sacred">
                                 <h2 className="section-title-sacred">{reflection.title}</h2>
@@ -1229,7 +1225,7 @@ export default function DailyReadingsScreen({ onBack }: { onBack: () => void }) 
                     )}
 
                     {/* Mark All Complete Button */}
-                    {!loading && !error && readingsToRender && readingsToRender.length > 0 && (() => {
+                    {!loading && !hasFailed && readingsToRender && readingsToRender.length > 0 && (() => {
                         const allIds = [
                             ...readingsToRender.map((_, i) => `usccb-${i}`),
                             ...(reflection ? ['reflection'] : [])
@@ -1239,7 +1235,7 @@ export default function DailyReadingsScreen({ onBack }: { onBack: () => void }) 
                             <div className="mark-all-complete-row">
                                 <button
                                     className="mark-all-complete-btn"
-                                    onClick={!allDone ? markAllComplete : undefined}
+                                    onClick={allDone ? undefined : isSomethingMissing ? () => setIsAskingToMark(true) : markAllComplete}
                                     disabled={allDone}
                                     aria-label={allDone
                                         ? (language === 'es' ? 'Completado' : 'Completed')
@@ -1255,7 +1251,7 @@ export default function DailyReadingsScreen({ onBack }: { onBack: () => void }) 
                     })()}
 
                     {/* Footer Source and Settings */}
-                    {!loading && !error && readingsToRender && readingsToRender.length > 0 && (
+                    {!loading && !hasFailed && readingsToRender && readingsToRender.length > 0 && (
                         <>
                             <div className="flourish-container">
                                 <div className="flourish-line" style={{ backgroundColor: liturgicalColor }}></div>
@@ -1308,6 +1304,8 @@ export default function DailyReadingsScreen({ onBack }: { onBack: () => void }) 
                         </>
                     )}
                 </main>
+
+                <MarkByHand isOpen={isAskingToMark} onMark={markAllComplete} onClose={() => setIsAskingToMark(false)} />
 
                 <AITopicSelectionModal
                     isOpen={isAITopicModalOpen}

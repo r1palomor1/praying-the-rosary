@@ -1,0 +1,51 @@
+/* All 365 days of the Bible were read. Shown on Home and in Bible in a Year. */
+.bible-year {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: var(--space-5);
+    border: 1px solid rgba(212, 175, 55, 0.4);
+    border-radius: var(--corner-medium);
+    background: linear-gradient(135deg, rgba(212, 175, 55, 0.15) 0%, rgba(212, 175, 55, 0.05) 100%);
+    text-align: center;
+}
+
+.bible-year .bible-year-trophy {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 48px;
+    height: 48px;
+    margin-bottom: var(--space-3);
+    border-radius: 50%;
+    background: rgba(212, 175, 55, 0.2);
+    color: var(--accent-text);
+}
+
+.bible-year .bible-year-title {
+    margin: 0 0 var(--space-2);
+    font-family: var(--font-heading);
+    font-size: 1.25rem;
+    color: var(--accent-text);
+}
+
+.bible-year .bible-year-text {
+    max-width: 32rem;
+    margin: 0 0 var(--space-4);
+    font-family: var(--font-body);
+    font-size: 1.0625rem;
+    line-height: 1.4;
+    color: var(--text);
+}
+
+.bible-year .bible-year-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--space-3);
+    width: 100%;
+}
+
+.bible-year .bible-year-actions .ui-button {
+    flex: 1 1 12rem;
+}

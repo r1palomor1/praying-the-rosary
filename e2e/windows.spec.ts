@@ -1,5 +1,5 @@
 /** Phase 6.1: every window behaves the same, because all of them are the same Dialog or Sheet. */
-import type { Locator, Page } from '@playwright/test';
+import type { BrowserContext, Locator, Page } from '@playwright/test';
 import { expect, heavyUser, openOptions, progressAt, settingsWindow, startWithData, test } from './app';
 
 const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name, exact: true }).first();
@@ -12,7 +12,10 @@ const fromSettings = (...names: RegExp[]) => async (page: Page) => {
 };
 const DATA = /^(Data Management|Gestión de Datos)/;
 
-interface Opened { address: string; open: (page: Page) => Promise<unknown>; staysOpen?: boolean; /** Asks the storage or the internet first, and says so meanwhile. */ looksFirst?: boolean; data?: Record<string, string> }
+interface Opened { address: string; open: (page: Page) => Promise<unknown>; staysOpen?: boolean; /** Asks the storage or the internet first, and says so meanwhile. */ looksFirst?: boolean; data?: Record<string, string>; prepare?: (context: BrowserContext) => Promise<unknown> }
+const YEAR_READ = { bible_start_date: '2025-11-01', bible_completed_days: JSON.stringify(Array.from({ length: 365 }, (_, index) => index + 1)) };
+const beginAgain = (page: Page) => button(page, /^(Begin a new journey|Comenzar un nuevo camino)$/).click();
+
 const WINDOWS: Record<string, Opened> = {
     Settings: { address: 'home', open: fromSettings() },
     'text size': { address: 'home', open: fromSettings(/^(Text Size|Tamaño)/) },
@@ -36,6 +39,13 @@ const WINDOWS: Record<string, Opened> = {
     'AI topics': { address: 'daily-readings', looksFirst: true, open: (page) => button(page, /^(Ask AI Companion|Preguntar al Compañero IA)$/).click() },
     'Sacred progress': { address: 'sacred-prayers', open: (page) => button(page, /^(Progress|Progreso)$/).click() },
     'Bible progress': { address: 'bible-in-year', open: (page) => button(page, /^(View Progress|Ver progreso)$/).click() },
+    'a new Bible journey, on Home': { address: 'prayer-selection', data: YEAR_READ, open: beginAgain },
+    'a new Bible journey, in the Bible': { address: 'bible-in-year', data: YEAR_READ, open: beginAgain },
+    'a Bible day marked by hand': {
+        address: 'bible-in-year',
+        prepare: (context) => context.route(/\/api\/bible/, (route) => route.abort()),
+        open: (page) => button(page, /^(Mark as Complete|Marcar como Completado)$/).click(),
+    },
 };
 
 interface Frame { window: string | null; top: number; frameScrolled: number; bodyScrolled: number; pageTop: number; pageWidth: number; words: string }
@@ -58,11 +68,12 @@ const writeDownEachFrame = (page: Page) => page.evaluate(() => {
     requestAnimationFrame(note);
 });
 
-const start = async (page: Page, { address, open }: Opened, data: Record<string, string> = {}, reducedMotion: 'reduce' | 'no-preference' = 'reduce') => {
+const start = async (page: Page, { address, open, data: needed, prepare }: Opened, data: Record<string, string> = {}, reducedMotion: 'reduce' | 'no-preference' = 'reduce') => {
     await startWithData(page.context(), {
-        ...heavyUser, ...progressAt(12), ...data,
+        ...heavyUser, ...progressAt(12), ...needed, ...data,
         rosary_prayer_progress_sacred_prayers: JSON.stringify({ mysteryType: 'sacred_prayers', currentStepIndex: 3, date: '2026-12-23', language: 'en' }),
     });
+    await prepare?.(page.context());
     await page.emulateMedia({ reducedMotion });
     await page.goto(`/#/${address}`);
     await expect(page.locator('.loading-screen')).toHaveCount(0);

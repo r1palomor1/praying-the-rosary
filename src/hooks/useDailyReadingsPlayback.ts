@@ -3,6 +3,8 @@ import { useApp } from '../context/AppContext';
 import { useDataVersion } from '../data-safety/dataEvents';
 import type { Language } from '../types';
 import { getDailyReadingChunks } from '../utils/bibleParser';
+import { hasWords } from '../utils/bibleReadings';
+import { READINGS_CHANGED_EVENT, markReadingsRead, type LoadedDay } from '../utils/dailyReadingsHistory';
 import { fetchJson } from '../utils/fetchJson';
 import { getLiturgicalColorHex } from '../utils/liturgicalCalendar';
 import { useLiturgicalDay } from './useLiturgicalDay';
@@ -81,11 +83,13 @@ interface ReadingsOfDay {
 const NO_READINGS: Reading[] = [];
 const TIME_LIMIT_MS = 20_000;
 
+const isAllThere = (readings: Reading[]) => readings.every(({ text }) => hasWords(text));
+
 /** `date` is YYYY-MM-DD. Fails when there are no readings. */
 async function loadReadingsOfDay(api: string, date: string, language: Language): Promise<ReadingsOfDay> {
     const [year, month, day] = date.split('-');
     const { title = '', readings } = await fetchJson<{ title?: string; readings?: Reading[] }>(`${api}/readings?date=${month}${day}${year.slice(-2)}&lang=${language}`, TIME_LIMIT_MS);
-    if (!readings?.length) throw new Error('There are no readings for this day');
+    if (!readings?.some(({ text }) => hasWords(text))) throw new Error('There are no readings for this day');
     try {
         const { reflection } = await fetchJson<{ reflection: DailyReflection | null }>(`${api}/vatican-reflection?date=${date}&lang=${language}`, TIME_LIMIT_MS);
         return { title, readings, reflection: reflection ?? null, isReflectionMissing: false };
@@ -165,11 +169,11 @@ export function useDailyReadingsPlayback(
         }
 
         const handleReadingComplete = (e: Event) => {
-            const id = (e as CustomEvent).detail.id as string;
-            setCompletedIds(prev => prev.includes(id) ? prev : [...prev, id]);
+            const { date, completed } = (e as CustomEvent).detail;
+            if (date === dateString) setCompletedIds(completed);
         };
-        window.addEventListener('dailyReading:readingComplete', handleReadingComplete);
-        return () => window.removeEventListener('dailyReading:readingComplete', handleReadingComplete);
+        window.addEventListener(READINGS_CHANGED_EVENT, handleReadingComplete);
+        return () => window.removeEventListener(READINGS_CHANGED_EVENT, handleReadingComplete);
     }, [dateString, storedVersion]);
 
     // The text itself. Home shows how far a day is once it was begun, and that takes the text; otherwise it waits for a tap.
@@ -177,7 +181,7 @@ export function useDailyReadingsPlayback(
     const { text, isLoading, getText, stopLoading } = useTextOnDemand(
         `readings|${dateString}|${language}`,
         () => loadReadingsOfDay(`${API_BASE}/api`, dateString, language),
-        (loaded) => !loaded.isReflectionMissing,
+        (loaded) => !loaded.isReflectionMissing && isAllThere(loaded.readings),
         isStarted,
     );
     const readings = text?.readings ?? NO_READINGS;
@@ -223,7 +227,7 @@ export function useDailyReadingsPlayback(
         window.dispatchEvent(new CustomEvent('dailyReading:playState', { detail: { playing: true } }));
 
         // Check if all readings are already complete
-        const allReadingIds = readings.map((_, i) => `usccb-${i}`);
+        const allReadingIds = readings.flatMap(({ text }, i) => (hasWords(text) ? [`usccb-${i}`] : []));
         const allIds = reflection ? [...allReadingIds, 'reflection'] : allReadingIds;
         const allComplete = allIds.length > 0 && allIds.every(id => completedIds.includes(id));
 
@@ -234,6 +238,7 @@ export function useDailyReadingsPlayback(
         isPlayingRef.current = true;
         setIsPlaying(true);
 
+        const day: LoadedDay = { date: dateString, readingIds: readings.map((_, i) => `usccb-${i}`), hasReflection: reflection !== null };
         const segments: any[] = [];
 
         // Determine if we should skip intro (if we are resuming any reading)
@@ -267,6 +272,7 @@ export function useDailyReadingsPlayback(
         // Add readings (skip completed unless we are replaying all)
         readings.forEach((reading, readingIndex) => {
             const id = `usccb-${readingIndex}`;
+            if (!hasWords(reading.text)) return; // It was not loaded
             if (!allComplete && completedIds.includes(id)) return; // Skip if already completed
 
             const normTitle = normalizeReadingTitle(reading.title);
@@ -311,17 +317,7 @@ export function useDailyReadingsPlayback(
                             saveReadingChunkProgress(id, chunkIndex);
                         }
                     },
-                    onComplete: isLast ? () => {
-                        const saved = localStorage.getItem(`dailyReadings_completed_${dateString}`);
-                        const prev = saved ? JSON.parse(saved) : [];
-                        if (prev.includes(id)) return;
-                        const updated = [...prev, id];
-                        localStorage.setItem(`dailyReadings_completed_${dateString}`, JSON.stringify(updated));
-                        setCompletedIds(updated);
-
-                        // Notify DailyReadingsScreen to show checkmark
-                        window.dispatchEvent(new CustomEvent('dailyReading:readingComplete', { detail: { id } }));
-                    } : undefined
+                    onComplete: isLast ? () => markReadingsRead(day, [id]) : undefined
                 });
             });
         });
@@ -372,24 +368,14 @@ export function useDailyReadingsPlayback(
                                 saveReadingChunkProgress(id, chunkIndex);
                             }
                         },
-                        onComplete: isLast ? () => {
-                            const saved = localStorage.getItem(`dailyReadings_completed_${dateString}`);
-                            const prev = saved ? JSON.parse(saved) : [];
-                            if (prev.includes(id)) return;
-                            const updated = [...prev, id];
-                            localStorage.setItem(`dailyReadings_completed_${dateString}`, JSON.stringify(updated));
-                            setCompletedIds(updated);
-
-                            // Notify DailyReadingsScreen to show checkmark
-                            window.dispatchEvent(new CustomEvent('dailyReading:readingComplete', { detail: { id } }));
-                        } : undefined
+                        onComplete: isLast ? () => markReadingsRead(day, [id]) : undefined
                     });
                 });
             }
         }
 
-        // Add blessing
-        segments.push({
+        // The blessing says that the reading is complete
+        if (isAllThere(readings)) segments.push({
             text: blessingText,
             pause: 1000,
             subtitle: blessingText,
@@ -516,6 +502,8 @@ export function useDailyReadingsPlayback(
     let progressPercentage = totalChunksCount > 0 ? (completedChunksCount / totalChunksCount) * 100 : 0;
     if (isComplete) {
         progressPercentage = 100;
+    } else if (!isAllThere(readings)) {
+        progressPercentage = Math.min(progressPercentage, 99);
     }
 
     return {

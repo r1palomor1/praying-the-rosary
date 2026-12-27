@@ -118,10 +118,10 @@ test.describe('Back closes a window, and the screen under it stays', () => {
         await expect(page.getByRole('heading', { name: 'Stats Overview' })).toBeVisible();
         await page.goBack();
         await expect(page.getByRole('heading', { name: 'Stats Overview' })).toHaveCount(0);
-        await page.getByRole('button', { name: 'RENEW JOURNEY' }).first().click();
-        await expect(page.getByText('Renew Your Journey?')).toBeVisible();
+        await button(page, 'Begin a new journey').click();
+        await expect(page.getByRole('heading', { name: 'Begin a new journey?' })).toBeVisible();
         await page.goBack();
-        await expect(page.getByText('Renew Your Journey?')).toHaveCount(0);
+        await expect(page.getByRole('heading', { name: 'Begin a new journey?' })).toHaveCount(0);
         await expect(page).toHaveURL(at('bible-in-year'));
         expect(await stored(page, 'bible_completed_days')).toHaveLength(365);
     });

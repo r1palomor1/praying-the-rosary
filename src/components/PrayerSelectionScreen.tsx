@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useMemo } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Settings as SettingsIcon, ChevronRight, Loader2, Square, Sparkles } from 'lucide-react'; // Added Square
 
 import { Icon } from './ui/Icon';
@@ -8,6 +8,7 @@ import { useBackupReminder } from '../services/backupReminder';
 import { BackupDot } from './settings/BackupReminder';
 import { SettingsModalV2 as SettingsModal } from './settings/SettingsModalV2';
 import { AIModal } from './AIModal';
+import { BibleYearCelebration } from './BibleYearCelebration';
 import { getVersionInfo, type VersionInfo } from '../utils/version';
 import { LiturgicalCard } from './LiturgicalCard';
 import { getLiturgicalColorHex } from '../utils/liturgicalCalendar';
@@ -33,6 +34,8 @@ interface PrayerSelectionScreenProps {
     onSelectSacredPrayers: () => void;
     onSelectDailyReadings: () => void;
     onSelectBibleInYear?: () => void;
+    /** After the whole year: the Bible at its last day. */
+    onKeepReadingBible?: () => void;
     onSelectInspirationAI: () => void;
     onStartSacredWithContinuous?: () => void;
     /** Given when a new version is ready. Resolves to false if it could not start. */
@@ -41,7 +44,7 @@ interface PrayerSelectionScreenProps {
 
 const useQuickPlay = isSharedPlayer ? useRosaryQuickPlay : useRosaryQuickPlayV1;
 
-export function PrayerSelectionScreen({ onSelectRosary, onStartRosaryWithContinuous, onSelectSacredPrayers, onStartSacredWithContinuous, onSelectDailyReadings, onSelectBibleInYear, onSelectInspirationAI, onUpdate }: PrayerSelectionScreenProps) {
+export function PrayerSelectionScreen({ onSelectRosary, onStartRosaryWithContinuous, onSelectSacredPrayers, onStartSacredWithContinuous, onSelectDailyReadings, onSelectBibleInYear, onKeepReadingBible, onSelectInspirationAI, onUpdate }: PrayerSelectionScreenProps) {
     const { language, currentMysterySet } = useApp();
     const { aiEnabled } = useAI();
     const { showToast } = useToast();
@@ -55,12 +58,7 @@ export function PrayerSelectionScreen({ onSelectRosary, onStartRosaryWithContinu
     const [isReminderEnabled, setIsReminderEnabled] = useState(false);
 
     // Bible Progress
-    const { missedDays, expectedDay, isDayComplete, bibleStartDate } = useBibleProgress();
-
-    // Determine which Bible day to play (same logic as BibleInYearScreen)
-    const bibleDayToPlay = useMemo(() => {
-        return missedDays.length > 0 ? missedDays[0] : expectedDay;
-    }, [missedDays, expectedDay]);
+    const { missedDays, planDay, isYearComplete, isDayComplete, bibleStartDate } = useBibleProgress();
 
     // Rosary quick play from church icon
     const rosaryPlayback = useQuickPlay(currentMysterySet, language);
@@ -79,7 +77,7 @@ export function PrayerSelectionScreen({ onSelectRosary, onStartRosaryWithContinu
     });
 
     // Bible in Year quick play
-    const biblePlayback = useBiblePlayback(bibleDayToPlay, {
+    const biblePlayback = useBiblePlayback(planDay, {
         onComplete: () => {
             setIsBibleQuickPlayActive(false);
         }
@@ -292,8 +290,10 @@ export function PrayerSelectionScreen({ onSelectRosary, onStartRosaryWithContinu
             biblePlayback.stop();
         } else {
             const result = await biblePlayback.play();
-            if (result === 'started') setIsBibleQuickPlayActive(true);
+            if (result === 'started' || result === 'partly') setIsBibleQuickPlayActive(true);
             if (result === 'failed') showLoadingFailed();
+            if (result === 'partly') showToast(t.biblePartly, 'info', 8000);
+            if (result === 'nothing-left') showToast(t.bibleNothingLeft, 'info', 8000);
         }
     };
 
@@ -323,6 +323,9 @@ export function PrayerSelectionScreen({ onSelectRosary, onStartRosaryWithContinu
             dailyReadingsSubtitle: 'The living word of God',
             bibleInAYear: 'Bible in a Year',
             bibleInAYearSubtitle: 'Day {day} of 365',
+            bibleYearRead: 'All 365 days read',
+            biblePartly: 'Some of the text could not be loaded. The rest is read aloud, and the day stays open until you mark it in the Bible.',
+            bibleNothingLeft: 'You have read everything that could be loaded. Open the Bible to mark the day as complete.',
             inspirationAI: 'Inspiration AI',
             inspirationAISubtitle: 'Generate reflections of faith',
             settings: 'Settings',
@@ -343,6 +346,9 @@ export function PrayerSelectionScreen({ onSelectRosary, onStartRosaryWithContinu
             dailyReadingsSubtitle: 'La palabra viva de Dios',
             bibleInAYear: 'Biblia en un Año',
             bibleInAYearSubtitle: 'Día {day} de 365',
+            bibleYearRead: 'Los 365 días leídos',
+            biblePartly: 'Una parte del texto no se pudo cargar. Se lee el resto, y el día queda pendiente hasta que lo marques en la Biblia.',
+            bibleNothingLeft: 'Ya leíste todo lo que se pudo cargar. Abre la Biblia para marcar el día como completado.',
             inspirationAI: 'IA de Inspiración',
             inspirationAISubtitle: 'Genera reflexiones de fe',
             settings: 'Ajustes',
@@ -356,7 +362,7 @@ export function PrayerSelectionScreen({ onSelectRosary, onStartRosaryWithContinu
     }[language];
 
     return (
-        <div className="selection-container fade-in" style={{ position: 'relative' }}>
+        <div className={`selection-container fade-in ${isYearComplete ? 'selection-container-long' : ''}`} style={{ position: 'relative' }}>
             <SettingsModal
                 isOpen={showSettings}
                 onClose={() => setShowSettings(false)}
@@ -568,14 +574,12 @@ export function PrayerSelectionScreen({ onSelectRosary, onStartRosaryWithContinu
                     <div className="divider-line divider-line-left"></div>
                     <button
                         onClick={handleBibleQuickPlay}
-                        disabled={!biblePlayback.hasText}
                         className="church-icon-button"
                         style={{
                             background: 'none',
                             border: 'none',
                             padding: 0,
-                            cursor: biblePlayback.hasText ? 'pointer' : 'not-allowed',
-                            opacity: biblePlayback.hasText ? 1 : 0.3,
+                            cursor: 'pointer',
                             display: 'flex',
                             alignItems: 'center',
                             justifyContent: 'center'
@@ -620,7 +624,7 @@ export function PrayerSelectionScreen({ onSelectRosary, onStartRosaryWithContinu
                             <h2 className="card-title">{t.bibleInAYear.toUpperCase()}</h2>
 
                             {/* Percentage / Flag (Only show if not complete and progress > 0) */}
-                            {(!isDayComplete(bibleDayToPlay) && biblePlayback.progressPercentage > 0) && (
+                            {(!isDayComplete(planDay) && biblePlayback.progressPercentage > 0) && (
                                 <div style={{
                                     display: 'flex',
                                     alignItems: 'center',
@@ -646,7 +650,7 @@ export function PrayerSelectionScreen({ onSelectRosary, onStartRosaryWithContinu
                             borderRadius: '1px',
                             overflow: 'hidden'
                         }}>
-                            {!isDayComplete(bibleDayToPlay) && (
+                            {!isDayComplete(planDay) && (
                                 <div style={{
                                     height: '100%',
                                     width: `${biblePlayback.progressPercentage}%`,
@@ -666,6 +670,7 @@ export function PrayerSelectionScreen({ onSelectRosary, onStartRosaryWithContinu
                             {((isBibleQuickPlayActive || biblePlayback.isPlaying) && biblePlayback.currentSubtitle)
                                 ? biblePlayback.currentSubtitle
                                 : (() => {
+                                    if (isYearComplete) return t.bibleYearRead;
                                     if (!bibleStartDate) return t.bibleInAYearSubtitle.replace('{day}', '1');
 
                                     if (missedDays.length > 0) {
@@ -678,25 +683,27 @@ export function PrayerSelectionScreen({ onSelectRosary, onStartRosaryWithContinu
                                         }
                                     }
 
-                                    if (isDayComplete(expectedDay)) {
+                                    if (isDayComplete(planDay)) {
                                         // Primary message is 'Devotion fulfilled', with occasional 'Journey continues tomorrow' every 3rd day
-                                        if (expectedDay % 3 === 0) {
+                                        if (planDay % 3 === 0) {
                                             return language === 'es'
-                                                ? `Día ${expectedDay} • El camino continúa mañana`
-                                                : `Day ${expectedDay} • Journey continues tomorrow`;
+                                                ? `Día ${planDay} • El camino continúa mañana`
+                                                : `Day ${planDay} • Journey continues tomorrow`;
                                         } else {
                                             return language === 'es'
-                                                ? `Día ${expectedDay} • Devoción cumplida`
-                                                : `Day ${expectedDay} • Devotion fulfilled`;
+                                                ? `Día ${planDay} • Devoción cumplida`
+                                                : `Day ${planDay} • Devotion fulfilled`;
                                         }
                                     }
 
-                                    return t.bibleInAYearSubtitle.replace('{day}', expectedDay.toString());
+                                    return t.bibleInAYearSubtitle.replace('{day}', planDay.toString());
                                 })()}
                         </p>
                     </div>
                     <ChevronRight className="card-chevron" size={24} />
                 </button>
+
+                {isYearComplete && <BibleYearCelebration onKeepReading={() => onKeepReadingBible?.()} />}
 
                 {/* Divider with clickable church icon for quick play */}
                 <div className="decorative-divider">
@@ -1018,8 +1025,7 @@ export function PrayerSelectionScreen({ onSelectRosary, onStartRosaryWithContinu
 
             {/* Church Icon Hint */}
             {showChurchHint && (
-                <div style={{
-                    position: 'fixed',
+                <div className="church-hint" style={{
                     bottom: 'calc(0.5rem + var(--safe-bottom))',
                     right: '1rem',
                     fontSize: '0.7rem',

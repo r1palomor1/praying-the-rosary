@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import {
     Settings,
     Calendar,
@@ -9,74 +9,67 @@ import {
     Info,
     Flag,
     RotateCcw,
-    Trophy,
     Sparkles
 } from 'lucide-react';
 import { Icon } from './ui/Icon';
 import { useApp } from '../context/AppContext';
 import { speakerFor } from '../audio/audioOwner';
-import { useBibleProgress, archiveAndRestartBible } from '../hooks/useBibleProgress';
+import { useBibleProgress } from '../hooks/useBibleProgress';
 import { killBiblePlayback, getBiblePlaying, getBiblePlayingId, getBibleActiveChapterId, getBibleActiveChapterTitle, getBibleActiveChunkIndex } from '../hooks/useBiblePlayback';
 import biblePlan from '../data/bibleInYearPlan.json';
-import { parseBibleChapters, chunkBibleText, getChapterChunks, type Reading, type Chapter } from '../utils/bibleParser';
+import { chunkBibleText, getChapterChunks, type Chapter } from '../utils/bibleParser';
+import { chaptersOf, isWhole, loadBibleDay, loadBibleReading, nameOfReading, partsOf, progressOfDay, type BibleDay, type BibleReading } from '../utils/bibleReadings';
 import { BibleProgressModal } from './BibleProgressModal';
 import { SettingsModalV2 as SettingsModal } from './settings/SettingsModalV2';
 import { useAI } from '../context/AIContext';
 import { AIModal } from './AIModal';
-import { ConfirmModal } from './ConfirmModal';
+import { BibleYearCelebration } from './BibleYearCelebration';
+import { MarkByHand } from './shared/MarkByHand';
+import { MissingText } from './shared/MissingText';
 import { AITopicSelectionModal, type TopicOption } from './AITopicSelectionModal';
 import { formatCitation } from '../utils/textSanitizer';
 import './BibleInYearScreen.css';
 import { useScreenOn } from '../utils/wakeLock';
 
-interface BibleDay {
-    day: number;
-    period: string;
-    first_reading: string;
-    second_reading: string | null;
-    psalm_proverbs: string;
-}
-
-// Interface Reading imported from bibleParser
+const API = `${import.meta.env.DEV ? 'https://praying-the-rosary.vercel.app' : ''}/api`;
+const NO_READINGS: BibleReading[] = [];
 
 interface Props {
     onBack: () => void;
+    /** The year is finished, and "Keep reading" was already tapped on Home. */
+    keepsReading?: boolean;
 }
 
 /** What is read here goes on when the screen is left. When something else begins to speak, it stops. */
 const speaker = speakerFor('bible', killBiblePlayback);
 
-export default function BibleInYearScreen({ onBack }: Props) {
+export default function BibleInYearScreen({ onBack, keepsReading = false }: Props) {
     const { language } = useApp();
 
     const {
         markDayComplete,
+        completeDayIfRead,
         isDayComplete,
         missedDays,
-        expectedDay,
+        planDay,
+        isYearComplete,
         bibleStartDate,
         markChapterComplete,
         isChapterComplete,
         completedChapters,
-        completedDays,
         getChapterChunkProgress,
         saveChapterChunkProgress
     } = useBibleProgress();
 
-    const [currentDay, setCurrentDay] = useState(() => {
-        if (!bibleStartDate) return 1;
-        if (missedDays.length > 0) return missedDays[0];
+    const [currentDay, setCurrentDay] = useState(planDay);
+    const [isCelebrationClosed, setIsCelebrationClosed] = useState(keepsReading);
 
-        // If there are no missed days from previous dates,
-        // we should look at the current expected day.
-        // Even if they have already completed it today, showing the most recent completed
-        // active day is the best user experience.
-        return expectedDay > 0 ? expectedDay : 1;
-    });
-
-    const [readings, setReadings] = useState<Reading[]>([]);
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState<string | null>(null);
+    // Kept with the day they belong to: an answer that comes late must not stand under another day
+    const [loaded, setLoaded] = useState<{ day: number; language: string; readings: BibleReading[] } | null>(null);
+    const isLoaded = loaded?.day === currentDay && loaded.language === language;
+    const readings = isLoaded ? loaded.readings : NO_READINGS;
+    const [reloading, setReloading] = useState<string | null>(null);
+    const [isAskingToMark, setIsAskingToMark] = useState(false);
     const [isPlaying, setIsPlaying] = useState(() => getBiblePlaying());
     const [currentlyPlayingId, setCurrentlyPlayingId] = useState(() => getBiblePlayingId());
     const [activeChapterId, setActiveChapterId] = useState(() => getBibleActiveChapterId());
@@ -123,7 +116,6 @@ export default function BibleInYearScreen({ onBack }: Props) {
     const [showSettings, setShowSettings] = useState(false);
     const [showProgressModal, setShowProgressModal] = useState(false);
     const [showSourceInfo, setShowSourceInfo] = useState(false);
-    const [showRenewModal, setShowRenewModal] = useState(false);
 
     // AI Companion State
     const { aiEnabled } = useAI();
@@ -161,9 +153,10 @@ export default function BibleInYearScreen({ onBack }: Props) {
         const options: TopicOption[] = [];
 
         readings.forEach((reading, rIdx) => {
-            const chapters = parseBibleChapters(reading);
+            const chapters = chaptersOf(reading);
+            if (chapters.length === 0) return;
 
-            if (rIdx > 0) {
+            if (options.length > 0) {
                 options.push({
                     id: `div-reading-${rIdx}`,
                     type: 'divider',
@@ -232,78 +225,25 @@ export default function BibleInYearScreen({ onBack }: Props) {
         return options;
     };
 
-    // Auto-mark day complete if all chapters are done
+    // The day is complete once all of it was loaded and read
     useEffect(() => {
-        if (!readings || readings.length === 0) return;
-        if (isDayComplete(currentDay)) return;
-
-        let allCompleted = true;
-        readings.forEach(r => {
-            // Must use parseBibleChapters locally to know chapters
-            const chaps = parseBibleChapters(r);
-
-            if (!chaps.every(c => isChapterComplete(currentDay, c.title))) {
-                allCompleted = false;
-            }
-        });
-
-        if (allCompleted) {
-            markDayComplete(currentDay);
-        }
-    }, [currentDay, readings, completedChapters, isDayComplete, isChapterComplete, markDayComplete]);
+        if (!isDayComplete(currentDay)) completeDayIfRead(currentDay, readings);
+    }, [currentDay, readings, completedChapters, isDayComplete, completeDayIfRead]);
 
     // --- Hooks & Logic (Identical to previous, ported over) ---
 
-    // Initial Load Logic (Catch Up)
+    // A new start date asks for another day. Nothing else moves the page to another day while someone reads.
+    const shownStartDate = useRef(bibleStartDate);
     useEffect(() => {
-        if (!bibleStartDate || isPlaying) return;
-        // Run only once on mount or when bibleStartDate is actually assigned for the very first time.
-        // We handle initial state properly in useState, but just in case it takes a tick for localStorage:
-        if (missedDays.length > 0) {
-            setCurrentDay(missedDays[0]);
-        } else if (expectedDay > 1) {
-            if (!isDayComplete(expectedDay)) {
-                setCurrentDay(expectedDay);
-            }
-        }
-    }, [bibleStartDate]); // ONLY track bibleStartDate to avoid random scrolling mid-session when days are ticked off
+        if (shownStartDate.current === bibleStartDate) return;
+        shownStartDate.current = bibleStartDate;
+        if (!isPlaying) setCurrentDay(planDay);
+    }, [bibleStartDate, planDay, isPlaying]);
 
     const dayData: BibleDay = (biblePlan as BibleDay[])[currentDay - 1];
 
-    const dayProgressPercentage = useMemo(() => {
-        if (isDayComplete(currentDay)) return 100;
-        if (!readings || readings.length === 0) return 0;
-
-        let totalChunksCount = 0;
-        let completedChunksCount = 0;
-
-        readings.forEach(reading => {
-            const chapters = parseBibleChapters(reading);
-            chapters.forEach(chapter => {
-                let spokenText = chapter.text
-                    .replace(/###\s*/g, '')
-                    .replace(/\[\s*\d+\s*\]/g, '')
-                    .replace(/\//g, ' ')
-                    .replace(/(Chapter|Capítulo)\s+(?=\d)/gi, '');
-                spokenText = spokenText.replace(/([a-zA-Z])\s+(\d+)/g, '$1, $2');
-                
-                const chunks = chunkBibleText(spokenText);
-                const numChunks = chunks.length;
-                totalChunksCount += numChunks;
-
-                if (isChapterComplete(currentDay, chapter.title)) {
-                    completedChunksCount += numChunks;
-                } else {
-                    const savedProgress = getChapterChunkProgress(currentDay, chapter.title);
-                    if (savedProgress >= 0) {
-                        completedChunksCount += Math.min(savedProgress + 1, numChunks);
-                    }
-                }
-            });
-        });
-
-        return totalChunksCount > 0 ? (completedChunksCount / totalChunksCount) * 100 : 0;
-    }, [currentDay, readings, completedChapters, getChapterChunkProgress, isDayComplete, isChapterComplete]);
+    const dayProgressPercentage = isDayComplete(currentDay) ? 100
+        : progressOfDay(readings, (title) => isChapterComplete(currentDay, title), (title) => getChapterChunkProgress(currentDay, title));
 
     const translationsObj = useMemo(() => ({
         en: {
@@ -317,7 +257,8 @@ export default function BibleInYearScreen({ onBack }: Props) {
             markComplete: 'Mark as Complete',
             completed: 'Completed',
             amen: 'Amen',
-            blessing: 'The reading is now complete. May God bless you for your faithful devotion.'
+            blessing: 'The reading is now complete. May God bless you for your faithful devotion.',
+            missing: 'This text could not be loaded. You can also read it in your own Bible.'
         },
         es: {
             title: 'Biblia en un Año',
@@ -330,7 +271,8 @@ export default function BibleInYearScreen({ onBack }: Props) {
             markComplete: 'Marcar como Completado',
             completed: 'Completado',
             amen: 'Amén',
-            blessing: 'La lectura se ha completado. Que Dios te bendiga por tu fiel devoción.'
+            blessing: 'La lectura se ha completado. Que Dios te bendiga por tu fiel devoción.',
+            missing: 'Este texto no se pudo cargar. También puedes leerlo en tu propia Biblia.'
         }
     }), []);
 
@@ -355,61 +297,35 @@ export default function BibleInYearScreen({ onBack }: Props) {
 
     const translatePeriod = (p: string) => periodTranslations[p] ?? p;
 
-    // Fetch Logic
-    const API_BASE = import.meta.env.DEV ? 'https://praying-the-rosary.vercel.app' : '';
-
-    const fetchReadings = async (day: number) => {
+    useEffect(() => {
         // Only stop if this screen itself started audio. Support background global handoff.
         if (isPlaying) {
             speaker.stop();
             setIsPlaying(false);
             setCurrentlyPlayingId(null);
         }
-
-        setLoading(true);
-        setError(null);
-
-        try {
-            const data: BibleDay = (biblePlan as BibleDay[])[day - 1];
-            const readingsToFetch: Reading[] = [];
-
-            // Helper to fetch single reading
-            const fetchOne = async (citation: string, title: string) => {
-                try {
-                    const response = await fetch(`${API_BASE}/api/bible?citation=${encodeURIComponent(citation)}&lang=${language}&v=layout_v3`);
-                    if (response.ok) {
-                        const result = await response.json();
-                        readingsToFetch.push({
-                            title,
-                            citation,
-                            text: result.text || `📖 ${citation}\n\n[Loading...]`
-                        });
-                    } else {
-                        readingsToFetch.push({
-                            title,
-                            citation,
-                            text: `📖 ${citation}\n\n[unavailable]`
-                        });
-                    }
-                } catch (e) {
-                    readingsToFetch.push({ title, citation, text: `📖 ${citation}\n\n[Error]` });
-                }
-            };
-
-            await fetchOne(data.first_reading, t.firstReading);
-            if (data.second_reading) await fetchOne(data.second_reading, t.secondReading);
-            await fetchOne(data.psalm_proverbs, t.psalmProverbs);
-
-            setReadings(readingsToFetch);
-        } catch (err) {
-            setError('Failed to load readings');
-        } finally {
-            setLoading(false);
-        }
-    };
-    useEffect(() => {
-        fetchReadings(currentDay);
+        let isCurrent = true;
+        loadBibleDay(API, dayData, language, t).then((readings) => {
+            if (isCurrent) setLoaded({ day: currentDay, language, readings });
+        });
+        return () => { isCurrent = false; };
     }, [currentDay, language]);
+
+    /** Asks once more for one reading. The others stay as they are. */
+    const loadAgain = async (reading: BibleReading) => {
+        setReloading(reading.citation);
+        const again = await loadBibleReading(API, reading, language);
+        setReloading(null);
+        // What was there before stays, if less comes now
+        if (chaptersOf(again).length < chaptersOf(reading).length) return;
+        setLoaded((now) => now && now.day === currentDay && now.language === language
+            ? { ...now, readings: now.readings.map((one) => (one === reading ? again : one)) } : now);
+    };
+
+    const handleMarkDay = () => {
+        if (isWhole(readings)) markDayComplete(currentDay);
+        else setIsAskingToMark(true);
+    };
 
     useScreenOn(isPlaying);
 
@@ -482,8 +398,12 @@ export default function BibleInYearScreen({ onBack }: Props) {
                                 chunkIndex
                             }
                         }));
+                    },
+                    // Not when it begins: what was stopped in the middle is not read yet
+                    onEnd: () => {
                         if (isLastChunk) {
                             markChapterComplete(currentDay, chapter.title);
+                            completeDayIfRead(currentDay, readings);
                         } else {
                             saveChapterChunkProgress(currentDay, chapter.title, chunkIndex);
                         }
@@ -499,8 +419,8 @@ export default function BibleInYearScreen({ onBack }: Props) {
     };
 
     const checkWillCompleteDay = (chaptersBeingPlayed: Chapter[]) => {
-        const allChaptersInDay = readings.flatMap(r => parseBibleChapters(r));
-        const uncompleted = allChaptersInDay.filter(c => !isChapterComplete(currentDay, c.title));
+        if (!isWhole(readings)) return false;
+        const uncompleted = readings.flatMap(chaptersOf).filter(c => !isChapterComplete(currentDay, c.title));
 
         if (uncompleted.length === 0) return false;
 
@@ -522,19 +442,13 @@ export default function BibleInYearScreen({ onBack }: Props) {
         }
 
         const segments: any[] = [];
-        let allDayCompleted = true;
-
-        readings.forEach(r => {
-            if (!parseBibleChapters(r).every(c => isChapterComplete(currentDay, c.title))) {
-                allDayCompleted = false;
-            }
-        });
+        const allDayCompleted = readings.flatMap(chaptersOf).every(c => isChapterComplete(currentDay, c.title));
 
         let skipDayIntro = false;
         let isFirstReading = true;
 
         readings.forEach(r => {
-            const chapters = parseBibleChapters(r);
+            const chapters = chaptersOf(r);
             const chaptersToPlay = allDayCompleted ? chapters : chapters.filter(c => !isChapterComplete(currentDay, c.title));
             if (chaptersToPlay.length > 0) {
                 if (isFirstReading) {
@@ -566,7 +480,7 @@ export default function BibleInYearScreen({ onBack }: Props) {
         }
 
         readings.forEach(r => {
-            const chapters = parseBibleChapters(r);
+            const chapters = chaptersOf(r);
             const chaptersToPlay = allDayCompleted ? chapters : chapters.filter(c => !isChapterComplete(currentDay, c.title));
             if (chaptersToPlay.length > 0) {
                 segments.push(...buildSegmentsForChapters(r.title, r.citation, chaptersToPlay));
@@ -576,8 +490,8 @@ export default function BibleInYearScreen({ onBack }: Props) {
 
         if (segments.length === 0) return;
 
-        // Play All always gets the blessing appended as a reward
-        segments.push({
+        // The blessing says that the reading is complete
+        if (isWhole(readings)) segments.push({
             text: t.blessing,
             gender: 'female' as const,
             postPause: 1000,
@@ -601,7 +515,7 @@ export default function BibleInYearScreen({ onBack }: Props) {
         speaker.speak(segments, handleEnd);
     };
 
-    const handlePlaySection = async (e: React.MouseEvent, id: string, reading: Reading) => {
+    const handlePlaySection = async (e: React.MouseEvent, id: string, reading: BibleReading) => {
         e.stopPropagation();
         killBiblePlayback();
 
@@ -615,8 +529,8 @@ export default function BibleInYearScreen({ onBack }: Props) {
             return;
         }
 
-        const chapters = parseBibleChapters(reading);
-        let allSectionCompleted = chapters.every(c => isChapterComplete(currentDay, c.title));
+        const chapters = chaptersOf(reading);
+        const allSectionCompleted = chapters.every(c => isChapterComplete(currentDay, c.title));
         const chaptersToPlay = allSectionCompleted ? chapters : chapters.filter(c => !isChapterComplete(currentDay, c.title));
 
         if (chaptersToPlay.length === 0) return;
@@ -641,7 +555,7 @@ export default function BibleInYearScreen({ onBack }: Props) {
         speaker.speak(segments, handleEnd);
     };
 
-    const handlePlayChapter = async (e: React.MouseEvent, id: string, reading: Reading, chapter: Chapter) => {
+    const handlePlayChapter = async (e: React.MouseEvent, id: string, reading: BibleReading, chapter: Chapter) => {
         e.stopPropagation();
         killBiblePlayback();
 
@@ -752,17 +666,6 @@ export default function BibleInYearScreen({ onBack }: Props) {
     };
 
     const isCompleted = isDayComplete(currentDay);
-    const isYearComplete = completedDays.length >= 365;
-
-    const handleRestartYear = () => {
-        setShowRenewModal(true);
-    };
-
-    const confirmRestartYear = () => {
-        archiveAndRestartBible();
-        setCurrentDay(1);
-        setShowRenewModal(false);
-    };
 
     return (
         <div className="bible-screen-wrapper">
@@ -853,6 +756,7 @@ export default function BibleInYearScreen({ onBack }: Props) {
                         <button
                             className="play-all-btn-large"
                             onClick={handlePlayAll}
+                            disabled={readings.every(r => chaptersOf(r).length === 0)}
                             aria-label={isPlaying && currentlyPlayingId === 'all' ? (language === 'es' ? 'Detener todo' : 'Stop All') : (isCompleted ? (language === 'es' ? 'Repetir todo' : 'Replay All') : (language === 'es' ? 'Reproducir todo' : 'Play All'))}
                             style={{ width: '3.5rem', height: '3.5rem' }}
                         >
@@ -869,97 +773,30 @@ export default function BibleInYearScreen({ onBack }: Props) {
 
                 {/* Content */}
                 <main className="sacred-content">
-                    {/* 365-Day Celebration Card */}
-                    {isYearComplete && (
-                        <div className="celebration-card" style={{
-                            background: 'linear-gradient(135deg, rgba(212, 175, 55, 0.15) 0%, rgba(212, 175, 55, 0.05) 100%)',
-                            border: '1px solid rgba(212, 175, 55, 0.4)',
-                            borderRadius: '16px',
-                            padding: '1.5rem',
-                            marginBottom: '1.5rem',
-                            display: 'flex',
-                            flexDirection: 'column',
-                            alignItems: 'center',
-                            textAlign: 'center',
-                            boxShadow: '0 8px 32px rgba(212, 175, 55, 0.1)'
-                        }}>
-                            <div style={{
-                                width: '48px',
-                                height: '48px',
-                                borderRadius: '50%',
-                                backgroundColor: 'rgba(212, 175, 55, 0.2)',
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                marginBottom: '1rem'
-                            }}>
-                                <Trophy size={28} color="#D4AF37" />
-                            </div>
-                            <h2 style={{
-                                color: '#D4AF37',
-                                margin: '0 0 0.5rem 0',
-                                fontSize: '1.25rem',
-                                fontFamily: 'var(--font-heading)'
-                            }}>
-                                {language === 'es' ? '365 Días de Gracia' : '365 Days of Grace'}
-                            </h2>
-                            <p style={{ color: 'var(--text-secondary)', marginBottom: '1.25rem', fontSize: '0.95rem', lineHeight: '1.4' }}>
-                                {language === 'es'
-                                    ? 'Has terminado la Biblia en un Año. Que el Espíritu te siga guiando.'
-                                    : 'You have finished the Bible in a Year. May the Spirit continue to guide you.'}
-                            </p>
-                            <button
-                                onClick={handleRestartYear}
-                                style={{
-                                    backgroundColor: '#D4AF37',
-                                    color: '#000',
-                                    border: 'none',
-                                    borderRadius: '24px',
-                                    padding: '0.75rem 1.5rem',
-                                    fontWeight: 'bold',
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    gap: '8px',
-                                    cursor: 'pointer',
-                                    transition: 'all 0.2s ease',
-                                    boxShadow: '0 4px 12px rgba(212, 175, 55, 0.3)',
-                                    textTransform: 'uppercase',
-                                    letterSpacing: '0.5px'
-                                }}
-                                onMouseOver={(e) => e.currentTarget.style.transform = 'translateY(-2px)'}
-                                onMouseOut={(e) => e.currentTarget.style.transform = 'translateY(0)'}
-                            >
-                                <RotateCcw size={18} />
-                                {language === 'es' ? 'RENOVAR CAMINO' : 'RENEW JOURNEY'}
-                            </button>
-                        </div>
+                    {isYearComplete && !isCelebrationClosed && (
+                        <BibleYearCelebration
+                            onKeepReading={() => {
+                                setCurrentDay(planDay);
+                                setIsCelebrationClosed(true);
+                            }}
+                            onBegun={() => setCurrentDay(1)}
+                        />
                     )}
 
-                    {error ? (
-                        <div className="loading-container">
-                            <p style={{ color: '#ef4444', textAlign: 'center', padding: '2rem' }}>{error}</p>
-                            <button
-                                className="btn-secondary"
-                                onClick={() => fetchReadings(currentDay)}
-                                style={{ marginTop: '1rem' }}
-                            >
-                                {language === 'es' ? 'Reintentar' : 'Retry'}
-                            </button>
-                        </div>
-                    ) : loading ? (
+                    {!isLoaded ? (
                         <div className="loading-container">
                             <div className="loading-spinner"></div>
                             <p>{language === 'es' ? 'Cargando...' : 'Loading...'}</p>
                         </div>
                     ) : (
                         readings.map((reading, idx) => {
-                            const chapters = parseBibleChapters(reading);
+                            const parts = partsOf(reading);
 
                             return (
                                 <section key={idx} className="reading-section-sacred">
                                     <div className="section-header-sacred">
                                         <h2 className="section-title-sacred">{reading.title}</h2>
-                                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                                        {chaptersOf(reading).length > 0 && <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                                             <button
                                                 className={`section-play-btn-small ${currentlyPlayingId === `reading-${idx}` ? 'active' : ''}`}
                                                 onClick={(e) => handlePlaySection(e, `reading-${idx}`, reading)}
@@ -967,12 +804,22 @@ export default function BibleInYearScreen({ onBack }: Props) {
                                             >
                                                 {currentlyPlayingId === `reading-${idx}` ? <Square size={14} fill="currentColor" /> : <Play size={14} fill="currentColor" style={{ marginLeft: '2px' }} />}
                                             </button>
-                                        </div>
+                                        </div>}
                                     </div>
 
                                     {/* Render Each Parsed Chapter as a separate Card */}
-                                    {chapters.map((chapter, chIdx) => {
+                                    {parts.map(({ title, text }, chIdx) => {
                                         const rowKey = `${idx}-${chIdx}`;
+                                        if (text === null) return (
+                                            <MissingText
+                                                key={chIdx}
+                                                name={nameOfReading(title, language)}
+                                                message={t.missing}
+                                                isLoading={reloading === reading.citation}
+                                                onRetry={() => loadAgain(reading)}
+                                            />
+                                        );
+                                        const chapter = { title, text };
                                         const isActivePlayingCard = (isPlaying || isBibleGlobalActive) && activeChapterId === chapter.title;
                                         return (
                                             <div
@@ -1040,7 +887,7 @@ export default function BibleInYearScreen({ onBack }: Props) {
                                                                     aria-label={language === 'es' ? 'Marcar capítulo como leído' : 'Mark chapter as read'}
                                                                 >
                                                                     <CheckCircle size={15} />
-                                                                    {language === 'es' ? 'Marcar como le�do' : 'Mark as Read'}
+                                                                    {language === 'es' ? 'Marcar como leído' : 'Mark as Read'}
                                                                 </button>
                                                             )}
                                                         </div>
@@ -1063,7 +910,7 @@ export default function BibleInYearScreen({ onBack }: Props) {
                     <div className="footer-scrollable">
                         <button
                             className="mark-complete-btn"
-                            onClick={() => markDayComplete(currentDay)}
+                            onClick={handleMarkDay}
                             disabled={isCompleted}
                         >
                             <CheckCircle size={20} />
@@ -1123,25 +970,13 @@ export default function BibleInYearScreen({ onBack }: Props) {
                     language={language}
                     startTab={aiStartTab}
                 />
+                <MarkByHand isOpen={isAskingToMark} onMark={() => markDayComplete(currentDay)} onClose={() => setIsAskingToMark(false)} />
                 {showProgressModal && (
                     <BibleProgressModal
                         onClose={() => setShowProgressModal(false)}
                         onDaySelect={setCurrentDay}
                     />
                 )}
-                <ConfirmModal
-                    isOpen={showRenewModal}
-                    look="primary"
-                    title={language === 'es' ? '¿Renovar tu Camino?' : 'Renew Your Journey?'}
-                    message={language === 'es'
-                        ? '¿Estás seguro? Esto archivará tus logros actuales y establecerá hoy como tu fecha de inicio. Puedes cambiar esto a cualquier fecha en configuración.'
-                        : 'Are you sure? This will archive your current achievements and set your start date to today. You can change this to any date in settings.'}
-                    confirmText={language === 'es' ? 'Sí, Renovar Camino' : 'Yes, Renew Journey'}
-                    cancelText={language === 'es' ? 'Mantener mi Progreso' : 'Keep My Progress'}
-                    closeLabel={language === 'es' ? 'Cerrar' : 'Close'}
-                    onConfirm={confirmRestartYear}
-                    onCancel={() => setShowRenewModal(false)}
-                />
             </div>
         </div>
     );

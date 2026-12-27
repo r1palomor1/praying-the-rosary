@@ -539,8 +539,6 @@
   color: var(--color-primary);
 }
 
-.readings-screen-wrapper .error-msg {
-  color: #ef4444;
-  text-align: center;
-  padding: 2rem;
+.readings-screen-wrapper .sacred-content > .missing-text {
+  margin: var(--space-6) 0;
 }

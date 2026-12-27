@@ -153,6 +153,41 @@
     color: var(--color-text-primary);
 }
 
+/* A small book on the days whose Daily Readings were read */
+.calendar-section-v2 .calendar-book {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 17px;
+    height: 17px;
+    border-radius: 50%;
+    background: var(--surface-0);
+    color: var(--text-strong);
+}
+
+.calendar-section-v2 .calendar-book svg {
+    width: 11px;
+    height: 11px;
+    stroke-width: 2.5;
+}
+
+.calendar-section-v2 .calendar-day-v2 .calendar-book {
+    position: absolute;
+    right: calc(50% - 21px);
+    bottom: calc(50% - 20px);
+    z-index: 11;
+}
+
+.calendar-section-v2 .calendar-legend {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-2);
+    margin: var(--space-4) 0 0;
+    font-size: var(--font-size-sm);
+    color: var(--color-text-secondary);
+}
+
 /* Today, with a glow behind it */
 .calendar-section-v2 .calendar-day-v2.today::before {
     content: '';

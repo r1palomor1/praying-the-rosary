@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { BookOpen, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { useDataVersion } from '../data-safety/dataEvents';
 import { getMysteryForDate } from '../utils/prayerHistory';
+import { getReadingDays } from '../utils/dailyReadingsHistory';
 import { localISODate } from '../utils/dates';
 import { getAvailableYears, getEnhancedYTDStats, isYearEndArchiveView } from '../utils/yearlyHistory';
 import { BottomNav } from './BottomNav';
@@ -23,7 +24,7 @@ interface ProgressScreenProps {
 export function ProgressScreen({ onNavigateHome, onNavigateToMysteries, onNavigateToPrayers, onStartPrayer }: ProgressScreenProps) {
     const { language, currentMysterySet } = useApp();
     // The numbers below are read from storage each time the page is shown; after an import or its undo, that is now
-    useDataVersion(['rosary']);
+    useDataVersion(['rosary', 'readings']);
     const [currentDate, setCurrentDate] = useState(new Date());
     const [selectedYear, setSelectedYear] = useState<number | null>(null);
     const [editedDay, setEditedDay] = useState<string | null>(null);
@@ -56,6 +57,7 @@ export function ProgressScreen({ onNavigateHome, onNavigateToMysteries, onNaviga
             previousMonth: 'Previous month',
             nextMonth: 'Next month',
             noRosary: 'no Rosary',
+            readingsRead: 'Daily Readings read',
             yearEnd: 'Year-End Stats'
         },
         es: {
@@ -77,6 +79,7 @@ export function ProgressScreen({ onNavigateHome, onNavigateToMysteries, onNaviga
             previousMonth: 'Mes anterior',
             nextMonth: 'Mes siguiente',
             noRosary: 'sin Rosario',
+            readingsRead: 'Lecturas Diarias leídas',
             yearEnd: 'Estadísticas de Fin de Año'
         }
     };
@@ -116,6 +119,9 @@ export function ProgressScreen({ onNavigateHome, onNavigateToMysteries, onNaviga
         return textColors[mysteryType];
     };
 
+
+    const readingDays = getReadingDays();
+    const hasReadingDays = [...readingDays].some(day => day.startsWith(localISODate(currentDate).slice(0, 7)));
 
     const renderCalendar = () => {
         const firstDay = new Date(currentYear, currentMonth, 1).getDay();
@@ -171,7 +177,7 @@ export function ProgressScreen({ onNavigateHome, onNavigateToMysteries, onNaviga
                     className={`calendar-day-v2 ${showTodayHighlight ? 'today' : ''}`}
                     disabled={dateStr > localISODate()}
                     onClick={() => setEditedDay(dateStr)}
-                    aria-label={`${day} ${monthNames[language][currentMonth]}, ${mysteryType ? t[mysteryType] : t.noRosary}`}
+                    aria-label={`${day} ${monthNames[language][currentMonth]}, ${mysteryType ? t[mysteryType] : t.noRosary}${readingDays.has(dateStr) ? `, ${t.readingsRead}` : ''}`}
                     aria-current={isToday ? 'date' : undefined}
                 >
                     <span
@@ -191,6 +197,7 @@ export function ProgressScreen({ onNavigateHome, onNavigateToMysteries, onNaviga
                     >
                         {day}
                     </span>
+                    {readingDays.has(dateStr) && <span className="calendar-book"><BookOpen aria-hidden /></span>}
                 </button>
             );
         }
@@ -320,6 +327,13 @@ export function ProgressScreen({ onNavigateHome, onNavigateToMysteries, onNaviga
                         {/* Calendar days */}
                         {renderCalendar()}
                     </div>
+
+                    {hasReadingDays && (
+                        <p className="calendar-legend">
+                            <span className="calendar-book"><BookOpen aria-hidden /></span>
+                            <span>{t.readingsRead}</span>
+                        </p>
+                    )}
                 </div>
 
 
