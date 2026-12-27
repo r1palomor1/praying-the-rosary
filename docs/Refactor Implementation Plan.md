@@ -1880,14 +1880,14 @@ Tick a task only when its "Done when" is met. Tick a phase only when its exit ch
 
 ### Phase 2.3 — Premium prayer experience
 
-- [ ] **T2.3.1** A calmer prayer header · Enhance
-- [ ] **T2.3.2** Living beads · Enhance
-- [ ] **T2.3.3** Pray with your thumb, eyes closed · Enhance
-- [ ] **T2.3.4** Sacred art with depth · Enhance
-- [ ] **T2.3.5** A pause between mysteries · Enhance
-- [ ] **T2.3.6** Your intentions · Enhance
-- [ ] **T2.3.7** Keep praying while you look around · Enhance
-- [ ] **Phase 2.3 exit check passed and confirmed by the owner**
+- [x] **T2.3.1** A calmer prayer header · Enhance
+- [x] **T2.3.2** Living beads · Enhance
+- [x] **T2.3.3** Pray with your thumb, eyes closed · Enhance
+- [x] **T2.3.4** Sacred art with depth · Enhance
+- [x] **T2.3.5** A pause between mysteries · Enhance
+- [x] **T2.3.6** Your intentions · Enhance
+- [x] **T2.3.7** Keep praying while you look around · Enhance
+- [x] **Phase 2.3 exit check passed and confirmed by the owner**
 
 ### Phase 2.4 — Content worth meditating on
 
@@ -2002,13 +2002,13 @@ Tick a task only when its "Done when" is met. Tick a phase only when its exit ch
 
 ### Phase 6.1 — One visual language
 
-- [ ] **T6.1.1** Design tokens taken from the Rosary · Change
-- [ ] **T6.1.2** Two typefaces, shipped with the app · Change
-- [ ] **T6.1.3** One icon set · Change
-- [ ] **T6.1.4** Shared building blocks · Change
-- [ ] **T6.1.5** Untangle the Rosary styles · Change
-- [ ] **T6.1.6** Picture tests · Upgrade
-- [ ] **Phase 6.1 exit check passed and confirmed by the owner**
+- [x] **T6.1.1** Design tokens taken from the Rosary · Change
+- [x] **T6.1.2** Two typefaces, shipped with the app · Change
+- [x] **T6.1.3** One icon set · Change
+- [x] **T6.1.4** Shared building blocks · Change
+- [x] **T6.1.5** Untangle the Rosary styles · Change
+- [x] **T6.1.6** Picture tests · Upgrade
+- [x] **Phase 6.1 exit check passed and confirmed by the owner**
 
 ### Phase 6.2 — Home
 
