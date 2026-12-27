@@ -9,7 +9,7 @@
  */
 import type { BrowserContext, Page } from '@playwright/test';
 import { clipNow, finishClip, listenToClips } from './clips';
-import { TODAY, expect, heavyUser, startWithData, takeOverSpeech, test } from './app';
+import { TODAY, expect, heavyUser, openOptions, setOption, startWithData, takeOverSpeech, test } from './app';
 
 const SIZES = [[375, 812], [690, 829], [1280, 800]] as const;
 type Language = 'en' | 'es';
@@ -19,13 +19,13 @@ const WORDS = {
         settings: 'Settings', data: 'Data Management', import: 'Import Data Backup', restore: 'Restore points', journeys: 'Past journeys',
         textSize: 'Text Size', announcement: 'Mystery Announcement', voices: 'Voices', offline: 'Download prayers for offline', dates: 'EDIT',
         version: 'View version information', learnMore: 'Learn More', reflection: 'Reflection', aiTab: 'AI Chat', ai: 'Ask AI Companion', saved: 'Saved',
-        clearAll: 'Clear All Progress', bibleProgress: 'View Progress', progress: 'Progress', pray: 'Pray', play: 'Play', hideText: 'Hide prayer text',
+        clearAll: 'Clear All Progress', bibleProgress: 'View Progress', progress: 'Progress', pray: 'Pray', play: 'Play', mysteries: 'Mysteries', silence: 'Silence for meditation',
     },
     es: {
         settings: 'Configuración', data: 'Gestión de Datos', import: 'Importar Datos', restore: 'Puntos de restauración', journeys: 'Recorridos anteriores',
         textSize: 'Tamaño de Texto', announcement: 'Anuncio del Misterio', voices: 'Voces', offline: 'Descargar oraciones sin conexión', dates: 'EDITAR',
         version: 'Ver información de la versión', learnMore: 'Profundizar', reflection: 'Reflexión', aiTab: 'Chat IA', ai: 'Preguntar al Compañero IA', saved: 'Guardado',
-        clearAll: 'Borrar Todo el Progreso', bibleProgress: 'Ver progreso', progress: 'Progreso', pray: 'Rezar', play: 'Reproducir', hideText: 'Ocultar el texto de la oración',
+        clearAll: 'Borrar Todo el Progreso', bibleProgress: 'Ver progreso', progress: 'Progreso', pray: 'Rezar', play: 'Reproducir', mysteries: 'Misterios', silence: 'Silencio para meditar',
     },
 };
 type Words = (typeof WORDS)[Language];
@@ -79,7 +79,7 @@ const inData = (name: keyof Words): View => ({
         await openLine(page, t[name]);
     },
 });
-const hideText = (page: Page, t: Words) => button(page, t.hideText).click();
+const hideText = (page: Page) => setOption(page, /^(Prayer text|Texto de la oración)/, false);
 const SILENT_FRUIT = { announce_fruit_in_decades: 'false' };
 /** The phone's voice says the first words, and stays there. */
 const startVoice = async (page: Page, t: Words) => {
@@ -89,6 +89,14 @@ const startVoice = async (page: Page, t: Words) => {
 const startRecording = async (page: Page, t: Words, language: Language) => {
     await button(page, t.play).click();
     await expect.poll(() => clipNow(page, language)).not.toBeNull();
+};
+
+const INTENTIONS = {
+    rosary_intentions_v1: JSON.stringify([
+        { id: '1766700000003-a', text: 'An invented intention for the first decade', addedOn: '2026-12-22', state: 'active', decade: 1, changedAt: 3 },
+        { id: '1766700000002-b', text: 'An invented intention for the whole Rosary, with a few more words than fit in one line', addedOn: '2026-12-20', state: 'active', changedAt: 2 },
+        { id: '1766700000001-c', text: 'An invented intention that was answered', addedOn: '2026-11-02', state: 'answered', answeredOn: '2026-12-01', changedAt: 1 },
+    ]),
 };
 
 const SACRED = { rosary_prayer_progress_sacred_prayers: step('sacred_prayers', 3).rosary_prayer_progress_sacred_prayers };
@@ -135,6 +143,22 @@ const VIEWS: Record<string, View> = {
     'classic-text-hidden': prayer(12, 'classic', { open: hideText }),
     'classic-largest-text': prayer(12, 'classic', { fontSize: 'xl', sizes: PHONE, whole: true }),
     'classic-voice': prayer(12, 'classic', { data: { ...step('glorious', 12), ...SILENT_FRUIT }, open: startVoice }),
+    'prayer-options': prayer(12, 'cinematic', { sizes: PHONE, open: openOptions }),
+    'prayer-intentions': prayer(5, 'cinematic', { sizes: PHONE, data: { ...step('glorious', 5), ...INTENTIONS } }),
+    'mystery-announced': prayer(6, 'cinematic', { sizes: PHONE, data: { ...step('glorious', 6), ...INTENTIONS }, open: startVoice }),
+    'mini-player': prayer(12, 'cinematic', {
+        sizes: PHONE,
+        open: async (page, t) => {
+            await startVoice(page, t);
+            await page.goBack();
+            await button(page, t.mysteries).click();
+        },
+    }),
+    intentions: prayer(5, 'cinematic', {
+        sizes: PHONE,
+        data: { ...step('glorious', 5), ...INTENTIONS },
+        open: (page) => page.getByRole('button', { name: /^(Edit your intentions|Editar tus intenciones)$/ }).click(),
+    }),
     'old-player': prayer(12, 'cinematic', { sizes: PHONE, data: { ...step('glorious', 12), prayer_engine_v2: 'false' } }),
 
     // ─── The other tabs ───
@@ -189,6 +213,7 @@ const VIEWS: Record<string, View> = {
     'settings-data': inSettings('data'),
     'settings-text-size': inSettings('textSize'),
     'settings-announcement': inSettings('announcement'),
+    'settings-silence': { ...inSettings('silence'), sizes: PHONE },
     'settings-dates': inSettings('dates'),
     'settings-voices': inSettings('voices'),
     'settings-offline': inSettings('offline'),

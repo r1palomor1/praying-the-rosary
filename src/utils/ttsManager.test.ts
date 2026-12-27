@@ -127,3 +127,50 @@ it('where there is no voice at all, it says so instead of failing', () => {
     expect(onVoiceFailed).toHaveBeenCalledTimes(1);
     expect(() => manager.stop()).not.toThrow();
 });
+
+describe('private words', () => {
+    const SECRET = 'For Maria, who is ill. '.repeat(12).trim();
+    const sayPrivately = (onEnd = vi.fn()) => {
+        manager.setOnEnd(onEnd);
+        void manager.speakSegments([{ text: SECRET, gender: 'female', isPrivate: true }, { text: 'Our Father', gender: 'female' }]);
+        return onEnd;
+    };
+    const voices = (...all: SpeechSynthesisVoice[]) => vi.spyOn(window.speechSynthesis, 'getVoices').mockReturnValue(all);
+
+    it('are only said by a voice that does not need the internet, in all their parts', async () => {
+        voices(voice('Google US English', 'en-US', false), voice('Plain', 'en-GB'));
+        sayPrivately();
+        await vi.advanceTimersByTimeAsync(0);
+        expect(spoken[0].voice?.name).toBe('Plain');
+        end();
+        expect(spoken[1].voice?.name).toBe('Plain');
+        end();
+        expect([spoken[2].text, spoken[2].voice?.name]).toEqual(['Our Father', 'Google US English']);
+    });
+
+    it('are passed over where there is only a voice from the internet', async () => {
+        voices(voice('Google US English', 'en-US', false));
+        sayPrivately();
+        await vi.advanceTimersByTimeAsync(0);
+        expect(spoken.map(({ text }) => text)).toEqual(['Our Father']);
+    });
+
+    it('never come into the log, and a voice that does not say them does not stop the Rosary', async () => {
+        voices(voice('Plain', 'en-US'));
+        const failed = vi.fn();
+        manager.setOnVoiceFailed(failed);
+        manager.setLanguage('en');
+        const onEnd = vi.fn();
+        manager.setOnEnd(onEnd);
+        void manager.speakSegments([SECRET, SECRET, SECRET, SECRET].map((text) => ({ text, gender: 'female' as const, isPrivate: true })));
+        await vi.advanceTimersByTimeAsync(0);
+        spoken[0].onerror?.({ error: 'synthesis-failed', utterance: spoken[0] } as SpeechSynthesisErrorEvent);
+        await vi.advanceTimersByTimeAsync(10 * 60_000);
+        expect(onEnd).toHaveBeenCalledOnce();
+        expect(failed).not.toHaveBeenCalled();
+        const logged = vi.mocked(console.error).mock.calls;
+        expect(logged.length).toBeGreaterThan(3);
+        expect(logged.flat().every((part) => typeof part === 'string')).toBe(true);
+        expect(JSON.stringify(logged)).not.toContain('Maria');
+    });
+});

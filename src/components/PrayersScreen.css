@@ -6,7 +6,7 @@
     min-height: 100vh;
     min-height: 100dvh;
     margin: 0 auto;
-    padding-bottom: 100px;
+    padding-bottom: calc(100px + var(--mini-player-height));
     background: var(--color-bg-primary);
 }
 
@@ -238,7 +238,7 @@
 
 @media (max-width: 768px) {
     .prayers-container {
-        padding-bottom: 120px;
+        padding-bottom: calc(120px + var(--mini-player-height));
     }
 
     .prayers-container .prayers-header {

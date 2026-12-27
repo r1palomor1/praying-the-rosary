@@ -6,9 +6,10 @@ import { parseLocalDate } from '../../utils/dates';
 export type Language = 'en' | 'es';
 
 /** One of it, and more of it. */
-const NAMES: Record<Language, Record<SectionId, [string, string]>> = {
+const NAMES: Record<Language, Record<SectionId | 'intentions', [string, string]>> = {
     en: {
         rosary: ['Rosary', 'Rosaries'],
+        intentions: ['intention', 'intentions'],
         sacred: ['day of Sacred Prayers', 'days of Sacred Prayers'],
         bible: ['Bible day', 'Bible days'],
         readings: ['day of Daily Readings', 'days of Daily Readings'],
@@ -17,6 +18,7 @@ const NAMES: Record<Language, Record<SectionId, [string, string]>> = {
     },
     es: {
         rosary: ['Rosario', 'Rosarios'],
+        intentions: ['intención', 'intenciones'],
         sacred: ['día de Oraciones Sagradas', 'días de Oraciones Sagradas'],
         bible: ['día de la Biblia', 'días de la Biblia'],
         readings: ['día de Lecturas Diarias', 'días de Lecturas Diarias'],
@@ -26,7 +28,7 @@ const NAMES: Record<Language, Record<SectionId, [string, string]>> = {
 };
 
 /** "1 Rosary", "12 Rosaries". */
-export const amount = (section: SectionId, count: number, language: Language) => `${count} ${NAMES[language][section][count === 1 ? 0 : 1]}`;
+export const amount = (section: SectionId | 'intentions', count: number, language: Language) => `${count} ${NAMES[language][section][count === 1 ? 0 : 1]}`;
 
 /** "400 Rosaries · 120 days of Sacred Prayers · …" */
 export const describeCounts = (counts: DataCounts, language: Language) =>

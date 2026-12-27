@@ -1,4 +1,4 @@
-import { ChevronRight, Download, Gauge, MonitorSmartphone, ScrollText, Users } from 'lucide-react';
+import { ChevronRight, Download, Gauge, Hourglass, MonitorSmartphone, ScrollText, Users, Vibrate } from 'lucide-react';
 import { Card } from '../ui/Card';
 import { Slider } from '../ui/Slider';
 import { Toggle } from '../ui/Toggle';
@@ -8,18 +8,26 @@ interface AudioSectionProps {
     onSpeedChange: (speed: number) => void;
     onAnnouncementClick: () => void;
     announcementLabel: string;
+    onSilenceClick: () => void;
+    silenceLabel: string;
     onVoicesClick: () => void;
     voicesLabel: string;
     onOfflineClick: () => void;
     keepScreenOn: boolean;
     onKeepScreenOnChange: (keep: boolean) => void;
+    beadVibration: boolean;
+    /** Undefined where the device cannot vibrate. */
+    onBeadVibrationChange?: (isOn: boolean) => void;
     translations: {
         audio: string;
         speed: string;
         announcement: string;
+        silence: string;
         voices: string;
         offline: string;
         keepScreenOn: string;
+        beadVibration: string;
+        beadVibrationDesc: string;
     };
 }
 
@@ -28,11 +36,15 @@ export function AudioSection({
     onSpeedChange,
     onAnnouncementClick,
     announcementLabel,
+    onSilenceClick,
+    silenceLabel,
     onVoicesClick,
     voicesLabel,
     onOfflineClick,
     keepScreenOn,
     onKeepScreenOnChange,
+    beadVibration,
+    onBeadVibrationChange,
     translations
 }: AudioSectionProps) {
     return (
@@ -70,6 +82,16 @@ export function AudioSection({
                         <ChevronRight className="settings-chevron" size={20} />
                     </div>
                 </button>
+                <button className="settings-list-item" onClick={onSilenceClick}>
+                    <div className="settings-item-left">
+                        <Hourglass className="settings-icon" size={20} />
+                        <span className="settings-item-label">{translations.silence}</span>
+                    </div>
+                    <div className="settings-item-right">
+                        <span className="settings-item-value">{silenceLabel}</span>
+                        <ChevronRight className="settings-chevron" size={20} />
+                    </div>
+                </button>
                 <button className="settings-list-item" onClick={onVoicesClick}>
                     <div className="settings-item-left">
                         <Users className="settings-icon" size={20} />
@@ -96,6 +118,18 @@ export function AudioSection({
                     </span>
                     <Toggle checked={keepScreenOn} onChange={onKeepScreenOnChange} />
                 </label>
+                {onBeadVibrationChange && (
+                    <label className="settings-list-item">
+                        <span className="settings-item-left">
+                            <Vibrate className="settings-icon" size={20} aria-hidden="true" />
+                            <span className="settings-item-text">
+                                <span className="settings-item-label">{translations.beadVibration}</span>
+                                <span className="settings-item-desc">{translations.beadVibrationDesc}</span>
+                            </span>
+                        </span>
+                        <Toggle checked={beadVibration} onChange={onBeadVibrationChange} />
+                    </label>
+                )}
             </Card>
         </section>
     );

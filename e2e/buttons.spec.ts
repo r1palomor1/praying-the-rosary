@@ -1,6 +1,6 @@
 /** Phase 2.1: every button of the Rosary can be reached, does something, and has a name in the chosen language. */
 import type { Page } from '@playwright/test';
-import { expect, heavyUser, openRosaryHome, progressAt, startWithData, stored, test } from './app';
+import { beadCount, chooseLayout, expect, heavyUser, openRosaryHome, progressAt, startWithData, stored, test } from './app';
 
 const at = (address: string) => new RegExp(`#/${address}$`);
 
@@ -14,7 +14,7 @@ test.describe('R10: at every screen and text size nothing is cut off', () => {
                 for (const layout of ['cinematic', 'classic']) {
                     for (const size of ['normal', 'large', 'xl']) {
                         await page.evaluate((name) => document.documentElement.setAttribute('data-font-size', name), size);
-                        await expect(page.locator(`.${layout}-text`).first()).toBeVisible();
+                        await expect(page.locator(`.${layout}-container .prayer-text`).first()).toBeVisible();
                         const where = `${layout}, text size ${size}`;
                         const problems = await page.evaluate(() => {
                             const found: string[] = [];
@@ -35,7 +35,7 @@ test.describe('R10: at every screen and text size nothing is cut off', () => {
                             }
                             const play = document.querySelector('.nav-btn-audio')!.getBoundingClientRect();
                             if (Math.abs(play.x + play.width / 2 - (bar.x + bar.width / 2)) > 1) found.push('Play is not in the middle');
-                            for (const button of document.querySelectorAll<HTMLElement>('.header-top-row button')) {
+                            for (const button of document.querySelectorAll<HTMLElement>('.prayer-header button, .bead-decade')) {
                                 const { width: w, height: h, right: r } = button.getBoundingClientRect();
                                 if (w < 44 || h < 44 || r > innerWidth) found.push(`${name(button)} is ${w}x${h}`);
                             }
@@ -45,7 +45,7 @@ test.describe('R10: at every screen and text size nothing is cut off', () => {
                         expect(problems, where).toEqual([]);
                     }
                     await page.evaluate(() => document.documentElement.setAttribute('data-font-size', 'normal'));
-                    if (layout === 'cinematic') await page.locator('.layout-mode-btn-header').click();
+                    if (layout === 'cinematic') await chooseLayout(page, 'classic');
                 }
             });
         }
@@ -58,12 +58,12 @@ test('with the largest text on a phone, the end of a long prayer can be moved ab
     for (const [step, end] of [[3, /vida eterna\. Amén\.$/], [86, /Jesucristo\. Amén\.$/]] as const) {
         await page.evaluate((entry) => localStorage.setItem('rosary_prayer_progress_glorious', entry), progressAt(step).rosary_prayer_progress_glorious);
         await page.goto(`/?${step}#/prayer`);
-        const text = page.locator('.cinematic-text').last();
+        const text = page.locator('.prayer-text').last();
         await expect(text).toHaveText(end);
         const covered = () => page.evaluate(() => {
             document.querySelector('.cinematic-content')!.scrollTop = 1e6;
             window.scrollTo({ top: 1e6, behavior: 'instant' });
-            const texts = document.querySelectorAll('.cinematic-text');
+            const texts = document.querySelectorAll('.prayer-text');
             return texts[texts.length - 1].getBoundingClientRect().bottom - document.querySelector('.mystery-bottom-nav')!.getBoundingClientRect().top;
         });
         await expect.poll(covered, `step ${step}`).toBeLessThanOrEqual(0);
@@ -79,8 +79,8 @@ test('Pray works from all four tabs, and opens the mystery that is shown', async
         if (tab !== 'Home') await page.getByRole('button', { name: tab, exact: true }).click();
         await page.getByRole('button', { name: 'Pray', exact: true }).click();
         await expect(page, tab).toHaveURL(at('prayer'));
-        await expect(page.locator('.mystery-set-name').first(), tab).toHaveText('The Glorious Mysteries');
-        await expect(page.locator('.bead-active'), tab).toHaveCount(5);
+        await expect(page.locator('.prayer-header'), tab).toContainText('1st Glorious Mystery');
+        await expect(beadCount(page), tab).toHaveText('Hail Mary 5 of 10');
         // The stored session keeps its shape. As before, only Pray on Home stores one.
         if (tab === 'Home') expect(await stored(page, 'rosary_session')).toEqual({ ...session, mysterySetType: 'glorious', currentMysteryNumber: 1, currentBeadNumber: 0 });
         await page.getByRole('button', { name: 'Home', exact: true }).click();
@@ -109,13 +109,13 @@ test('in Spanish no English is left in the Rosary, the calendar or what a screen
         const seen: Record<string, string[]> = {};
         for (const address of ['prayer-selection', 'home', 'mysteries', 'prayers', 'progress', 'prayer']) {
             await page.goto(`/?${language}#/${address}`);
-            await expect(page.locator('h1, .mystery-set-name').first()).toBeVisible();
+            await expect(page.locator('h1').first()).toBeVisible();
             seen[address] = await words(page);
         }
         for (const step of [1, 6, 7, 21, 82, 87, 90]) {
             await page.evaluate((entry) => localStorage.setItem('rosary_prayer_progress_glorious', entry), progressAt(step).rosary_prayer_progress_glorious);
             await page.goto(`/?${language}${step}#/prayer`);
-            await expect(page.locator('.mystery-set-name').first()).toBeVisible();
+            await expect(page.locator('h1').first()).toBeVisible();
             seen[`step ${step}`] = await words(page);
         }
         await page.locator('.nav-btn-audio + .mystery-nav-btn').click();
@@ -138,6 +138,6 @@ test('quick play shows the same step as the prayer screen, in Spanish too', asyn
     await page.getByRole('button', { name: 'Rezar el Rosario con audio' }).click();
     await expect(card).toContainText('Ave María • 5 de 10 • Fruto:');
     await card.click();
-    await expect(page.locator('.bead-active')).toHaveCount(5);
-    await expect(page.locator('.mystery-progress')).toContainText('13%');
+    await expect(beadCount(page)).toHaveText('Ave María 5 de 10');
+    await expect(page.locator('.prayer-header')).toContainText('13%');
 });

@@ -1,8 +1,8 @@
 import { useEffect } from 'react';
 import { forgetReload } from '../components/ErrorBoundary';
 
-/** A prayer screen may have no main heading. There it is the title of the prayer that is open. */
-const HEADINGS = ['.app-container h1', '.app-container .classic-card-title', '.app-container .litany-title-new'];
+/** On a prayer screen, the title of the prayer that is open. Anywhere else, the main heading. */
+const HEADINGS = ['.app-container .prayer-title', '.app-container h1'];
 
 /** For people who use a screen reader or a keyboard: they start at the top of the new screen. */
 function focusHeading(): void {

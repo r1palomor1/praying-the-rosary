@@ -12,6 +12,8 @@ export const clips = (language: Language) => {
 export interface Listening {
     heardClips: { id: string; speed: number; at: number }[];
     elements: HTMLMediaElement[];
+    /** Recordings that were asked for and have not arrived yet. */
+    loading: () => number;
     clipsNow: () => string[];
     endClip: () => void;
 }
@@ -22,10 +24,14 @@ export function listenToClips(how: string) {
     const elements = new Set<HTMLMediaElement>();
     const heardClips: Listening['heardClips'] = [];
     const active = new Set<HTMLMediaElement>();
+    let loading = 0;
+    // Those that were kept on the device before are not among them
+    const arriving = new WeakSet<Response>();
     const activeClips = () => [...active].filter(({ src }) => idOf.has(src));
     Object.defineProperties(window, {
         heardClips: { value: heardClips },
         elements: { get: () => [...elements] },
+        loading: { value: () => loading },
         clipsNow: { value: () => activeClips().map(({ src }) => idOf.get(src)) },
         endClip: {
             value: () => {
@@ -35,9 +41,27 @@ export function listenToClips(how: string) {
             },
         },
     });
+    const { fetch } = window;
+    window.fetch = async (...request) => {
+        if (!String(request[0]).endsWith('.m4a')) return fetch(...request);
+        loading++;
+        try {
+            const response = await fetch(...request);
+            arriving.add(response);
+            return response;
+        } catch (error) {
+            loading--;
+            throw error;
+        }
+    };
     const { blob } = Response.prototype;
     Response.prototype.blob = async function () {
-        return Object.assign(await blob.call(this), { id: /(\w+)\.m4a$/.exec(this.url)?.[1] });
+        const id = /(\w+)\.m4a$/.exec(this.url)?.[1];
+        try {
+            return Object.assign(await blob.call(this), { id });
+        } finally {
+            if (arriving.delete(this)) loading--;
+        }
     };
     const { createObjectURL } = URL;
     URL.createObjectURL = (sound: Blob & { id?: string }) => {
@@ -71,6 +95,15 @@ export function listenToClips(how: string) {
         load.call(this);
     };
 }
+
+/**
+ * The clock of the test is much faster than the internet. The app waits only a few seconds of that clock for
+ * a recording, so let this time pass when none is on its way.
+ */
+export const letTimePass = async (page: Page, milliseconds: number) => {
+    await page.waitForFunction(() => (window as unknown as Listening).loading() === 0, null, { polling: 5 });
+    await page.clock.runFor(milliseconds);
+};
 
 export const heard = (page: Page) => page.evaluate(() => [...(window as unknown as Listening).heardClips]);
 

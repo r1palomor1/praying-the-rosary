@@ -1,0 +1,50 @@
+/* The title, the fruit and the text of a prayer, in both layouts */
+.prayer-words .prayer-title {
+    margin: 0;
+    font-size: 1.75rem;
+    font-weight: 700;
+    line-height: 1.2;
+    text-align: center;
+    text-transform: uppercase;
+    color: #FFD700;
+}
+
+.prayer-words .prayer-title + .prayer-text {
+    margin-top: var(--space-2);
+}
+
+.prayer-words .prayer-text + .prayer-title {
+    margin-top: var(--space-5);
+}
+
+.prayer-words .prayer-fruit {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0 0 var(--space-2);
+    font-size: 1.1875rem;
+    font-weight: 600;
+    line-height: 1.3;
+    color: #FBBF24;
+}
+
+/* The button does not make the line higher */
+.prayer-words .prayer-fruit > .ui-icon-button {
+    margin: -6px 0 -6px -12px;
+}
+
+.prayer-words .prayer-text {
+    margin: 0;
+    font-size: 1.375rem;
+    line-height: 1.6;
+    text-align: center;
+    text-wrap: pretty;
+    color: #F3F4F6;
+}
+
+/* The response, as in "Holy Mary, Mother of God" */
+.prayer-words .prayer-answer {
+    margin-top: 0.75rem;
+    font-weight: 600;
+    color: #FBBF24;
+}

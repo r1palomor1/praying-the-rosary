@@ -40,7 +40,7 @@ const text = {
         loading: 'Loading…', none: 'There are no restore points yet.',
         look: 'Restore', going: 'Restoring…', back: 'Back to the list', confirm: 'Restore everything to this point',
         goTo: 'Go back to', now: 'Now', then: 'After restoring', section: 'Section',
-        names: { rosary: 'Rosaries', sacred: 'Sacred Prayers', bible: 'Bible days', readings: 'Daily Readings', ai: 'Reflections and inspirations' },
+        names: { rosary: 'Rosaries', intentions: 'Your intentions', sacred: 'Sacred Prayers', bible: 'Bible days', readings: 'Daily Readings', ai: 'Reflections and inspirations' },
         removed: (what: string, count: number) => `${what} on this device now ${count === 1 ? 'is' : 'are'} not in this restore point and would be removed.`,
         rest: 'Settings, start dates, past journeys and prayers in progress also go back.',
         canUndo: 'What you have now is saved as a restore point first, so you can undo this from the list.',
@@ -62,7 +62,7 @@ const text = {
         loading: 'Cargando…', none: 'Todavía no hay puntos de restauración.',
         look: 'Restaurar', going: 'Restaurando…', back: 'Volver a la lista', confirm: 'Restaurar todo a este punto',
         goTo: 'Volver al', now: 'Ahora', then: 'Tras restaurar', section: 'Sección',
-        names: { rosary: 'Rosarios', sacred: 'Oraciones Sagradas', bible: 'Días de la Biblia', readings: 'Lecturas Diarias', ai: 'Reflexiones e inspiraciones' },
+        names: { rosary: 'Rosarios', intentions: 'Tus intenciones', sacred: 'Oraciones Sagradas', bible: 'Días de la Biblia', readings: 'Lecturas Diarias', ai: 'Reflexiones e inspiraciones' },
         removed: (what: string, count: number) => `${what} de este dispositivo no ${count === 1 ? 'está en este punto y se eliminaría' : 'están en este punto y se eliminarían'}.`,
         rest: 'La configuración, las fechas de inicio, los recorridos anteriores y las oraciones sin terminar también vuelven atrás.',
         canUndo: 'Antes se guarda lo que tienes ahora como punto de restauración, así que puedes deshacerlo desde la lista.',
@@ -164,6 +164,7 @@ export function RestorePoints({ onClose, onRestored, language }: RestorePointsPr
                         <tbody>
                             {COMPARED.map((section) => {
                                 const { now, then, removed, broughtBack } = details.difference[section];
+                                if (section === 'intentions' && now + then === 0) return null;
                                 return (
                                     <tr key={section}>
                                         <th scope="row">{t.names[section]}</th>

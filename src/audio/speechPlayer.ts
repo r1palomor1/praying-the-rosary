@@ -8,6 +8,7 @@ export class SpeechPlayer implements AudioPlayer {
     protected isEnabled = true;
     private readonly owner: AudioOwner;
     private token: AudioToken | null = null;
+    private resting: ReturnType<typeof setTimeout> | undefined;
 
     constructor(owner: AudioOwner) {
         this.owner = owner;
@@ -18,14 +19,21 @@ export class SpeechPlayer implements AudioPlayer {
         this.isEnabled = isEnabled;
     }
 
-    say({ text, say, voice, rate }: Phrase, { language, rate: ownRate, continues }: PhraseOptions, { onEnd, onLost, onPart }: PlayerEvents): void {
+    say({ text, say, voice, rate, isPrivate }: Phrase, { language, rate: ownRate, continues }: PhraseOptions, { onEnd, onLost, onPart }: PlayerEvents): void {
         if (!this.isEnabled) return;
         const { token, wasOurs } = this.takeAudio(onLost);
         onPart?.(null);
-        this.speak(token, language, { text: say ?? text, gender: voice, rate: rate ?? ownRate }, onEnd, continues && wasOurs);
+        this.speak(token, language, { text: say ?? text, gender: voice, rate: rate ?? ownRate, isPrivate }, onEnd, continues && wasOurs);
+    }
+
+    /** The phone does not speak while it is locked, so here a timer is enough. */
+    rest(seconds: number, _options: Pick<PhraseOptions, 'language' | 'upcoming'>, { onEnd }: Pick<PlayerEvents, 'onEnd' | 'onLost'>): void {
+        clearTimeout(this.resting);
+        this.resting = setTimeout(onEnd, seconds * 1000);
     }
 
     stop(): void {
+        clearTimeout(this.resting);
         this.token?.stop();
         this.token = null;
     }

@@ -1,3 +1,4 @@
+import { Fragment } from 'react';
 import { AlertTriangle } from 'lucide-react';
 import type { ImportChoices, ImportPlan, SectionId } from '../../data-safety/mergeBackup';
 import { SECTIONS } from '../../data-safety/mergeBackup';
@@ -21,6 +22,7 @@ const text = {
         damaged: 'This file was changed or damaged after it was saved. Check the numbers before you import it.',
         section: 'Section', device: 'This device', file: 'In the file', after: 'After',
         names: { rosary: 'Rosary', sacred: 'Sacred Prayers', bible: 'Bible in a Year', readings: 'Daily Readings', ai: 'Reflections and inspirations', settings: 'Settings' },
+        intentions: 'Your intentions', withRosary: 'part of Rosary',
         units: { rosary: 'Rosaries', sacred: 'days', bible: 'days read', readings: 'days', ai: 'saved', settings: 'settings' },
         change: (count: number) => (count === 1 ? '1 changes' : `${count} change`),
         noChange: 'no change', removed: 'fewer',
@@ -47,6 +49,7 @@ const text = {
         damaged: 'Este archivo se modificó o se dañó después de guardarse. Revisa los números antes de importarlo.',
         section: 'Sección', device: 'Este dispositivo', file: 'En el archivo', after: 'Después',
         names: { rosary: 'Rosario', sacred: 'Oraciones Sagradas', bible: 'Biblia en un Año', readings: 'Lecturas Diarias', ai: 'Reflexiones e inspiraciones', settings: 'Configuración' },
+        intentions: 'Tus intenciones', withRosary: 'parte de Rosario',
         units: { rosary: 'Rosarios', sacred: 'días', bible: 'días leídos', readings: 'días', ai: 'guardadas', settings: 'ajustes' },
         change: (count: number) => (count === 1 ? '1 cambia' : `${count} cambian`),
         noChange: 'sin cambios', removed: 'menos',
@@ -73,7 +76,7 @@ const text = {
 /** What the import would do, with every choice on one screen, so the numbers always match the choices. */
 export function ImportPreview({ backup, intact, plan, choices, onChange, language }: ImportPreviewProps) {
     const t = text[language];
-    const { sections, startDates, bible, unknown, unusable } = plan.summary;
+    const { sections, intentions, startDates, bible, unknown, unusable } = plan.summary;
     const replace = choices.mode === 'replace';
     const waitingForJourney = bible.needsChoice && !choices.bible;
 
@@ -91,6 +94,7 @@ export function ImportPreview({ backup, intact, plan, choices, onChange, languag
         const what = amount(section, lost, language);
         return section === 'readings' ? t.lostReadings(what, lost) : t.lost(what, lost);
     });
+    if (intentions.lost > 0) losses.unshift(t.lost(amount('intentions', intentions.lost, language), intentions.lost));
     if (bible.lostChapters > 0) losses.push(t.lost(t.chapters(bible.lostChapters), bible.lostChapters));
     if (bible.lostFinished > 0) losses.push(t.lost(t.finished(bible.lostFinished), bible.lostFinished));
 
@@ -112,21 +116,35 @@ export function ImportPreview({ backup, intact, plan, choices, onChange, languag
                         const isSettings = section === 'settings';
                         const undecided = section === 'bible' && waitingForJourney;
                         return (
-                            <tr key={section} data-section={section} className={choices.sections.includes(section) ? '' : 'off'}>
-                                <th scope="row">
-                                    <label>
-                                        <input type="checkbox" checked={choices.sections.includes(section)} onChange={() => toggle(section)} />
-                                        <span>{t.names[section]}<small>{t.units[section]}</small></span>
-                                    </label>
-                                </th>
-                                <td>{isSettings ? '–' : device}</td>
-                                <td>{file}</td>
-                                <td>
-                                    {isSettings ? <small>{added > 0 ? t.change(added) : t.noChange}</small> : undecided ? '?' : <strong>{after}</strong>}
-                                    {!isSettings && !undecided && added > 0 && <small className="more">+{added}</small>}
-                                    {!isSettings && lost > 0 && <small className="less">−{lost}</small>}
-                                </td>
-                            </tr>
+                            <Fragment key={section}>
+                                <tr data-section={section} className={choices.sections.includes(section) ? '' : 'off'}>
+                                    <th scope="row">
+                                        <label>
+                                            <input type="checkbox" checked={choices.sections.includes(section)} onChange={() => toggle(section)} />
+                                            <span>{t.names[section]}<small>{t.units[section]}</small></span>
+                                        </label>
+                                    </th>
+                                    <td>{isSettings ? '–' : device}</td>
+                                    <td>{file}</td>
+                                    <td>
+                                        {isSettings ? <small>{added > 0 ? t.change(added) : t.noChange}</small> : undecided ? '?' : <strong>{after}</strong>}
+                                        {!isSettings && !undecided && added > 0 && <small className="more">+{added}</small>}
+                                        {!isSettings && lost > 0 && <small className="less">−{lost}</small>}
+                                    </td>
+                                </tr>
+                                {section === 'rosary' && intentions.device + intentions.file > 0 && (
+                                    <tr data-section="intentions" className={choices.sections.includes(section) ? '' : 'off'}>
+                                        <th scope="row"><span>{t.intentions}<small>{t.withRosary}</small></span></th>
+                                        <td>{intentions.device}</td>
+                                        <td>{intentions.file}</td>
+                                        <td>
+                                            <strong>{intentions.after}</strong>
+                                            {intentions.added > 0 && <small className="more">+{intentions.added}</small>}
+                                            {intentions.lost > 0 && <small className="less">−{intentions.lost}</small>}
+                                        </td>
+                                    </tr>
+                                )}
+                            </Fragment>
                         );
                     })}
                 </tbody>

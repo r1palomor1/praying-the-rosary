@@ -95,6 +95,9 @@ export type Announcement = 'short' | 'standard' | 'full';
 /** The Rosary is said by the recorded voices or by those of the phone. */
 export type PrayerVoice = 'recorded' | 'phone';
 
+/** Seconds of silence after a mystery was announced. */
+export type MeditationSilence = 0 | 15 | 30 | 60;
+
 /** The voices of the phone that someone chose, by name. A phone that does not have one uses its own best voice. */
 export type VoiceNames = Partial<Record<Language, Partial<Record<'leader' | 'response', string>>>>;
 
@@ -113,6 +116,9 @@ export interface AppSettings {
     prayerVoice?: PrayerVoice; // Since Phase 2.2
     voiceNames?: VoiceNames; // Since Phase 2.2
     keepScreenOn?: boolean; // Since Phase 2.2, default true
+    beadVibration?: boolean; // Since Phase 2.3, default false
+    meditationSilence?: MeditationSilence; // Since Phase 2.3, default 0
+    readIntentions?: boolean; // Since Phase 2.3, default false
     bibleStartDate?: string; // ISO date string for Bible in a Year start
     bibleCompletedDays?: number[]; // Array of completed day numbers (1-365)
 }

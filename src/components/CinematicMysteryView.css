@@ -1,197 +1,140 @@
-/* The full-screen layout: the prayer over the picture */
+/*
+ * The full-screen layout: the prayer over the picture. It fills what the header leaves.
+ * --art-above is what lies above the picture, and --art-top how much of that lies over it:
+ * the header of the new player lies over the picture, the older one stands above it.
+ */
 .cinematic-container {
+    --art-above: 170px;
+    --art-top: 0px;
+    --room-height: 100vh;
+    --art-height: 76vh;
     position: relative;
-    width: 100%;
-    height: calc(100vh - var(--prayer-nav-height));
-    height: calc(100dvh - var(--prayer-nav-height));
-    overflow: hidden;
+    display: grid;
+    flex: 1 1 auto;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+    min-height: 0;
 }
 
-/* ===== The layers, from back to front ===== */
-
-.cinematic-container .cinematic-background,
-.cinematic-container .cinematic-image,
-.cinematic-container .cinematic-overlay,
-.cinematic-container .cinematic-overlay-darker,
-.cinematic-container .cinematic-content {
+.cinematic-container > .mystery-art {
     position: absolute;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
+    inset: 0;
 }
 
-/* A blurred copy of the picture */
-.cinematic-container .cinematic-background {
-    z-index: 1;
+/* The faces of a tall window are moved up, so that the words do not cover them */
+.cinematic-container .mystery-art-frame {
+    top: calc(var(--art-top) + min(0px, 17vh - var(--face) * var(--frame-height)));
+    -webkit-mask-image: linear-gradient(to bottom, #000 72%, transparent);
+    mask-image: linear-gradient(to bottom, #000 72%, transparent);
 }
 
-.cinematic-container .cinematic-bg-blur {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    filter: blur(20px);
-    transform: scale(1.1);
-}
-
-/* The picture itself */
-.cinematic-container .cinematic-image {
-    z-index: 2;
-    object-fit: contain;
-}
-
-/* A shadow, so that the words can be read */
-.cinematic-container .cinematic-overlay,
-.cinematic-container .cinematic-overlay-darker {
-    z-index: 3;
-    background: linear-gradient(to bottom,
-            rgba(0, 0, 0, 0.90) 0%,
-            rgba(0, 0, 0, 0.75) 30%,
-            rgba(0, 0, 0, 0.50) 60%,
-            rgba(0, 0, 0, 0.30) 90%);
-    transition: all 0.5s ease;
-}
-
-/* The words. A long prayer, such as the Litany, can be scrolled. */
+/* The words stand at the bottom. A long prayer, such as the Litany, can be scrolled. */
 .cinematic-container .cinematic-content {
-    z-index: 4;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: flex-start;
-    padding-top: 3vh;
+    position: relative;
+    z-index: var(--z-raised);
+    grid-row: 1;
+    overflow-x: hidden;
     overflow-y: auto;
+    scrollbar-width: none;
 }
 
-.cinematic-container .cinematic-main {
-    /* The end of a long prayer can be scrolled above the buttons */
-    flex: none;
-    width: 100%;
-    max-width: 1200px;
-    padding-bottom: var(--prayer-nav-height);
-}
-
-/* As high as the screen, or higher when the prayer is longer */
-.cinematic-container .cinematic-main.h-full {
-    height: auto;
-    min-height: 100%;
-}
-
-/* A shadow behind the bottom bar */
-.cinematic-container::after {
-    content: '';
-    position: fixed;
-    right: 0;
-    bottom: 0;
-    left: 0;
-    z-index: 99;
-    height: 100px;
-    background: linear-gradient(to top,
-            rgba(0, 0, 0, 0.6) 0%,
-            rgba(0, 0, 0, 0.3) 50%,
-            rgba(0, 0, 0, 0) 100%);
-    pointer-events: none;
-}
-
-/* ===== While the text is hidden, the title and the fruit stay, and the picture is lighter ===== */
-
-.cinematic-container .cinematic-content.text-hidden .cinematic-text {
+.cinematic-container .cinematic-content::-webkit-scrollbar {
     display: none;
 }
 
-.cinematic-container:has(.cinematic-content.text-hidden) .cinematic-overlay,
-.cinematic-container:has(.cinematic-content.text-hidden) .cinematic-overlay-darker {
-    background: linear-gradient(to bottom,
-            rgba(0, 0, 0, 0.55) 0%,
-            rgba(0, 0, 0, 0.40) 30%,
-            rgba(0, 0, 0, 0.20) 60%,
-            rgba(0, 0, 0, 0.00) 90%);
+.cinematic-container .cinematic-room {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    min-height: 100%;
 }
 
-/* ===== The words ===== */
-
-.cinematic-container .cinematic-title {
-    margin-bottom: var(--spacing-md);
-    font-size: 2rem;
-    font-weight: bold;
-    text-align: center;
-    text-transform: uppercase;
-    color: #FFD700;
+/* The shadow belongs to the words: as long as they are, so they can be read on every picture */
+.cinematic-container .cinematic-main {
+    position: relative;
+    padding: 0 var(--space-5) var(--space-3);
+    background: rgba(var(--night), 0.84);
 }
 
-.cinematic-container .cinematic-fruit-label {
-    margin: var(--spacing-sm) 0;
-    font-size: 1.75rem;
-    font-weight: bold;
-    text-align: center;
-    text-transform: uppercase;
-    color: #FFD700;
-}
-
-.cinematic-container .cinematic-text {
-    max-width: 800px;
-    font-size: 1.375rem;
-    line-height: 1.7;
-    text-align: center;
-    color: #F3F4F6;
-}
-
-/* The response, as in "Holy Mary, Mother of God" */
-.cinematic-container .cinematic-text.mt-4 {
-    margin-top: 1rem;
-    font-weight: 600;
-    color: #FBBF24;
-}
-
-/* The beads, near the bottom of the picture */
-.cinematic-container .cinematic-bead-counter {
+.cinematic-container .cinematic-main::before {
+    content: '';
     position: absolute;
-    bottom: 30%;
-    left: 50%;
+    right: 0;
+    bottom: 100%;
+    left: 0;
+    height: 72px;
+    background: linear-gradient(to top, rgba(var(--night), 0.84), rgba(var(--night), 0.55) 45%, transparent);
+    pointer-events: none;
+}
+
+.cinematic-container .prayer-words {
+    max-width: 640px;
+    margin-inline: auto;
+}
+
+/* The Litany begins below the picture, and goes over it as it is said */
+.cinematic-container.has-litany .cinematic-room {
+    padding-top: 34vh;
+}
+
+/* The beads, and room for the buttons at the bottom of the screen */
+.cinematic-container .cinematic-dock {
+    position: relative;
     z-index: var(--z-raised);
-    flex-wrap: nowrap;
-    gap: var(--spacing-xs);
-    transform: translateX(-50%);
+    grid-row: 2;
+    padding-bottom: var(--prayer-nav-height);
+    background: rgba(var(--night), 0.84);
 }
 
-@media (max-width: 768px) {
-    .cinematic-container .cinematic-title {
-        font-size: 1.75rem;
+/* On a wide screen the picture stands beside the words, and nothing covers it */
+@media (min-width: 900px) {
+    .cinematic-container {
+        --art-height: calc(100vh - var(--art-above) - var(--prayer-nav-height) - 32px);
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
     }
 
-    .cinematic-container .cinematic-fruit-label {
-        font-size: 1.5rem;
+    .cinematic-container .mystery-art-painting {
+        --frame-height: min(43vw / var(--shape), var(--art-height));
     }
 
-    .cinematic-container .cinematic-text {
-        font-size: 1.25rem;
+    .cinematic-container .mystery-art-fill {
+        filter: blur(26px) brightness(0.3) saturate(1.1);
     }
-}
 
-/* ===== Small helpers ===== */
+    .cinematic-container .mystery-art-frame {
+        top: calc(var(--art-top) + 20px + (var(--art-height) - var(--frame-height)) / 2);
+        left: 25.5%;
+        width: min(43vw, calc(var(--art-height) * var(--shape)));
+        border-radius: var(--corner-medium);
+        box-shadow: var(--shadow-high);
+        -webkit-mask-image: none;
+        mask-image: none;
+    }
 
-.cinematic-container .space-y-2 > * + * {
-    margin-top: 0.5rem;
-}
+    .cinematic-container .cinematic-content,
+    .cinematic-container .cinematic-dock {
+        grid-column: 2;
+        background: none;
+    }
 
-.cinematic-container .space-y-4 > * + * {
-    margin-top: 1rem;
-}
+    .cinematic-container .cinematic-room {
+        justify-content: center;
+    }
 
-.cinematic-container .space-y-6 > * + * {
-    margin-top: 1.5rem;
-}
+    .cinematic-container .cinematic-main {
+        padding: var(--space-5) var(--space-12) var(--space-5) var(--space-5);
+        background: none;
+    }
 
-.cinematic-container .max-w-2xl {
-    max-width: 42rem;
-}
+    .cinematic-container .cinematic-main::before {
+        display: none;
+    }
 
-.cinematic-container .mx-auto {
-    margin-right: auto;
-    margin-left: auto;
-}
+    .cinematic-container.has-litany .cinematic-room {
+        padding-top: 0;
+    }
 
-.cinematic-container .px-6 {
-    padding-right: 1.5rem;
-    padding-left: 1.5rem;
+    .cinematic-container .cinematic-dock {
+        padding: 0 var(--space-12) calc(var(--prayer-nav-height) + var(--space-2)) var(--space-5);
+    }
 }

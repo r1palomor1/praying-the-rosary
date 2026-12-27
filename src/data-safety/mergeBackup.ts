@@ -8,10 +8,11 @@
  */
 import type { ArchivedJourney } from './bibleJourney';
 import { isDay, isExpired, isFields, isRosaryEntry, type Fields } from './counts';
-import { HISTORY_QUARANTINE_KEY, findKeyEntry, type MergeRule } from './keyRegistry';
+import { HISTORY_QUARANTINE_KEY, INTENTIONS_KEY, findKeyEntry, type MergeRule } from './keyRegistry';
 import { itemIdentity } from './listItems';
 import { planBible } from './mergeBible';
 import { copiesOfUnreadable, fitsKey, listOf, parseStored, planList, type Changes, type Context, type SectionPlan } from './mergeLists';
+import { isIntention, mergeIntentions } from './mergeIntentions';
 import { mergeSavedItems } from './mergeSavedItems';
 import { mergeSettings } from './mergeSettings';
 
@@ -48,6 +49,8 @@ export interface JourneyInfo {
 
 export interface ImportSummary {
     sections: Record<SectionId, SectionSummary>;
+    /** The person's own intentions. They belong to the section `rosary`. */
+    intentions: SectionSummary;
     /** Start dates that differ, and the one that would be used. */
     startDates: { section: StartDateSection; device: string; file: string; after: string }[];
     bible: {
@@ -91,6 +94,13 @@ function planHistory(ctx: Context, key: string, rule: MergeRule, isEntry: (item:
     const after = planList(ctx, changes, key, file, rule);
     const ids = (items: unknown[]) => new Set(items.filter(isEntry).map((item) => itemIdentity(item, rule)));
     return { changes, counts: compare(ids(device), ids(file), ids(after)) };
+}
+
+function planIntentions(ctx: Context, changes: Changes): SectionSummary {
+    const device = listOf(parseStored(ctx.current[INTENTIONS_KEY]));
+    const { items, counts } = mergeIntentions(device, listOf(ctx.data[INTENTIONS_KEY]).filter(isIntention), ctx.mode);
+    if (items !== device) changes[INTENTIONS_KEY] = JSON.stringify(items);
+    return counts;
 }
 
 function planRosary(ctx: Context): SectionPlan {
@@ -187,6 +197,7 @@ export function planImport(current: Record<string, string>, backup: { data: Reco
     const fromFile = (section: StartDateSection) => choices.startDatesFromFile?.includes(section) ?? false;
 
     const rosary = planRosary(ctx);
+    const intentions = planIntentions(ctx, rosary.changes);
     const sacred = planSacred(ctx);
     const bible = planBible(ctx, choices.bible);
     const plans: Record<SectionId, SectionPlan> = {
@@ -201,9 +212,10 @@ export function planImport(current: Record<string, string>, backup: { data: Reco
     const writes: Record<string, string> = {};
     const removes: string[] = [];
     const sections = {} as Record<SectionId, SectionSummary>;
+    const ifChosen = (section: SectionId, counts: SectionSummary) => (chosen(section) ? counts : { ...counts, after: counts.device, added: 0, lost: 0 });
     for (const section of SECTIONS) {
         const { changes, counts } = plans[section];
-        sections[section] = chosen(section) ? counts : { ...counts, after: counts.device, added: 0, lost: 0 };
+        sections[section] = ifChosen(section, counts);
         if (!chosen(section)) continue;
         for (const [key, value] of Object.entries(changes)) {
             if (value === null && key in current) removes.push(key);
@@ -219,6 +231,7 @@ export function planImport(current: Record<string, string>, backup: { data: Reco
         archive: withBible ? bible.archive : [],
         summary: {
             sections,
+            intentions: ifChosen('rosary', intentions),
             startDates,
             bible: withBible ? bible.summary : { ...bible.summary, needsChoice: false, lostChapters: 0, lostFinished: 0 },
             unknown: Object.keys(backup.data).filter((key) => !findKeyEntry(key)),

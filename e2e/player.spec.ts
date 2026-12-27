@@ -1,6 +1,6 @@
 /** Phase 2.1: one player for the prayer screen and quick play, and only one voice at a time. */
 import type { Page } from '@playwright/test';
-import { expect, openRosaryHome, progressAt, rosaryCard, startPraying, startWithData, stepOnScreen, stored, takeOverSpeech, test } from './app';
+import { beadCount, expect, openRosaryHome, openSettingsWhilePraying, progressAt, rosaryCard, startPraying, startWithData, stepOnScreen, stored, takeOverSpeech, test } from './app';
 
 const PROGRESS = 'rosary_prayer_progress_glorious';
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
@@ -39,7 +39,7 @@ test.describe('the voice goes on', () => {
         await rosaryCard(page).click();
         await expect(page).toHaveURL(at('prayer'));
         await expect(audioButton(page)).toHaveAccessibleName('Stop');
-        await expect(page.locator('.bead-active')).toHaveCount(7);
+        await expect(beadCount(page)).toHaveText('Hail Mary 7 of 10');
         expect((await voice.said()).length, 'nothing is said again').toBe(said);
         expect(await voice.cancels(), 'nothing is interrupted').toBe(between);
         expect(cancels).toBeGreaterThan(0);
@@ -55,22 +55,24 @@ test.describe('the voice goes on', () => {
         expect(await step(page)).toBe(14);
     });
 
-    test('on any other screen it waits, and goes on with the interrupted words', async ({ page, context }) => {
+    // Mysteries, Prayers and Progress have a small player bar: see mini-player.spec.ts
+    test('outside the Rosary it waits, and goes on with the interrupted words', async ({ page, context }) => {
         await startWithData(context, progressAt(12));
         await startPraying(page);
         const voice = await takeOverSpeech(page);
         await audioButton(page).click();
         await voice.finish();
         await page.goBack();
-        for (const tab of ['Mysteries', 'Prayers', 'Progress']) {
-            await expect(page).toHaveURL(at('home'));
-            if (!(await voice.now())) await page.locator('.play-all-btn-large').click();
-            if (await page.locator('.mystery-screen-container').count()) await page.goBack();
+        await page.goBack();
+        for (const name of ['SACRED', 'READINGS', 'BIBLE', 'INSPIRATION']) {
+            await expect(page).toHaveURL(at('prayer-selection'));
+            if (!(await voice.now())) await button(page, 'Play Rosary').click();
             expect(await voice.now()).toMatch(/^Holy Mary/);
-            await button(page, tab).click();
+            await page.locator('button.prayer-card', { hasText: name }).click();
             await expect.poll(() => voice.now()).toBeNull();
             await page.waitForTimeout(700);
             expect(await voice.now()).toBeNull();
+            await expect(page.locator('.mini-player')).toHaveCount(0);
             expect(await step(page)).toBe(12);
             await page.goBack();
         }
@@ -181,11 +183,11 @@ test('R11: English to Spanish during a prayer keeps the place and changes the vo
     await startPraying(page);
     const voice = await takeOverSpeech(page);
     await audioButton(page).click();
-    await page.getByRole('button', { name: 'Settings' }).click();
+    await openSettingsWhilePraying(page);
     await page.locator('.settings-modal-v2').last().getByRole('button', { name: /Language/ }).click();
     await page.goBack();
     expect(await voice.now()).toMatch(/^Hail Mary/);
-    await expect(page.locator('.cinematic-text').first()).toContainText('Dios te salve, María');
+    await expect(page.locator('.prayer-text').first()).toContainText('Dios te salve, María');
     await voice.finish();
     expect(await voice.now()).toMatch(/^Santa María/);
     expect(await voice.manner()).toMatchObject({ lang: 'es-ES' });

@@ -1,0 +1,69 @@
+/* What can be set while praying: one line for each, with a symbol, its name and how it is set now */
+.prayer-option {
+    display: grid;
+    grid-template-columns: 24px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--space-1) var(--space-4);
+    width: 100%;
+    min-height: 60px;
+    padding: var(--space-2) 0;
+    border: none;
+    border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+    background: transparent;
+    color: var(--text-strong);
+    font-size: 1rem;
+    text-align: left;
+}
+
+label.prayer-option,
+button.prayer-option {
+    cursor: pointer;
+}
+
+.prayer-option:first-child {
+    padding-top: 0;
+}
+
+button.prayer-option:last-of-type {
+    border-bottom: none;
+}
+
+.prayer-options-gestures {
+    margin: 0;
+    font-size: 0.875rem;
+    line-height: 1.5;
+    color: var(--text);
+}
+
+.prayer-option > svg:first-child {
+    color: var(--accent-text);
+}
+
+.prayer-option > svg:last-child {
+    color: var(--text-quiet);
+}
+
+.prayer-option:focus-visible {
+    outline: 2px solid var(--accent-text);
+    outline-offset: 2px;
+    border-radius: var(--corner-small);
+}
+
+.prayer-option b,
+.prayer-option small {
+    display: block;
+    line-height: 1.35;
+}
+
+.prayer-option b {
+    font-weight: 600;
+}
+
+.prayer-option small {
+    font-size: 0.875rem;
+    color: var(--text);
+}
+
+.prayer-option .prayer-option-choice {
+    grid-column: 2 / -1;
+}

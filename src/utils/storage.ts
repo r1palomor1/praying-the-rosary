@@ -77,8 +77,11 @@ export function loadSettings(): AppSettings | null {
     return readJson<AppSettings | null>(STORAGE_KEYS.SETTINGS, null);
 }
 
+/** In seconds, after a mystery was announced. */
+export const MEDITATION_SILENCES = [0, 15, 30, 60] as const;
+
 /** The settings the app itself uses. What else is stored with them is only kept. */
-export type UsedSettings = Required<Pick<AppSettings, 'language' | 'theme' | 'audioEnabled' | 'volume' | 'speechRate' | 'fontSize' | 'mysteryLayout' | 'announcement' | 'prayerVoice' | 'voiceNames' | 'keepScreenOn'>>;
+export type UsedSettings = Required<Pick<AppSettings, 'language' | 'theme' | 'audioEnabled' | 'volume' | 'speechRate' | 'fontSize' | 'mysteryLayout' | 'announcement' | 'prayerVoice' | 'voiceNames' | 'keepScreenOn' | 'beadVibration' | 'meditationSilence' | 'readIntentions'>>;
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
@@ -103,6 +106,9 @@ export function loadUsedSettings(other: UsedSettings): UsedSettings {
         prayerVoice: oneOf(saved.prayerVoice, ['recorded', 'phone'], other.prayerVoice),
         voiceNames: isVoiceNames(saved.voiceNames) ? saved.voiceNames : other.voiceNames,
         keepScreenOn: oneOf(saved.keepScreenOn, [true, false], other.keepScreenOn),
+        beadVibration: oneOf(saved.beadVibration, [true, false], other.beadVibration),
+        meditationSilence: oneOf(saved.meditationSilence, MEDITATION_SILENCES, other.meditationSilence),
+        readIntentions: oneOf(saved.readIntentions, [true, false], other.readIntentions),
     };
 }
 
@@ -122,6 +128,9 @@ export function getDefaultSettings(): UsedSettings {
         prayerVoice: 'recorded',
         voiceNames: {},
         keepScreenOn: true,
+        beadVibration: false,
+        meditationSilence: 0,
+        readIntentions: false,
     };
 }
 

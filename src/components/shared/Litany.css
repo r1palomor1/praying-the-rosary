@@ -4,23 +4,7 @@
     flex-direction: column;
     width: 100%;
     max-width: 600px;
-    margin: 0 auto;
-    padding: var(--spacing-md) var(--spacing-md) 150px;
-}
-
-@media (max-width: 768px) {
-    .litany-container-new {
-        margin-bottom: var(--spacing-sm);
-    }
-}
-
-.litany-container-new .litany-title-new {
-    margin-bottom: var(--spacing-lg);
-    font-size: 1.5rem;
-    font-weight: 700;
-    text-align: center;
-    text-transform: uppercase;
-    color: #FFD700;
+    margin: var(--space-4) auto 0;
 }
 
 .litany-container-new .litany-list-new {
@@ -82,7 +66,7 @@
 .litany-container-new .litany-reminder {
     padding: 0.5rem 0;
     font-family: var(--font-body);
-    font-size: 1.5rem;
+    font-size: 1.375rem;
     font-weight: 600;
     text-align: left;
     color: var(--color-text-primary);

@@ -88,12 +88,27 @@ describe('the app of commit 34c862c and a new file', () => {
     it('keeps its own settings from a file that also has the new ones', async () => {
         loadIntoStorage(storageDumps.heavyUser);
         const settings = JSON.parse(storageDumps.heavyUser.rosary_settings);
-        const added = { announcement: 'full', prayerVoice: 'phone', keepScreenOn: false, voiceNames: { en: { leader: 'Samantha' } } };
+        const added = { announcement: 'full', prayerVoice: 'phone', keepScreenOn: false, voiceNames: { en: { leader: 'Samantha' } }, beadVibration: true, meditationSilence: 30, readIntentions: true };
         localStorage.setItem('rosary_settings', JSON.stringify({ ...settings, ...added }));
         const newFile = await OldBackupManager.parseBackupFile(fileOf(await BackupManager.exportData()));
         localStorage.removeItem('rosary_settings');
         OldBackupManager.applyDataToStorage(newFile.data);
         expect(JSON.parse(localStorage.getItem('rosary_settings')!)).toEqual({ ...settings, ...added });
+    });
+
+    it('takes a file with intentions, keeps them as they are, and leaves out nothing else', async () => {
+        loadIntoStorage(storageDumps.heavyUser);
+        const intentions = JSON.stringify([{ id: '1766700000003-a', text: 'For Maria', addedOn: '2026-12-24', state: 'active', decade: 1, changedAt: 3 }]);
+        localStorage.setItem('rosary_intentions_v1', intentions);
+        const file = await BackupManager.exportData();
+        const newFile = await OldBackupManager.parseBackupFile(fileOf(file));
+        localStorage.clear();
+        OldBackupManager.applyDataToStorage(newFile.data);
+        expect(localStorage.getItem('rosary_intentions_v1')).toBe(intentions);
+        expect(localStorage.getItem('rosary_prayer_history')).toBe(storageDumps.heavyUser.rosary_prayer_history);
+        // And a file that the old app writes afterwards does not take them away here
+        localStorage.setItem('rosary_intentions_v1', intentions);
+        expect(JSON.parse(await OldBackupManager.exportData()).data).not.toHaveProperty('rosary_intentions_v1');
     });
 
     it('can still undo with the copy the new version leaves', () => {

@@ -152,14 +152,42 @@ export async function startPraying(page: Page) {
 /** Home has two identical settings windows on top of each other; this is the one a person touches. */
 export const settingsWindow = (page: Page) => page.locator('.settings-modal-v2').last();
 
+/** The window with everything that can be set while praying. */
+export const openOptions = (page: Page) => page.getByRole('button', { name: /^(Prayer options|Opciones de oración)$/ }).click();
+
+export async function openSettingsWhilePraying(page: Page) {
+    await openOptions(page);
+    await page.getByRole('button', { name: /^(All settings|Toda la configuración)/ }).click();
+}
+
+export async function setOption(page: Page, name: RegExp, isOn: boolean) {
+    await openOptions(page);
+    await page.locator('.prayer-options').getByRole('switch', { name }).setChecked(isOn);
+    await closeWindow(page);
+}
+
+export async function chooseLayout(page: Page, layout: 'cinematic' | 'classic') {
+    await openOptions(page);
+    await page.locator('.prayer-options').getByRole('button', { name: layout === 'classic' ? /^(Classic|Clásico)$/ : /^(Cinematic|Inmersivo)$/ }).click();
+    await closeWindow(page);
+}
+
+/** The place on the string of beads, as it is written there. */
+export const beadCount = (page: Page) => page.locator('.bead-string-count');
+
+async function closeWindow(page: Page) {
+    await page.keyboard.press('Escape');
+    await expect(page.locator('dialog[open]')).toHaveCount(0);
+}
+
 export const nextButton = (page: Page) => page.getByRole('button', { name: 'Next', exact: true });
 
 /** What the person sees of the current step. */
 export const stepOnScreen = (page: Page) =>
     page.evaluate(() => ({
-        title: document.querySelector('.cinematic-title, .litany-title-new, .classic-card-title')?.textContent ?? '',
-        text: [...document.querySelectorAll('.cinematic-text, .litany-row-new, .classic-text')].map((e) => e.textContent).join('\n'),
-        progress: (document.querySelector('.progress-bar-fill') as HTMLElement | null)?.style.width,
+        title: document.querySelector('.prayer-title')?.textContent ?? '',
+        text: [...document.querySelectorAll('.prayer-text, .litany-row-new')].map((e) => e.textContent).join('\n'),
+        progress: document.querySelector('.prayer-header-place small')?.textContent?.match(/\d+%/)?.[0],
     }));
 
 export const stored = (page: Page, key: string) =>

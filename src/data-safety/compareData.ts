@@ -1,8 +1,10 @@
 /** What would change between two moments, in numbers a person can check: for restoring a restore point. Pure. */
 import { isDay, isExpired, isFields, isRosaryEntry } from './counts';
+import { INTENTIONS_KEY } from './keyRegistry';
+import { isIntention } from './mergeIntentions';
 import { listOf, parseStored } from './mergeLists';
 
-export const COMPARED = ['rosary', 'sacred', 'bible', 'readings', 'ai'] as const;
+export const COMPARED = ['rosary', 'intentions', 'sacred', 'bible', 'readings', 'ai'] as const;
 export type ComparedSection = (typeof COMPARED)[number];
 
 export interface Difference {
@@ -22,6 +24,7 @@ const READINGS_DAY = 'dailyReadings_completed_';
 function itemsOf(stored: Stored, section: ComparedSection, now: number): Set<string> {
     const list = (key: string) => listOf(parseStored(stored[key]));
     if (section === 'rosary') return new Set(list('rosary_prayer_history').filter(isRosaryEntry).map(({ date, mysteryType }) => `${date}|${mysteryType}`));
+    if (section === 'intentions') return new Set(list(INTENTIONS_KEY).filter(isIntention).map(({ id }) => id));
     if (section === 'sacred') return new Set(list('sacred_prayer_history').filter(isFields).filter(({ date }) => isDay(date)).map(({ date }) => `${date}`));
     if (section === 'bible') return new Set(list('bible_completed_days').map((day) => `${stored.bible_start_date}|${day}`));
     if (section === 'readings') return new Set(Object.keys(stored).filter((key) => key.startsWith(READINGS_DAY) && list(key).length > 0));

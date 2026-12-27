@@ -1,7 +1,7 @@
 /* Short messages, above the bottom bar and in front of everything, also of a window */
 .toast-container {
     position: fixed;
-    bottom: calc(80px + var(--safe-bottom));
+    bottom: calc(80px + var(--safe-bottom) + var(--mini-player-height));
     left: 50%;
     transform: translateX(-50%);
     z-index: var(--z-message);

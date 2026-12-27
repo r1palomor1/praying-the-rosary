@@ -11,6 +11,8 @@ export interface Clip {
     seconds: number;
     /** 1 is as it was recorded. */
     speed: number;
+    /** How many seconds later than expected it may end. Without it there is time enough for a slow phone. */
+    patience?: number;
 }
 
 export interface ClipEvents {
@@ -21,9 +23,16 @@ export interface ClipEvents {
     onInterrupted: () => void;
 }
 
-/** Ten seconds in which nothing is heard, as a WAV file: 8000 samples a second of 8 bits. */
-function makeSilence(): string {
-    const samples = 80_000;
+const silences = new Map<number, string>();
+
+/** So many seconds in which nothing is heard, as a WAV file: 8000 samples a second of 8 bits. */
+export function silenceOf(seconds: number): string {
+    const made = silences.get(seconds) ?? makeSilence(seconds * 8000);
+    silences.set(seconds, made);
+    return made;
+}
+
+function makeSilence(samples: number): string {
     const file = new DataView(new ArrayBuffer(44 + samples));
     const write = (at: number, text: string) => [...text].forEach((letter, index) => file.setUint8(at + index, letter.charCodeAt(0)));
     write(0, 'RIFF');
@@ -59,7 +68,7 @@ class ClipDeck {
     /** Call it in the tap itself: some phones only let an element play later when it was started by a tap. */
     wake(): void {
         if (!this.background || !this.players) {
-            const silence = makeSilence();
+            const silence = silenceOf(10);
             this.background = new Audio(silence);
             this.background.loop = true;
             this.background.onpause = () => this.interrupt();
@@ -70,7 +79,7 @@ class ClipDeck {
         if (this.background.paused) void this.background.play().catch(() => {});
     }
 
-    play({ address, seconds, speed }: Clip, { onEnd, onFailed, onInterrupted }: ClipEvents): void {
+    play({ address, seconds, speed, patience = seconds / speed + 5 }: Clip, { onEnd, onFailed, onInterrupted }: ClipEvents): void {
         this.wake();
         const run = ++this.run;
         clearTimeout(this.timer);
@@ -95,7 +104,7 @@ class ClipDeck {
         this.timer = setTimeout(() => over(() => {
             player.pause();
             onFailed();
-        }), ((seconds / speed) * 2 + 5) * 1000);
+        }), (seconds / speed + patience) * 1000);
         player.play().catch((error: DOMException) => { if (error.name !== 'AbortError') over(onFailed); });
     }
 

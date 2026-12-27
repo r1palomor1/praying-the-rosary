@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useApp } from '../context/AppContext';
+import { useSessionState } from '../context/prayerSessionContext';
 import { mysterySets } from '../data/mysteries';
 import { BottomNav } from './BottomNav';
 import { ConfirmModal } from './ConfirmModal';
@@ -136,6 +137,8 @@ export function MysteriesScreen({ onNavigateHome, onNavigateToPrayers, onStartPr
     // Include current date to ensure progress refreshes daily
     const currentDate = localISODate();
     const storedVersion = useDataVersion(['progress']);
+    // While this page is open, the voice goes on to the next prayers
+    const { stepIndex } = useSessionState();
     const progressData = useMemo(() => {
         const data: Record<string, MysteryProgress | null> = {};
 
@@ -160,7 +163,7 @@ export function MysteriesScreen({ onNavigateHome, onNavigateToPrayers, onStartPr
         });
 
         return data;
-    }, [language, currentDate, storedVersion]);
+    }, [language, currentDate, storedVersion, stepIndex]);
 
     // Smart sorting: In-progress first, then today's mystery, then traditional order
     const sortedMysteries = useMemo(() => {

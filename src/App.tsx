@@ -5,6 +5,7 @@
 import { useState, useEffect, useMemo, useRef, lazy, Suspense } from 'react';
 import { AppProvider, useApp } from './context/AppContext';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { MiniPlayer } from './components/MiniPlayer';
 import { silenceEveryone } from './audio/audioOwner';
 import { PrayerSessionProvider } from './context/PrayerSessionProvider';
 import { usePrayerSession, useSessionState } from './context/prayerSessionContext';
@@ -16,7 +17,9 @@ import { useAppNavigation } from './navigation/useAppNavigation';
 import { useInUse } from './pwa/inUse';
 import { useAppUpdate } from './pwa/useAppUpdate';
 import { recordRosaryCompletion, recordSacredCompletion } from './services/completions';
+import { useLockedPhone } from './hooks/useLockedPhone';
 import { useLockScreen } from './hooks/useLockScreen';
+import { useMiniPlayer } from './hooks/useMiniPlayer';
 import { stopEverythingPlaying } from './services/dataRefresh';
 import { loadPrayerProgress, hasValidPrayerProgress } from './utils/storage';
 import { subscribeToData, useDataVersion } from './data-safety/dataEvents';
@@ -30,7 +33,10 @@ import type { MysterySetType } from './types';
 // Lazy load screen components for code splitting
 const HomeScreen = lazy(() => import('./components/HomeScreen'));
 const MysteriesScreen = lazy(() => import('./components/MysteriesScreen'));
-const MysteryScreen = lazy(() => (isSharedPlayer ? import('./components/MysteryScreen') : import('./legacy/MysteryScreenV1')));
+// Each on its own: with both in one lazy(), the build loads the styles of only one of them
+const PrayerScreen = lazy(() => import('./components/MysteryScreen'));
+const OldPrayerScreen = lazy(() => import('./legacy/MysteryScreenV1'));
+const MysteryScreen = isSharedPlayer ? PrayerScreen : OldPrayerScreen;
 const CompletionScreen = lazy(() => import('./components/CompletionScreen'));
 const PrayersScreen = lazy(() => import('./components/PrayersScreen'));
 const ProgressScreen = lazy(() => import('./components/ProgressScreen'));
@@ -45,7 +51,9 @@ const DebugPanel = lazy(() => import('./components/DebugPanel').then(({ DebugPan
 
 import './styles/index.css';
 
-const SCREENS_WITH_VOICE: readonly AppScreen[] = ['prayer', 'home', FIRST_SCREEN];
+/** Here the small player bar controls the voice. The prayer, the Rosary home and the first screen have their own buttons for it. */
+const SCREENS_WITH_BAR: readonly AppScreen[] = ['mysteries', 'prayers', 'progress'];
+const SCREENS_WITH_VOICE: readonly AppScreen[] = ['prayer', 'home', FIRST_SCREEN, ...SCREENS_WITH_BAR];
 
 function AppContent() {
   const { language, clearSession, completeSession, currentMysterySet, setCurrentMysterySet, startNewSession, stopAudio } = useApp();
@@ -82,19 +90,27 @@ function AppContent() {
   }), [currentMysterySet]);
   const currentScreen = useAppNavigation(navigationRules);
 
-  // The voice goes on where it can be stopped: in the prayer, on the Rosary home and on the first screen.
-  // Anywhere else it waits at its place.
+  // The voice goes on where it can be stopped. Anywhere else it waits at its place.
   useEffect(() => {
     if (!SCREENS_WITH_VOICE.includes(currentScreen)) session.pause();
     if (currentScreen === 'prayer') isSayingLastNights.current = false;
   }, [currentScreen, session]);
+  const isBarHere = SCREENS_WITH_BAR.includes(currentScreen);
+  const miniPlayer = useMiniPlayer(isBarHere, currentMysterySet);
+  // Paused in the bar, last night's Rosary can still go on there
+  const canGoOn = isPraying || miniPlayer.isShown;
   useEffect(() => {
-    if (isPraying || !isSayingLastNights.current) return;
+    if (canGoOn || !isSayingLastNights.current) return;
     isSayingLastNights.current = false;
     setCurrentMysterySet(getTodaysMystery());
-  }, [isPraying, setCurrentMysterySet]);
+  }, [canGoOn, setCurrentMysterySet]);
+  // Other mysteries were chosen: those before are not said any longer
+  useEffect(() => {
+    if (session.getState().prayerId !== currentMysterySet) session.pause();
+  }, [currentMysterySet, session]);
 
   useLockScreen(SCREENS_WITH_VOICE.includes(currentScreen));
+  useLockedPhone(currentScreen === 'prayer' || isBarHere);
 
   // Everything but the first screen counts as praying or reading: no update may interrupt it
   useInUse(currentScreen !== FIRST_SCREEN);
@@ -189,6 +205,9 @@ function AppContent() {
     localStorage.setItem('continuous_mode_active', 'true');
     navigate('prayer');
   };
+
+  /** From the pages with the bar. When the voice prays, it goes on in the prayer. */
+  const handleGoOnPraying = () => (session.isPlaying ? handleStartPrayerWithContinuous() : handleStartPrayer());
 
   /** The Rosary has been recorded already, when its last prayer ended. */
   const handleCompletePrayer = () => {
@@ -306,14 +325,14 @@ function AppContent() {
           <MysteriesScreen
             onNavigateHome={handleNavigateToHome}
             onNavigateToPrayers={handleNavigateToPrayers}
-            onStartPrayer={startMystery}
+            onStartPrayer={(mysteryType) => (mysteryType === currentMysterySet ? handleGoOnPraying() : startMystery(mysteryType))}
           />
         )}
         {currentScreen === 'prayers' && (
           <PrayersScreen
             onNavigateHome={handleNavigateToHome}
             onNavigateToMysteries={handleNavigateToMysteries}
-            onStartPrayer={handleStartPrayer}
+            onStartPrayer={handleGoOnPraying}
             onNavigateToCompletion={handleCompleteFromPrayersTab}
           />
         )}
@@ -322,7 +341,7 @@ function AppContent() {
             onNavigateHome={handleNavigateToHome}
             onNavigateToMysteries={handleNavigateToMysteries}
             onNavigateToPrayers={handleNavigateToPrayers}
-            onStartPrayer={handleStartPrayer}
+            onStartPrayer={handleGoOnPraying}
           />
         )}
         {currentScreen === 'prayer' && (
@@ -384,6 +403,7 @@ function AppContent() {
         <ScreenReady moveFocus={hasChanged} />
       </Suspense>
       </ErrorBoundary>
+      <MiniPlayer isHere={isBarHere} isShown={miniPlayer.isShown} onOpen={handleGoOnPraying} onClose={miniPlayer.close} />
     </div>
   );
 }

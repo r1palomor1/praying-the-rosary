@@ -8,6 +8,8 @@ export interface SpokenSegment {
     text: string;
     gender: 'female' | 'male';
     rate?: number;
+    /** Someone's own words: never written to the log, and only for a voice that does not need the internet. */
+    isPrivate?: boolean;
     postPause?: number;
     onStart?: () => void;
     onEnd?: () => void;
@@ -20,12 +22,13 @@ const WORDS_PER_SECOND = 3;
 
 /** Long texts are spoken in parts. What belongs to a text happens at its first and its last part. */
 function utterancesOf(segments: SpokenSegment[]): SpokenSegment[] {
-    return segments.flatMap(({ text, gender, rate, onStart, onEnd, postPause }) => {
+    return segments.flatMap(({ text, gender, rate, isPrivate, onStart, onEnd, postPause }) => {
         const chunks = speechChunks(sanitizeTextForSpeech(text));
         return chunks.map((chunk, index): SpokenSegment => ({
             text: chunk,
             gender,
             rate,
+            isPrivate,
             ...(index === 0 && { onStart }),
             ...(index === chunks.length - 1 && { onEnd, postPause }),
         }));
@@ -196,9 +199,18 @@ class UnifiedTTSManager {
                 text = "\u200B " + text; // Zero-width space instead of commas
             }
 
+            // Some voices send what they say to the internet
+            const voices = segment.isPrivate ? synth.getVoices().filter(({ localService }) => localService !== false) : synth.getVoices();
+            const voice = pickVoice(voices, this.language, segment.gender === 'female' ? 'leader' : 'response', this.voiceNames);
+            if (segment.isPrivate && !voice) {
+                segment.onEnd?.();
+                currentIndex++;
+                speakNext();
+                return;
+            }
+
             const utterance = new SpeechSynthesisUtterance(text);
             this.activeUtterance = utterance; // Prevent GC
-            const voice = pickVoice(synth.getVoices(), this.language, segment.gender === 'female' ? 'leader' : 'response', this.voiceNames);
             if (voice) utterance.voice = voice;
             utterance.lang = voice?.lang.replace('_', '-') ?? (this.language === 'en' ? 'en-US' : 'es-ES');
             utterance.volume = this.volume;
@@ -215,7 +227,8 @@ class UnifiedTTSManager {
 
             // One text that fails is passed over
             const fail = () => finish(() => {
-                this.failuresInARow++;
+                // The Rosary does not stop for an intention that could not be read
+                if (!segment.isPrivate) this.failuresInARow++;
                 if (this.failuresInARow >= MAX_FAILURES) {
                     this.failuresInARow = 0;
                     this.stop();
@@ -256,7 +269,7 @@ class UnifiedTTSManager {
                 if (event.error === 'interrupted' || event.error === 'canceled') {
                     return;
                 }
-                console.error('Speech synthesis error:', event);
+                console.error('Speech synthesis error:', segment.isPrivate ? event.error : event);
                 fail();
             };
 
@@ -264,7 +277,7 @@ class UnifiedTTSManager {
             const words = text.trim().split(/\s+/).length;
             this.watchdog = setTimeout(() => {
                 if (this.playbackId !== playbackId || this.activeUtterance !== utterance) return;
-                console.error('The voice did not finish this text:', text);
+                console.error('The voice did not finish this text:', segment.isPrivate ? '(an intention)' : text);
                 synth.cancel();
                 fail();
             }, ((words / (WORDS_PER_SECOND * utterance.rate)) * 3 + 5) * 1000);

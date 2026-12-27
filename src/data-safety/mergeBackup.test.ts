@@ -171,7 +171,9 @@ describe('merge', () => {
         const settings = (more: object) => read(after(device, { rosary_settings: more }), 'rosary_settings');
         const voices = { prayerVoice: 'phone', keepScreenOn: false, voiceNames: { en: { leader: 'Samantha' }, es: { response: 'Jorge' } } };
         expect(settings(voices)).toMatchObject(voices);
-        for (const field of ['prayerVoice', 'keepScreenOn', 'voiceNames']) {
+        const praying = { beadVibration: true, meditationSilence: 30, readIntentions: true };
+        expect(settings(praying)).toMatchObject(praying);
+        for (const field of ['prayerVoice', 'keepScreenOn', 'voiceNames', 'beadVibration', 'meditationSilence', 'readIntentions']) {
             for (const unusable of ['loud', 7, null, ['x'], { en: 'Samantha' }, { en: { leader: 3 } }]) expect(settings({ [field]: unusable })[field]).toBeUndefined();
         }
     });
@@ -367,5 +369,44 @@ describe('what never happens', () => {
         plan(device, data, { ...merge, bible: 'backup' });
         expect(device).toEqual(devices['a phone with other data']);
         expect(data).toEqual(backups.full.data);
+    });
+});
+
+describe('intentions', () => {
+    const KEY = 'rosary_intentions_v1';
+    const one = (id: string, text: string, changedAt: number, more = {}) => ({ id, text, addedOn: '2026-12-20', state: 'active', changedAt, ...more });
+    const phone = store({ [KEY]: [one('300-c', 'Peace', 300), one('100-a', 'For Maria', 100)] });
+    const other = store({ [KEY]: [one('200-b', 'For Ana', 200), one('100-a', 'For Maria', 500, { state: 'answered', answeredOn: '2026-12-22' })] });
+
+    it('survive export and import on an empty phone, letter by letter', () => {
+        expect(after({}, dataOf(phone))[KEY]).toBe(phone[KEY]);
+        expect(after({}, dataOf(phone), replace)[KEY]).toBe(phone[KEY]);
+    });
+
+    it('of two devices are all kept, and the later change of the same one counts, whoever imports from whom', () => {
+        const result = after(phone, dataOf(other));
+        expect(read(result, KEY).map(({ text, state }: { text: string; state: string }) => [text, state])).toEqual([['Peace', 'active'], ['For Ana', 'active'], ['For Maria', 'answered']]);
+        expect(after(other, dataOf(phone))[KEY]).toBe(result[KEY]);
+        expect(plan(result, dataOf(other)).writes).toEqual({});
+        expect(plan(phone, dataOf(other)).summary.intentions).toEqual({ device: 2, file: 2, after: 3, added: 1, lost: 0 });
+    });
+
+    it('Replace says which would be removed, and a file without any removes none', () => {
+        expect(plan(phone, dataOf(other), replace).summary.intentions).toEqual({ device: 2, file: 2, after: 2, added: 1, lost: 1 });
+        for (const data of [files.full, { [KEY]: [] }, { [KEY]: null }, { [KEY]: 'x' }, { [KEY]: [{ id: 5 }, null, one('', 'x', 1), one('1-x', '  ', 1)] }]) {
+            for (const choices of [merge, replace]) expect(after(phone, data, choices)[KEY]).toBe(phone[KEY]);
+        }
+    });
+
+    it('stay out when Rosary is not ticked', () => {
+        const { writes, summary } = plan(phone, dataOf(other), { mode: 'replace', sections: ['sacred'] });
+        expect(writes).toEqual({});
+        expect(summary.intentions).toEqual({ device: 2, file: 2, after: 2, added: 0, lost: 0 });
+    });
+
+    it('that this version cannot read stay on the device', () => {
+        const future = { id: '250-f', kind: 'novena' };
+        const device = store({ [KEY]: [future, ...read(phone, KEY)] });
+        expect(read(after(device, dataOf(other)), KEY)).toContainEqual(future);
     });
 });

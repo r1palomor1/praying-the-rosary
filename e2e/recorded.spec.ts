@@ -1,7 +1,7 @@
 /** Phase 2.2: the Rosary in recorded voices, and the items of the Rosary gate with them. The real recordings are used; some tests do not wait for their sound. */
 import type { Page } from '@playwright/test';
-import { clipNow, clips, finishClip, heard, listenToClips, type Listening } from './clips';
-import { expect, progressAt, startWithData, stored, takeOverSpeech, test } from './app';
+import { clipNow, clips, finishClip, heard, letTimePass, listenToClips, type Listening } from './clips';
+import { expect, openSettingsWhilePraying, progressAt, startWithData, stored, takeOverSpeech, test } from './app';
 
 test.use({ recordings: true });
 
@@ -45,7 +45,7 @@ for (const language of ['en', 'es'] as const) {
             expect(await page.evaluate(() => navigator.mediaSession.metadata?.album)).toMatch(language === 'en' ? /Glorious/ : /Gloriosos/);
             await hide(page, true);
             await expect(async () => {
-                await page.clock.runFor(3_000);
+                await letTimePass(page, 3_000);
                 expect(await stored(page, 'rosary_prayer_history')).not.toBeNull();
             }).toPass({ intervals: [0], timeout: 50_000 });
             expect(await stored(page, 'rosary_prayer_history')).toEqual([{ date: '2026-12-23', mysteryType: 'glorious' }]);
@@ -118,7 +118,7 @@ for (const language of ['en', 'es'] as const) {
             await audioButton(page).click();
             await expect.poll(now).toMatch(t.hail);
             expect(await speed()).toBeCloseTo(1);
-            await page.locator('.settings-btn-header').click();
+            await openSettingsWhilePraying(page);
             const window = page.locator('.settings-modal-v2').last();
             await window.locator('.settings-speed-slider').fill('1.2');
             await finishClip(page);
@@ -279,7 +279,7 @@ for (const language of ['en', 'es'] as const) {
             expect(await step(page)).toBe(46);
 
             // On a screen where it cannot be stopped, the lock screen does not start it either
-            await page.goto('/#/progress');
+            await page.goto('/#/daily-readings');
             await expect.poll(() => shown().then((now) => now.title)).toBeUndefined();
         });
 
@@ -303,7 +303,7 @@ for (const language of ['en', 'es'] as const) {
             await startWithData(context, { ...settings(), ...progressAt(80) });
             await page.addInitScript(listenToClips, 'quick');
             await pray(page, language);
-            await page.locator('.settings-btn-header').click();
+            await openSettingsWhilePraying(page);
             const window = page.locator('.settings-modal-v2').last();
             await window.getByRole('button', { name: language === 'en' ? 'Download prayers for offline' : 'Descargar oraciones sin conexión' }).click();
             const name = language === 'en' ? 'English' : 'Español';
@@ -335,7 +335,7 @@ for (const language of ['en', 'es'] as const) {
             await page.addInitScript(listenToClips, 'with sound');
             await pray(page, language);
             const voice = await takeOverSpeech(page);
-            await page.locator('.settings-btn-header').click();
+            await openSettingsWhilePraying(page);
             await page.locator('.settings-modal-v2').last().getByRole('button', { name: language === 'en' ? /^Voices/ : /^Voces/ }).click();
             const window = page.locator('.import-modal');
             await expect(window.getByRole('radio').first()).toBeChecked();
@@ -384,7 +384,7 @@ test('"Keep screen on while praying" is on, and can be switched off during the p
     expect(await on()).toBe(0);
     await audioButton(page).click();
     await expect.poll(on).toBe(1);
-    await page.locator('.settings-btn-header').click();
+    await openSettingsWhilePraying(page);
     const keep = page.locator('.settings-modal-v2').last().getByRole('switch', { name: 'Keep screen on while praying' });
     await expect(keep).toBeChecked();
     await keep.evaluate((box: HTMLInputElement) => box.click());

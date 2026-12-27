@@ -29,6 +29,12 @@ describe('what a restore would change', () => {
         expect(difference.readings).toEqual({ now: 1, then: 0, removed: 1, broughtBack: 0 });
     });
 
+    it('counts the intentions that would go away', () => {
+        const list = (...ids: string[]) => ({ rosary_intentions_v1: JSON.stringify(ids.map((id) => ({ id, text: id, addedOn: '2026-12-24', state: 'active', changedAt: 1 }))) });
+        expect(compareData(list('1-a', '2-b'), list('2-b')).intentions).toEqual({ now: 2, then: 1, removed: 1, broughtBack: 0 });
+        expect(compareData(list('1-a'), {}).intentions).toEqual({ now: 1, then: 0, removed: 1, broughtBack: 0 });
+    });
+
     it('works with text that cannot be read', () => {
         expect(() => compareData(storageDumps.corrupt, storageDumps.corrupt, NOW)).not.toThrow();
     });

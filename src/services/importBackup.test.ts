@@ -7,6 +7,7 @@ import { listSnapshots } from '../data-safety/snapshots';
 import { backups, loadIntoStorage, readAllStorage, storageDumps } from '../test/fixtures';
 import type { MemoryStorage } from '../test/memoryStorage';
 import { BackupManager, type BackupData } from '../utils/backupManager';
+import { addIntention } from './intentions';
 import { copyFromOlderVersion, importBackup, lastImport, undoLastImport } from './importBackup';
 
 vi.mock('../utils/version', () => ({ getVersionInfo: async () => null }));
@@ -58,6 +59,17 @@ describe('importing', () => {
             expect(left).toEqual(before);
             expect(lastImport()).toBeNull();
         }
+    });
+
+    it('undo takes out only the intentions that came from the file, and keeps what was written since', async () => {
+        const one = (id: string, text: string) => ({ id, text, addedOn: '2026-12-20', state: 'active', changedAt: 1 });
+        const texts = () => JSON.parse(localStorage.getItem('rosary_intentions_v1')!).map(({ text }: { text: string }) => text);
+        localStorage.setItem('rosary_intentions_v1', JSON.stringify([one('100-a', 'mine')]));
+        await importBackup({ ...full, data: { ...full.data, rosary_intentions_v1: [one('200-b', 'from the file')] } }, merge);
+        expect(texts()).toEqual(['from the file', 'mine']);
+        addIntention('written since');
+        undoLastImport();
+        expect(texts()).toEqual(['written since', 'mine']);
     });
 
     it('a screen that fails to refresh does not make it look as if nothing was imported', async () => {

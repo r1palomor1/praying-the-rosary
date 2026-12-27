@@ -67,15 +67,16 @@ const text = {
 /** What was added and removed, from the same numbers the preview showed. */
 function ResultList({ summary, language }: { summary: ImportSummary; language: Language }) {
     const t = text[language];
-    const counted = SECTIONS.filter((section) => section !== 'settings');
-    const added = counted.filter((section) => summary.sections[section].added > 0);
-    const removed = counted.filter((section) => summary.sections[section].lost > 0);
+    const counted = SECTIONS.filter((section) => section !== 'settings').map((section) => ({ section, ...summary.sections[section] }));
+    const all = [...counted, { section: 'intentions' as const, ...summary.intentions }];
+    const added = all.filter((one) => one.added > 0);
+    const removed = all.filter((one) => one.lost > 0);
     const settings = summary.sections.settings.added;
     if (added.length + removed.length + settings === 0) return <p>{t.noMore}</p>;
     return (
         <ul className="import-result">
-            {added.map((section) => <li key={section}>{t.added}: {amount(section, summary.sections[section].added, language)}</li>)}
-            {removed.map((section) => <li key={`${section}-removed`}>{t.removed}: {amount(section, summary.sections[section].lost, language)}</li>)}
+            {added.map((one) => <li key={one.section}>{t.added}: {amount(one.section, one.added, language)}</li>)}
+            {removed.map((one) => <li key={`${one.section}-removed`}>{t.removed}: {amount(one.section, one.lost, language)}</li>)}
             {settings > 0 && <li>{t.settingsChanged(settings)}</li>}
         </ul>
     );

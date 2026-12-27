@@ -16,6 +16,8 @@
     --surface-2: #273449;
     /* Behind a window */
     --scrim: rgba(0, 0, 0, 0.7);
+    /* The shadow behind the words of a prayer. Three numbers, for rgb() and rgba(). */
+    --night: 10, 14, 28;
 
     --text-strong: #F1F5F9;
     --text: #CBD5E1;
@@ -204,7 +206,18 @@
     /* The bar with Previous, Play and Next: the Play button (48px), its label, and the space around them */
     --prayer-nav-height: calc(48px + 1.5 * var(--font-size-xs) + 2 * var(--spacing-xs) + 2 * var(--spacing-xs) + var(--spacing-sm) + max(var(--spacing-sm), var(--safe-bottom)));
 
+    /* BottomNav.tsx measures it */
+    --bottom-nav-height: 60px;
+
+    /* The small player bar, and the room the pages leave for it while it is there */
+    --mini-player-size: 60px;
+    --mini-player-height: 0px;
+
     --font-scale: 1;
+}
+
+:root[data-mini-player] {
+    --mini-player-height: calc(var(--mini-player-size) + var(--space-2));
 }
 
 :root[data-font-size="large"] {

@@ -34,6 +34,14 @@ const isInKeyframes = (rule: Rule) =>
 const GENERAL = ['index.css', 'tokens.css', 'fonts.css'];
 
 describe('the styles of the screens', () => {
+    // The build turns "a ? import(b) : import(c)" into one import, and then loads the styles of only one screen
+    it('are loaded in the build too: no import() depends on a choice', () => {
+        const choices = walk(SRC)
+            .filter((path) => /\.tsx?$/.test(path) && !/\.test\./.test(path))
+            .filter((path) => /[?:]\s*(\(\)\s*=>\s*)?import\(/.test(readFileSync(path, 'utf8')));
+        expect(choices.map((path) => basename(path))).toEqual([]);
+    });
+
     it('are found', () => {
         expect(styles.length).toBeGreaterThan(40);
         expect(styles.map(({ name }) => name)).toContain('MysteryScreen.css');

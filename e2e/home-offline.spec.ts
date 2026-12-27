@@ -54,7 +54,7 @@ test('R1 with /api blocked: the whole Rosary opens from Home', async ({ page, co
     await onApiCall(context, block);
     await openRosaryHome(page);
     await page.getByRole('button', { name: 'Pray', exact: true }).click();
-    await expect(page.locator('.cinematic-title')).toBeVisible();
+    await expect(page.locator('.prayer-title')).toBeVisible();
 });
 
 test('the name of the day arrives later, and nothing moves', async ({ page, context }) => {

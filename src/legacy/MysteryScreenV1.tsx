@@ -724,7 +724,7 @@ export function MysteryScreen({ onComplete, onBack, startWithContinuous = false 
     );
 
     return (
-        <div className={`mystery-screen-container ${!showPrayerText ? 'prayer-text-hidden' : ''}`}>
+        <div className={`mystery-screen-container is-${mysteryLayout}`}>
             {/* NEW: Use shared MysteryHeader component */}
             <MysteryHeader
                 mysteryLayout={mysteryLayout}

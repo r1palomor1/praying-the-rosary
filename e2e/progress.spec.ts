@@ -1,6 +1,6 @@
 /** Phase 1.2: progress that never loses your place. The unit tests cover the details. */
 import type { Page } from '@playwright/test';
-import { TODAY, expect, heavyUser, nextButton, openRosaryHome, progressAt, rosaryCard, settingsWindow, startPraying, startWithData, stepOnScreen, stored, test } from './app';
+import { TODAY, expect, heavyUser, nextButton, openRosaryHome, openSettingsWhilePraying, progressAt, rosaryCard, settingsWindow, startPraying, startWithData, stepOnScreen, stored, test } from './app';
 
 const GLORIOUS = 'rosary_prayer_progress_glorious';
 const LUMINOUS = 'rosary_prayer_progress_luminous';
@@ -117,8 +117,13 @@ test.describe('Reset Rosary & Sacred Prayers', () => {
         await page.locator('button.prayer-card', { hasText: text }).click();
         await expect(rosaryCard(page)).toHaveCount(0);
     };
+    const settingsButton = (page: Page) => page.getByRole('button', { name: 'Settings', exact: true }).first();
+    /** In the Rosary, Settings are in the prayer options. */
+    const prayerOptions = (page: Page) => page.getByRole('button', { name: 'Prayer options', exact: true });
     const resetFromSettings = async (page: Page) => {
-        await page.getByRole('button', { name: 'Settings', exact: true }).first().click();
+        await expect(settingsButton(page).or(prayerOptions(page))).toBeVisible();
+        if (await prayerOptions(page).count()) await openSettingsWhilePraying(page);
+        else await settingsButton(page).click();
         await settingsWindow(page).getByRole('button', { name: 'Data Management' }).click();
         const reset = settingsWindow(page).getByRole('button', { name: 'Reset Rosary & Sacred Prayers' });
         await reset.click();
@@ -157,7 +162,7 @@ test.describe('Reset Rosary & Sacred Prayers', () => {
         test(`from ${name}: the same result, and Undo brings everything back`, async ({ page, context }) => {
             await startWithData(context, DATA);
             await open(page);
-            await expect(page.getByRole('button', { name: 'Settings', exact: true }).first()).toBeVisible();
+            await expect(settingsButton(page).or(prayerOptions(page))).toBeVisible();
             const before = await everythingStored(page);
             await page.evaluate(() => { document.title = 'not reloaded'; });
 

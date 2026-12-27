@@ -59,6 +59,19 @@ export class ClipPlayer extends SpeechPlayer {
         void loadRecordings(options.language).then(() => { if (run === this.run) this.sayRecorded(phrase, options, events); });
     }
 
+    /** The silence is played like a recording: a locked phone would let a timer wait much longer, or for ever. */
+    override rest(seconds: number, options: Pick<PhraseOptions, 'language' | 'upcoming'>, events: Pick<PlayerEvents, 'onEnd' | 'onLost'>): void {
+        const run = this.startOver();
+        if (!this.isRecorded) {
+            super.rest(seconds, options, events);
+            return;
+        }
+        const { token } = this.takeAudio(events.onLost);
+        token.playSilence(seconds, () => { if (run === this.run) events.onEnd(); });
+        const next = (options.upcoming?.() ?? []).flatMap((phrase) => clipsOf(phrase).flatMap(({ text }) => recordingOf(options.language, phrase.voice, text) ?? []));
+        void getReady(next.slice(0, AHEAD)).then((address) => { if (address && run === this.run) token.prepareClip(address); });
+    }
+
     override stop(): void {
         this.startOver();
         super.stop();
@@ -74,6 +87,11 @@ export class ClipPlayer extends SpeechPlayer {
         const recorded = (next: Phrase) => clipsOf(next).map((clip) => ({ ...clip, recording: recordingOf(language, next.voice, clip.text) }));
         const later = () => (options.upcoming?.() ?? []).flatMap(recorded).flatMap(({ recording }) => recording ?? []);
         const clips = recorded(phrase);
+        // A locked phone does not speak itself, but the recordings after this go on
+        if (phrase.isPrivate && document.hidden) {
+            events.onEnd();
+            return;
+        }
         if (clips.some(({ recording }) => !recording)) {
             // A text of the day, or words that were not recorded: one voice says all of it
             void getReady(later().slice(0, AHEAD));

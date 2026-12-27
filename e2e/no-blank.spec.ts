@@ -145,7 +145,7 @@ test('when highlighting fails, the prayer goes on as plain text', async ({ page 
     await startPraying(page);
     // Speech that never ends, so highlighting stays on.
     await page.evaluate(() => { window.speechSynthesis.speak = () => {}; });
-    await button(page, 'Continuous Mode').first().click();
+    await button(page, 'Play').first().click();
     const prayer = page.locator('.mystery-screen-container');
     await expect(prayer).toContainText('PLAIN');
     await expect(page.getByRole('alert')).toHaveCount(0);

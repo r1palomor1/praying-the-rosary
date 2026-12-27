@@ -2,17 +2,10 @@ import { useEffect } from 'react';
 import { connectLockScreen, showOnLockScreen } from '../audio/mediaSession';
 import { useApp } from '../context/AppContext';
 import { usePrayerSession, useSessionState } from '../context/prayerSessionContext';
+import { numberedMystery } from '../data/mysteryNames';
 import type { Language, MysterySetType } from '../types';
 import { PrayerFlowEngine } from '../utils/prayerFlowEngine';
 
-const ADJECTIVES: Record<Language, Record<MysterySetType, string>> = {
-    en: { joyful: 'Joyful', luminous: 'Luminous', sorrowful: 'Sorrowful', glorious: 'Glorious' },
-    es: { joyful: 'Gozoso', luminous: 'Luminoso', sorrowful: 'Doloroso', glorious: 'Glorioso' },
-};
-const ORDINALS: Record<Language, string[]> = {
-    en: ['1st', '2nd', '3rd', '4th', '5th'],
-    es: ['1.er', '2.º', '3.er', '4.º', '5.º'],
-};
 const ARTIST = { en: 'Praying the Rosary', es: 'Rezando el Rosario' };
 
 /** "3rd Glorious Mystery — The Descent of the Holy Spirit", and under it the prayer. */
@@ -23,10 +16,8 @@ function describePrayer(mysteryType: MysterySetType, stepIndex: number, language
     const decade = engine.getCurrentDecadeInfo();
     const picture = decade?.imageUrl ?? step.imageUrl;
     const prayer = step.hailMaryNumber ? `${step.title} ${step.hailMaryNumber}/10` : step.title ?? '';
-    const number = decade && ORDINALS[language][decade.number - 1];
-    const adjective = ADJECTIVES[language][mysteryType];
     return {
-        title: decade ? `${language === 'en' ? `${number} ${adjective} Mystery` : `${number} Misterio ${adjective}`} — ${decade.title}` : prayer,
+        title: decade ? `${numberedMystery(mysteryType, decade.number, language)} — ${decade.title}` : prayer,
         album: decade && step.type !== 'decade_announcement' ? prayer : engine.getMysteryName(),
         artist: ARTIST[language],
         picture: typeof picture === 'object' ? picture.md : picture,

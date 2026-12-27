@@ -8,6 +8,7 @@ import { restoreBibleBackup } from '../../services/bibleJourneys';
 import { resetInProgressPrayers } from '../../services/resetProgress';
 import { goBackTo } from '../../services/restorePoints';
 import { isDebugMode } from '../../utils/debugMode';
+import { canVibrate, vibrateFor } from '../../utils/haptics';
 import { getVersionInfo, formatDateTime, type VersionInfo } from '../../utils/version';
 import { getRosaryStartDate, setRosaryStartDate, getSacredStartDate, setSacredStartDate, getBibleStartDate, setBibleStartDate } from '../../utils/progressSettings';
 import { Button } from '../ui/Button';
@@ -25,6 +26,8 @@ import { DisplaySection } from './DisplaySection';
 import { AudioSection } from './AudioSection';
 import { AnnouncementModal } from './AnnouncementModal';
 import { ANNOUNCEMENTS } from './announcementText';
+import { SilenceModal } from './SilenceModal';
+import { silenceName } from './silenceText';
 import { OfflineAudio } from './OfflineAudio';
 import { VoiceSettings } from './VoiceSettings';
 import { voiceName } from './voiceText';
@@ -38,7 +41,7 @@ interface SettingsModalV2Props {
 }
 
 export function SettingsModalV2({ isOpen, onClose, currentMysteryName: _currentMysteryName }: SettingsModalV2Props) {
-    const { language, setLanguage, speechRate, setSpeechRate, fontSize, setFontSize, setDebugOpen, announcement, setAnnouncement, prayerVoice, keepScreenOn, setKeepScreenOn } = useApp();
+    const { language, setLanguage, speechRate, setSpeechRate, fontSize, setFontSize, setDebugOpen, announcement, setAnnouncement, prayerVoice, keepScreenOn, setKeepScreenOn, beadVibration, setBeadVibration, meditationSilence, setMeditationSilence } = useApp();
     const { showToast } = useToast();
     const [versionInfo, setVersionInfo] = useState<VersionInfo | null>(null);
     const [rosaryStartDate, setRosaryStartDateState] = useState<string>('');
@@ -55,7 +58,7 @@ export function SettingsModalV2({ isOpen, onClose, currentMysteryName: _currentM
     const [showConfirmReset, setShowConfirmReset] = useState(false);
     const [showConfirmBibleReset, setShowConfirmBibleReset] = useState(false);
     const [showVersionModal, setShowVersionModal] = useState(false);
-    const [dataWindow, setDataWindow] = useState<'import' | 'restore-points' | 'past-journeys' | 'voices' | 'offline' | null>(null);
+    const [dataWindow, setDataWindow] = useState<'import' | 'restore-points' | 'past-journeys' | 'silence' | 'voices' | 'offline' | null>(null);
     const [bibleRestoreFailed, setBibleRestoreFailed] = useState(false);
     const [bibleResetFailed, setBibleResetFailed] = useState(false);
     const [exportFailed, setExportFailed] = useState(false);
@@ -109,9 +112,12 @@ export function SettingsModalV2({ isOpen, onClose, currentMysteryName: _currentM
             audio: 'Audio',
             speed: 'Playback Speed',
             announcement: 'Mystery Announcement',
+            silence: 'Silence for meditation',
             voices: 'Voices',
             offline: 'Download prayers for offline',
             keepScreenOn: 'Keep screen on while praying',
+            beadVibration: 'Bead vibration',
+            beadVibrationDesc: 'One short for each Hail Mary, two for the Our Father, a long one at the end of a decade',
             close: 'CLOSE',
             textSize: 'Text Size',
             normal: 'Normal',
@@ -141,9 +147,12 @@ export function SettingsModalV2({ isOpen, onClose, currentMysteryName: _currentM
             audio: 'Audio',
             speed: 'Velocidad de Reproducción',
             announcement: 'Anuncio del Misterio',
+            silence: 'Silencio para meditar',
             voices: 'Voces',
             offline: 'Descargar oraciones sin conexión',
             keepScreenOn: 'Mantener la pantalla encendida al rezar',
+            beadVibration: 'Vibración en las cuentas',
+            beadVibrationDesc: 'Una corta por cada Ave María, dos por el Padre Nuestro, una larga al final de la decena',
             close: 'CERRAR',
             textSize: 'Tamaño de Texto',
             normal: 'Normal',
@@ -176,6 +185,12 @@ export function SettingsModalV2({ isOpen, onClose, currentMysteryName: _currentM
     const handleReminderToggle = (enabled: boolean) => {
         setRosaryReminder(enabled);
         localStorage.setItem('rosary_reminder_enabled', enabled.toString());
+    };
+
+    const handleBeadVibration = (isOn: boolean) => {
+        setBeadVibration(isOn);
+        // So that it is known at once how it feels
+        if (isOn) vibrateFor('decade_hail_mary');
     };
 
     const handleResetClick = () => {
@@ -257,11 +272,15 @@ export function SettingsModalV2({ isOpen, onClose, currentMysteryName: _currentM
                         onSpeedChange={setSpeechRate}
                         onAnnouncementClick={() => setShowAnnouncementModal(true)}
                         announcementLabel={ANNOUNCEMENTS[language][announcement].name}
+                        onSilenceClick={() => setDataWindow('silence')}
+                        silenceLabel={silenceName(meditationSilence, language)}
                         onVoicesClick={() => setDataWindow('voices')}
                         voicesLabel={voiceName(prayerVoice, language)}
                         onOfflineClick={() => setDataWindow('offline')}
                         keepScreenOn={keepScreenOn}
                         onKeepScreenOnChange={setKeepScreenOn}
+                        beadVibration={beadVibration}
+                        onBeadVibrationChange={canVibrate() ? handleBeadVibration : undefined}
                         translations={t}
                     />
                 </div>
@@ -346,6 +365,7 @@ export function SettingsModalV2({ isOpen, onClose, currentMysteryName: _currentM
             )}
 
             {/* Windows of their own */}
+            {dataWindow === 'silence' && <SilenceModal onClose={() => setDataWindow(null)} current={meditationSilence} onSelect={setMeditationSilence} language={language} />}
             {dataWindow === 'voices' && <VoiceSettings onClose={() => setDataWindow(null)} language={language} />}
             {dataWindow === 'offline' && <OfflineAudio onClose={() => setDataWindow(null)} language={language} />}
             {dataWindow === 'import' && <ImportBackupModal onClose={() => setDataWindow(null)} language={language} />}

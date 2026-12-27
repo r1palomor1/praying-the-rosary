@@ -1,6 +1,6 @@
 /** The items of the Rosary gate that need a voice, in both languages, with the voices of the phone. They are simulated. With recordings: recorded.spec.ts */
 import type { Page } from '@playwright/test';
-import { expect, progressAt, startWithData, stored, takeOverSpeech, test } from './app';
+import { expect, openSettingsWhilePraying, progressAt, startWithData, stored, takeOverSpeech, test } from './app';
 
 const PROGRESS = 'rosary_prayer_progress_glorious';
 const STEPS = 92;
@@ -115,7 +115,7 @@ for (const language of ['en', 'es'] as const) {
             expect(before).toMatchObject({ lang: t.lang });
             const size = () => page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).fontSize));
             const sizeBefore = await size();
-            await page.locator('.settings-btn-header').click();
+            await openSettingsWhilePraying(page);
             const window = page.locator('.settings-modal-v2').last();
             await window.locator('.settings-speed-slider').fill('1.2');
             await window.getByRole('button', { name: /Text Size|Tamaño de Texto/ }).click();

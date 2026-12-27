@@ -1,0 +1,114 @@
+/*
+ * The announced mystery fills the screen. It uses the places of the full-screen layout, so there the
+ * picture stands still when this appears, and only the words change.
+ */
+.mystery-interlude.cinematic-container {
+    --art-above: 60px;
+    --art-top: 60px;
+    position: fixed;
+    inset: 0;
+    /* The header and the bottom bar stay in front of it */
+    z-index: calc(var(--z-bar) - 1);
+    padding-top: var(--header-height, calc(60px + var(--safe-top)));
+    background: rgb(var(--night));
+    opacity: 0;
+    transition: opacity var(--motion-slow) var(--ease);
+}
+
+.mystery-interlude.is-shown {
+    opacity: 1;
+}
+
+.mystery-interlude.is-leaving {
+    pointer-events: none;
+}
+
+/* This whole part appears, so the picture in it does not do it a second time */
+.mystery-interlude .mystery-art-painting.is-ready,
+.mystery-interlude .is-sharp .mystery-art-frame > span {
+    transition: none;
+}
+
+.mystery-interlude .cinematic-content {
+    overscroll-behavior: contain;
+}
+
+.mystery-interlude .mystery-interlude-number {
+    margin: 0 0 var(--space-1);
+    font-family: var(--font-ui);
+    font-size: 0.9375rem;
+    font-weight: 600;
+    line-height: 1.4;
+    text-align: center;
+    color: var(--text-strong);
+}
+
+.mystery-interlude .prayer-title {
+    font-size: 2rem;
+    text-wrap: balance;
+}
+
+.mystery-interlude .prayer-fruit {
+    margin-top: var(--space-1);
+}
+
+.mystery-interlude .mystery-interlude-heading {
+    margin: var(--space-3) 0 2px;
+    font-size: 1.1875rem;
+    font-weight: 600;
+    line-height: 1.3;
+    text-align: center;
+    color: var(--text-strong);
+}
+
+/* Its room is there from the beginning, so that nothing moves when it begins */
+.mystery-interlude .mystery-interlude-silence {
+    display: grid;
+    grid-template-columns: 52px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--space-3);
+    max-width: 420px;
+    min-height: 52px;
+    margin: 0 auto;
+    padding: 0 var(--space-5) var(--space-3);
+    opacity: 0;
+    transition: opacity var(--motion-slow) var(--ease);
+}
+
+.mystery-interlude .mystery-interlude-silence.has-begun {
+    opacity: 1;
+}
+
+.mystery-interlude .mystery-interlude-silence p {
+    margin: 0;
+    font-family: var(--font-ui);
+    font-size: 0.9375rem;
+    font-weight: 500;
+    line-height: 1.35;
+    color: var(--text-strong);
+}
+
+.mystery-interlude .ui-ring circle {
+    stroke-width: 5;
+}
+
+/* The mystery is written in large letters now, so the header does not say it as well */
+.has-interlude > .prayer-header .prayer-header-place {
+    opacity: 0;
+}
+
+.has-interlude > .prayer-header::before {
+    background: linear-gradient(to bottom, rgba(var(--night), 0.92), rgba(var(--night), 0.78));
+}
+
+.has-interlude.mystery-screen-container.has-prayer-header > .bottom-section {
+    border-color: transparent;
+    background: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .mystery-interlude.cinematic-container,
+    .mystery-interlude .mystery-interlude-silence {
+        transition: none;
+    }
+}

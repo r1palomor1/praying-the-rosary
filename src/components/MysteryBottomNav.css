@@ -10,12 +10,10 @@
     /* The labels stand on one line, and the Play button is higher than the others */
     align-items: end;
     width: 100%;
+    max-width: 704px;
     height: var(--prayer-nav-height);
+    margin-inline: auto;
     padding: var(--spacing-sm) max(21px, var(--safe-right)) max(var(--spacing-sm), var(--safe-bottom)) max(21px, var(--safe-left));
-    border-top: 1px solid rgba(255, 255, 255, 0.1);
-    background: linear-gradient(to top, rgba(0, 0, 0, 0.2), transparent);
-    -webkit-backdrop-filter: blur(10px);
-    backdrop-filter: blur(10px);
 }
 
 .mystery-bottom-nav .mystery-nav-center {
@@ -113,5 +111,15 @@
 
     .mystery-bottom-nav .mystery-nav-label {
         font-size: 10px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .mystery-bottom-nav .mystery-nav-btn,
+    .mystery-bottom-nav .mystery-nav-btn:hover:not(:disabled),
+    .mystery-bottom-nav .audio-icon-wrapper,
+    .mystery-bottom-nav .nav-btn-audio .audio-icon-wrapper {
+        transform: none;
+        transition: none;
     }
 }

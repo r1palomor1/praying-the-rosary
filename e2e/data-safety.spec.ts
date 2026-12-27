@@ -1,6 +1,6 @@
 /** The safety net of Phase 1.1 in a real browser. The unit tests cover the details. */
 import type { Page } from '@playwright/test';
-import { TODAY, expect, heavyUser, nextButton, progressAt, rosaryCard, startPraying, startWithData, stepOnScreen, stored, test } from './app';
+import { TODAY, expect, heavyUser, nextButton, openSettingsWhilePraying, progressAt, rosaryCard, startPraying, startWithData, stepOnScreen, stored, test } from './app';
 
 const HISTORY = 'rosary_prayer_history';
 const NEARLY_DONE = progressAt(90);
@@ -73,7 +73,7 @@ for (const [language, message] of [
     test(`full storage: a message in ${language}, and prayer goes on`, async ({ page }) => {
         await startPraying(page);
         if (language === 'Spanish') {
-            await page.getByRole('button', { name: 'Settings', exact: true }).click();
+            await openSettingsWhilePraying(page);
             await page.getByRole('button', { name: /^Language/ }).click();
             await page.getByRole('button', { name: 'CERRAR' }).click();
         }

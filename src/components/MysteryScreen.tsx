@@ -1,39 +1,38 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, lazy, Suspense } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '../context/AppContext';
 import { usePrayerSession, useSessionState } from '../context/prayerSessionContext';
 import { useToast } from '../context/ToastContext';
 import educationalDataEn from '../data/en-rosary-educational-content.json';
 import educationalDataEs from '../data/es-rosary-educational-content.json';
+import { placeInRosary } from '../data/mysteryNames';
 import { litanyRows } from '../engine/rosaryScript';
+import { usePrayerGestures } from '../hooks/usePrayerGestures';
 import { useSpokenSentence } from '../hooks/useSpokenSentence';
+import { useIntentions } from '../services/intentions';
 import type { Language, MysterySetType } from '../types';
-import { isDebugMode } from '../utils/debugMode';
-import { PrayerFlowEngine, type PrayerStep } from '../utils/prayerFlowEngine';
+import { vibrateFor } from '../utils/haptics';
+import { PrayerFlowEngine } from '../utils/prayerFlowEngine';
 import { showInTheMiddle } from '../utils/scrolling';
 import { getSentences } from '../utils/sentences';
 import { CinematicMysteryView } from './CinematicMysteryView';
 import { ClassicMysteryView } from './ClassicMysteryView';
 import { HighlightErrorBoundary } from './HighlightErrorBoundary';
+import { IntentionList } from './IntentionList';
+import { IntentionsSheet } from './IntentionsSheet';
+import { MysteryInterlude } from './MysteryInterlude';
 import { LearnMoreModal, type EducationalContent } from './LearnMoreModal';
+import { PrayerOptionsSheet } from './PrayerOptionsSheet';
 import { SettingsModalV2 as SettingsModal } from './settings/SettingsModalV2';
-import { MysteryHeader } from './shared/MysteryHeader';
 import { MysteryNavigation } from './shared/MysteryNavigation';
-import { ProgressBar } from './shared/ProgressBar';
+import { PrayerHeader } from './shared/PrayerHeader';
 import './MysteryScreen.css';
 import './MysteryBottomNav.css';
-
-const DebugOpacitySlider = lazy(() => import('./DebugOpacitySlider').then(({ DebugOpacitySlider }) => ({ default: DebugOpacitySlider })));
 
 type DecadeInfo = ReturnType<PrayerFlowEngine['getCurrentDecadeInfo']>;
 
 const MYSTERY_NAMES: Record<Language, Record<MysterySetType, string>> = {
     en: { joyful: 'Joyful Mysteries', luminous: 'Luminous Mysteries', sorrowful: 'Sorrowful Mysteries', glorious: 'Glorious Mysteries' },
     es: { joyful: 'Misterios Gozosos', luminous: 'Misterios Luminosos', sorrowful: 'Misterios Dolorosos', glorious: 'Misterios Gloriosos' },
-};
-
-const ORDINALS: Record<Language, string[]> = {
-    en: ['First', 'Second', 'Third', 'Fourth', 'Fifth'],
-    es: ['Primer', 'Segundo', 'Tercer', 'Cuarto', 'Quinto'],
 };
 
 /** What the "learn more" window shows: this mystery, or the Rosary itself. */
@@ -44,12 +43,6 @@ function educationalContentFor(mysteryType: MysterySetType, decade: DecadeInfo, 
     return (mystery as EducationalContent | undefined) ?? null;
 }
 
-function decadeTitle(step: PrayerStep, decade: DecadeInfo, language: Language): string | undefined {
-    if (step.type === 'decade_announcement') return step.title;
-    if (!decade) return undefined;
-    return `${ORDINALS[language][decade.number - 1]} ${language === 'es' ? 'Misterio' : 'Mystery'}: ${decade.title}`;
-}
-
 interface MysteryScreenProps {
     onComplete: () => void;
     onBack: () => void;
@@ -58,31 +51,19 @@ interface MysteryScreenProps {
 
 /** Shows and controls the prayer session. The audio itself goes on when this screen is left. */
 export function MysteryScreen({ onComplete, onBack, startWithContinuous = false }: MysteryScreenProps) {
-    const { language, currentMysterySet, mysteryLayout, setMysteryLayout, announcement } = useApp();
+    const { language, currentMysterySet, mysteryLayout, announcement, beadVibration, meditationSilence } = useApp();
     const { showToast } = useToast();
     const session = usePrayerSession();
-    const { prayerId, stepIndex, status, phraseIndex, part, isRecorded, spoken } = useSessionState();
+    const { prayerId, stepIndex, status, phraseIndex, part, isRecorded, spoken, silence } = useSessionState();
     const isReady = prayerId === currentMysterySet;
     const isPlaying = isReady && status === 'playing';
     const isFinished = isReady && status === 'complete';
     const isSpeaking = isPlaying && part === 'prayers';
     const phrase = session.phrase;
 
-    const [showSettings, setShowSettings] = useState(false);
-    const [showLearnMore, setShowLearnMore] = useState(false);
+    const [shownWindow, setShownWindow] = useState<'options' | 'settings' | 'intentions' | 'learn-more' | null>(null);
+    const closeWindow = () => setShownWindow(null);
     const [userWantsTextHidden, setUserWantsTextHidden] = useState(false);
-    const showPrayerText = !userWantsTextHidden;
-    const contentRef = useRef<HTMLDivElement>(null);
-
-    // How dark the picture is while the text is hidden. Someone may have changed it with the slider that used to be here.
-    const [debugBaseOpacity, setDebugBaseOpacity] = useState(() => {
-        const saved = localStorage.getItem('debug_base_opacity');
-        return saved ? parseFloat(saved) : 55;  // Default to 55% for text-hidden state
-    });
-    const [debugSecondaryOpacity, setDebugSecondaryOpacity] = useState(() => {
-        const saved = localStorage.getItem('debug_secondary_opacity');
-        return saved ? parseFloat(saved) : 0;  // Default to 0% for text-hidden state
-    });
 
     // The prayer on screen, in the present language
     const flowEngine = useMemo(() => {
@@ -107,103 +88,8 @@ export function MysteryScreen({ onComplete, onBack, startWithContinuous = false 
     useEffect(() => { onCompleteRef.current = onComplete; });
     useEffect(() => { if (isFinished) onCompleteRef.current(); }, [isFinished]);
 
-    // The voice of the phone stops when the phone is locked or another app is opened from here. A recording goes on.
-    useEffect(() => {
-        const pauseWhenHidden = () => { if (document.hidden && !session.getState().isRecorded) session.pause(); };
-        document.addEventListener('visibilitychange', pauseWhenHidden);
-        return () => document.removeEventListener('visibilitychange', pauseWhenHidden);
-    }, [session]);
-
-    // Dynamically match nav width to cinematic image width
-    useEffect(() => {
-        if (mysteryLayout !== 'cinematic') return;
-
-        const updateNavWidth = () => {
-            const cinematicImage = document.querySelector('.cinematic-image') as HTMLImageElement;
-            const bottomSection = document.querySelector('.bottom-section') as HTMLElement;
-
-            if (cinematicImage && bottomSection && cinematicImage.complete) {
-                const containerWidth = cinematicImage.offsetWidth;
-                const containerHeight = cinematicImage.offsetHeight;
-                const naturalWidth = cinematicImage.naturalWidth;
-                const naturalHeight = cinematicImage.naturalHeight;
-
-                if (naturalWidth > 0 && naturalHeight > 0) {
-                    // Calculate actual rendered width with object-fit: contain
-                    const imageRatio = naturalWidth / naturalHeight;
-                    const containerRatio = containerWidth / containerHeight;
-
-                    let actualWidth;
-                    if (imageRatio > containerRatio) {
-                        // Image is wider - width constrained
-                        actualWidth = containerWidth;
-                    } else {
-                        // Image is taller - height constrained
-                        actualWidth = containerHeight * imageRatio;
-                    }
-
-                    bottomSection.style.maxWidth = `${Math.round(actualWidth)}px`;
-                }
-            }
-        };
-
-        // Delay initial update to ensure image is rendered
-        const timer = setTimeout(updateNavWidth, 100);
-        window.addEventListener('resize', updateNavWidth);
-
-        // Also update when image loads
-        const cinematicImage = document.querySelector('.cinematic-image') as HTMLImageElement;
-        if (cinematicImage) {
-            cinematicImage.addEventListener('load', updateNavWidth);
-        }
-
-        return () => {
-            clearTimeout(timer);
-            window.removeEventListener('resize', updateNavWidth);
-            if (cinematicImage) {
-                cinematicImage.removeEventListener('load', updateNavWidth);
-            }
-        };
-    }, [mysteryLayout, stepIndex, isReady]);
-
     // A new prayer is shown from its beginning
-    useEffect(() => {
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-        const timer = setTimeout(() => contentRef.current?.scrollTo({ top: 0, behavior: 'smooth' }), 100);
-        return () => clearTimeout(timer);
-    }, [stepIndex]);
-
-    // Dynamic scrolling in cinematic mode
-    useEffect(() => {
-        if (mysteryLayout === 'cinematic') {
-            const checkOverflow = () => {
-                const body = document.body;
-                const html = document.documentElement;
-                const hasOverflow = Math.max(
-                    body.scrollHeight,
-                    body.offsetHeight,
-                    html.clientHeight,
-                    html.scrollHeight,
-                    html.offsetHeight
-                ) > window.innerHeight;
-
-                if (hasOverflow) {
-                    document.body.style.overflowY = 'auto';
-                } else {
-                    document.body.style.overflowY = 'hidden';
-                }
-            };
-
-            checkOverflow();
-            const timer = setTimeout(checkOverflow, 500);
-            return () => {
-                clearTimeout(timer);
-                document.body.style.overflowY = 'auto';
-            };
-        } else {
-            document.body.style.overflowY = 'auto';
-        }
-    }, [stepIndex, mysteryLayout]);
+    useLayoutEffect(() => { window.scrollTo({ top: 0, behavior: 'instant' }); }, [stepIndex]);
 
     // ─── What is being said ────────────────────────────────────────────────
 
@@ -215,7 +101,6 @@ export function MysteryScreen({ onComplete, onBack, startWithContinuous = false 
             return false;
         }
     });
-    const [highlightingEnabled, setHighlightingEnabled] = useState(() => !userDisabledHighlighting && (session.isPlaying || startWithContinuous));
     useEffect(() => {
         localStorage.setItem('rosary_highlight_preference', JSON.stringify(userDisabledHighlighting));
     }, [userDisabledHighlighting]);
@@ -225,9 +110,12 @@ export function MysteryScreen({ onComplete, onBack, startWithContinuous = false 
     const spokenText = spokenPart ? phrase?.text ?? '' : step.text;
     const spokenSentence = useSpokenSentence(isSpeaking, `${stepIndex}/${phraseIndex}`, spokenText, phrase, isRecorded, spoken);
 
-    // The litany appears row by row while it is said. Someone who prays it without audio sees all of it.
+    // Until something was said, the text is shown plain
     const [hasSpoken, setHasSpoken] = useState(session.isPlaying);
     useEffect(() => session.subscribe(() => { if (session.isPlaying) setHasSpoken(true); }), [session]);
+    const highlightingEnabled = hasSpoken && !userDisabledHighlighting;
+
+    // The litany appears row by row while it is said. Someone who prays it without audio sees all of it.
     const spokenRow = isSpeaking ? phrase?.row ?? -1 : -1;
     const isPartlySaid = isSpeaking || (hasSpoken && phraseIndex > 0);
     const rowsToShow = isPartlySaid ? (phrase?.row ?? -1) + 1 : litanyRows(step).length;
@@ -248,6 +136,12 @@ export function MysteryScreen({ onComplete, onBack, startWithContinuous = false 
     useEffect(() => {
         if (spokenSentence.first >= 0) showInTheMiddle(document.querySelector('.highlighted-sentence'));
     }, [spokenSentence.first, stepIndex, phraseIndex]);
+
+    const active = useIntentions().filter(({ state }) => state === 'active');
+    const spokenIntention = isSpeaking && phrase?.isPrivate ? phrase.id : undefined;
+    useEffect(() => {
+        if (spokenIntention) showInTheMiddle(document.querySelector('.intention-list .is-spoken'));
+    }, [spokenIntention]);
 
     const renderTextWithHighlighting = (text: string, sentenceOffset: number = 0) => {
         if (!text) return text;
@@ -280,10 +174,28 @@ export function MysteryScreen({ onComplete, onBack, startWithContinuous = false 
             session.pause();
             showToast(language === 'es' ? 'Audio detenido' : 'Audio stopped', 'info');
         } else {
-            if (!userDisabledHighlighting) setHighlightingEnabled(true);
             startAudio();
         }
     };
+
+    // The text of the Litany is always shown, so a tap there may only be meant for scrolling
+    const canHideText = step.type !== 'litany_of_loreto';
+    const [area, setArea] = useState<HTMLElement | null>(null);
+    usePrayerGestures(area, {
+        canGo: (direction) => direction === 1 || stepIndex > 0,
+        onGo: (direction) => session.goTo(stepIndex + direction),
+        // While the voice prays, a tap only brings the header back
+        onTap: userWantsTextHidden && canHideText && !isPlaying ? () => session.next() : undefined,
+    });
+
+    // Each new prayer can be felt. Not the one with which this screen opens.
+    const feltStep = useRef<number | null>(null);
+    useEffect(() => {
+        if (!isReady) return;
+        const isNew = feltStep.current !== null && feltStep.current !== stepIndex;
+        feltStep.current = stepIndex;
+        if (isNew && beadVibration) vibrateFor(step.type);
+    }, [isReady, stepIndex, step.type, beadVibration]);
 
     // Opened by a play button. An introduction that is still being said makes way for the first prayer.
     const startRef = useRef(startWithContinuous ? startAudio : null);
@@ -316,69 +228,77 @@ export function MysteryScreen({ onComplete, onBack, startWithContinuous = false 
 
     if (!isReady) return null;
 
-    /** The prayer in the chosen layout. `renderText` adds the highlighting. */
-    const renderPrayer = (renderText: typeof renderTextWithHighlighting) => mysteryLayout === 'cinematic' ? (
-        <CinematicMysteryView
-            currentStep={step}
-            decadeInfo={decadeInfo}
-            showPrayerText={showPrayerText}
+    const progress = flowEngine.getProgress();
+    const place = placeInRosary(currentMysterySet, stepIndex, decadeInfo?.number, language);
+
+    // While a mystery is announced it fills the screen
+    const isAnnounced = isSpeaking && step.type === 'decade_announcement' && decadeInfo !== null;
+
+    // Those of this decade when it begins, and all of them at the prayer of intentions. Without any, nothing is added.
+    const isPrayerOfIntentions = step.type === 'intention_placeholder';
+    const isDecadeBeginning = step.type === 'decade_announcement';
+    const intentions = active.filter(({ decade }) => isPrayerOfIntentions || (isDecadeBeginning && decade === decadeInfo?.number));
+    const intentionList = intentions.length > 0 && (
+        <IntentionList
+            intentions={intentions}
             language={language}
-            renderTextWithHighlighting={renderText}
-            getSentences={getSentences}
-            spokenIndex={spokenRow}
-            revealedRows={revealedRows}
-            announceFruitDuringDecades={announceFruitDuringDecades}
-            onAnnounceFruitToggle={handleAnnounceFruitToggle}
-            announcement={announcement}
-            spokenPart={spokenPart ?? 'title'}
-            heardInLitany={heardInLitany}
+            spokenId={highlightingEnabled ? intentions.find(({ id }) => spokenIntention === `intention-${id}`)?.id : undefined}
+            onEdit={isPrayerOfIntentions ? () => setShownWindow('intentions') : undefined}
         />
-    ) : (
-        <div className="mystery-screen-content" ref={contentRef}>
-            <ClassicMysteryView
-                currentStep={step}
-                decadeInfo={decadeInfo}
-                userWantsTextHidden={userWantsTextHidden}
-                language={language}
-                renderTextWithHighlighting={renderText}
-                getSentences={getSentences}
-                spokenIndex={spokenRow}
-                revealedRows={revealedRows}
-                announceFruitDuringDecades={announceFruitDuringDecades}
-                onAnnounceFruitToggle={handleAnnounceFruitToggle}
-                announcement={announcement}
-                spokenPart={spokenPart ?? 'title'}
-                heardInLitany={heardInLitany}
-            />
-        </div>
     );
 
-    return (
-        <div className={`mystery-screen-container ${!showPrayerText ? 'prayer-text-hidden' : ''}`} data-accent={currentMysterySet}>
-            <MysteryHeader
-                mysteryLayout={mysteryLayout}
-                currentStepType={step.type}
-                userWantsTextHidden={userWantsTextHidden}
-                setUserWantsTextHidden={setUserWantsTextHidden}
-                onAudioToggle={handleToggleAudio}
-                isAudioPlaying={isPlaying}
-                onSettingsClick={() => setShowSettings(true)}
-                onLayoutToggle={() => {
-                    const newLayout = mysteryLayout === 'classic' ? 'cinematic' : 'classic';
-                    setMysteryLayout(newLayout);
-                }}
-                highlightingEnabled={highlightingEnabled}
-                isPlaying={isPlaying}
-                language={language}
-                showToast={showToast}
-                setUserDisabledHighlighting={setUserDisabledHighlighting}
-                setHighlightingEnabled={setHighlightingEnabled}
-                mysteryName={flowEngine.getMysteryName()}
-                currentDecadeTitle={decadeTitle(step, decadeInfo, language)}
-                progress={flowEngine.getProgress()}
-            />
+    /** The prayer in the chosen layout. `renderText` adds the highlighting. */
+    const renderPrayer = (renderText: typeof renderTextWithHighlighting) => {
+        const prayer = {
+            currentStep: step,
+            decadeInfo,
+            language,
+            renderTextWithHighlighting: isAnnounced ? (text: string) => text : renderText,
+            getSentences,
+            spokenIndex: spokenRow,
+            revealedRows,
+            announceFruitDuringDecades,
+            onAnnounceFruitToggle: handleAnnounceFruitToggle,
+            announcement,
+            spokenPart: spokenPart ?? 'title' as const,
+            heardInLitany,
+            intentions: intentionList,
+            goTo: { mysteryType: currentMysterySet, stepIndex, onGoTo: (to: number) => session.goTo(to) },
+            isMoving: isPlaying,
+            isCovered: isAnnounced,
+        };
+        const layout = mysteryLayout === 'cinematic'
+            ? <CinematicMysteryView {...prayer} showPrayerText={!userWantsTextHidden} />
+            : <div className="mystery-screen-content"><ClassicMysteryView {...prayer} userWantsTextHidden={userWantsTextHidden} /></div>;
+        return (
+            <>
+                {layout}
+                <MysteryInterlude
+                    mysteryType={currentMysterySet}
+                    language={language}
+                    announcement={announcement}
+                    mystery={isAnnounced ? { decade: decadeInfo, reflection: step.text, intentions: intentionList } : null}
+                    spokenPart={spokenPart}
+                    renderText={renderText}
+                    silence={silence}
+                    willBeSilent={meditationSilence > 0 || silence !== null}
+                    onSkip={() => session.skipSilence()}
+                />
+            </>
+        );
+    };
 
-            <ProgressBar progress={flowEngine.getProgress()} color="var(--accent)" />
+    return (
+        <div className={`mystery-screen-container has-prayer-header is-${mysteryLayout} ${isAnnounced ? 'has-interlude' : ''}`} data-accent={currentMysterySet} ref={setArea}>
+            <PrayerHeader
+                title={decadeInfo?.title ?? flowEngine.getMysteryName()}
+                place={place}
+                progress={progress}
+                language={language}
+                mayRest={isPlaying && shownWindow === null}
+                onBack={onBack}
+                onOptions={() => setShownWindow('options')}
+            />
 
             <HighlightErrorBoundary fallback={renderPrayer((text) => text)}>
                 {renderPrayer(renderTextWithHighlighting)}
@@ -388,7 +308,7 @@ export function MysteryScreen({ onComplete, onBack, startWithContinuous = false 
                 onHome={onBack}
                 onPrevious={() => session.previous()}
                 onNext={() => session.next()}
-                onLearnMore={() => setShowLearnMore(true)}
+                onLearnMore={() => setShownWindow('learn-more')}
                 onToggleAudio={handleToggleAudio}
                 isFirstStep={flowEngine.isFirstStep()}
                 isLastStep={flowEngine.isLastStep()}
@@ -398,49 +318,22 @@ export function MysteryScreen({ onComplete, onBack, startWithContinuous = false 
                 mysteryType={currentMysterySet}
             />
 
-            {/* Settings Modal */}
-            <SettingsModal
-                isOpen={showSettings}
-                onClose={() => setShowSettings(false)}
-                currentMysteryName={flowEngine.getMysteryName()}
-            />
-
-            {/* Learn More Modal */}
-            <LearnMoreModal
-                isOpen={showLearnMore}
-                onClose={() => setShowLearnMore(false)}
-                data={educationalContent}
-                language={language}
-            />
-
-            {/* DEBUG: Opacity Sliders */}
-            {isDebugMode && (
-                <Suspense fallback={null}>
-                    <DebugOpacitySlider
-                        baseOpacity={debugBaseOpacity}
-                        secondaryOpacity={debugSecondaryOpacity}
-                        onBaseOpacityChange={setDebugBaseOpacity}
-                        onSecondaryOpacityChange={setDebugSecondaryOpacity}
-                        visible={mysteryLayout === 'cinematic' && userWantsTextHidden}
-                    />
-                </Suspense>
+            {shownWindow === 'options' && (
+                <PrayerOptionsSheet
+                    isPlaying={isPlaying}
+                    onToggleAudio={handleToggleAudio}
+                    isTextShown={canHideText ? !userWantsTextHidden : undefined}
+                    onTextShownChange={(isShown) => setUserWantsTextHidden(!isShown)}
+                    isHighlighting={!userDisabledHighlighting}
+                    onHighlightingChange={(isOn) => setUserDisabledHighlighting(!isOn)}
+                    onIntentions={() => setShownWindow('intentions')}
+                    onAllSettings={() => setShownWindow('settings')}
+                    onClose={closeWindow}
+                />
             )}
-
-            {/* The picture's brightness while the text is hidden. It stands after the rules of the files, so it wins. */}
-            {
-                mysteryLayout === 'cinematic' && userWantsTextHidden && (
-                    <style>{`
-                    .cinematic-container:has(.cinematic-content.text-hidden) .cinematic-overlay,
-                    .cinematic-container:has(.cinematic-content.text-hidden) .cinematic-overlay-darker {
-                        background: linear-gradient(to bottom, 
-                            rgba(0, 0, 0, ${debugBaseOpacity / 100}) 0%, 
-                            rgba(0, 0, 0, ${(debugBaseOpacity - 15) / 100}) 30%, 
-                            rgba(0, 0, 0, ${(debugBaseOpacity - 35) / 100}) 60%, 
-                            rgba(0, 0, 0, ${debugSecondaryOpacity / 100}) 90%);
-                    }
-                `}</style>
-                )
-            }
+            {shownWindow === 'intentions' && <IntentionsSheet onClose={closeWindow} />}
+            <SettingsModal isOpen={shownWindow === 'settings'} onClose={closeWindow} />
+            <LearnMoreModal isOpen={shownWindow === 'learn-more'} onClose={closeWindow} data={educationalContent} language={language} />
         </div>
     );
 }

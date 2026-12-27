@@ -7,7 +7,7 @@
  * It keeps its place, and does not go on by itself afterwards.
  */
 import { ttsManager, type SpokenSegment } from '../utils/ttsManager';
-import { clipDeck, type Clip, type ClipEvents } from './clipDeck';
+import { clipDeck, silenceOf, type Clip, type ClipEvents } from './clipDeck';
 
 export type AudioOwner = 'rosary' | 'sacred' | 'sacred-quick-play' | 'bible' | 'readings' | 'ai-chat' | 'inspiration' | 'app';
 
@@ -52,6 +52,13 @@ export class AudioToken {
             onFailed: () => { if (this.isValid) onFailed(); },
             onInterrupted: () => { if (this.isValid) tell(this); },
         });
+    }
+
+    /** Nothing is heard for so many seconds. To the phone it is a recording like every other one. */
+    playSilence(seconds: number, onEnd: () => void): void {
+        if (!this.isValid) return;
+        const goOn = () => { if (this.isValid) onEnd(); };
+        clipDeck.play({ address: silenceOf(seconds), seconds, speed: 1, patience: 3 }, { onEnd: goOn, onFailed: goOn, onInterrupted: () => { if (this.isValid) tell(this); } });
     }
 
     /** Loads the recording that comes next. */

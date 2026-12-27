@@ -5,7 +5,7 @@ import type { Announcement, DayOfWeek, Language, MysterySetType } from '../types
 import { getTodaysDevotion, type Devotion } from '../data/devotions';
 import { PrayerFlowEngine, type PrayerStep, type PrayerStepType } from '../utils/prayerFlowEngine';
 import { SacredPrayerFlowEngine, type SacredPrayerStepType } from '../utils/SacredPrayerFlowEngine';
-import type { AnnouncementPart, Phrase, PrayerScript } from './prayerSession';
+import type { AnnouncementPart, Phrase, PrayerScript, SpokenIntention } from './prayerSession';
 
 const OUR_FATHER = { en: 'Give us this day', es: 'Danos hoy' };
 const HAIL_MARY = { en: 'Holy Mary', es: 'Santa María' };
@@ -134,10 +134,14 @@ export const hailMary = (language: Language) => callAndAnswer({ type: 'decade_ha
 /** Said before every second Hail Mary, when that is switched on. */
 export const fruitPhrase = (fruit: string, language: Language): Phrase => ({ id: 'fruit', text: `${WORDS[language].meditating} ${fruit}`, voice: 'female' });
 
+/** Without recordings: these are someone's own words. */
+const intentionPhrase = ({ id, text }: SpokenIntention): Phrase => ({ id: `intention-${id}`, text, voice: 'female', pauseAfter: 700, isPrivate: true });
+
 /** Read again at every prayer, so that the setting takes effect during the Rosary. */
 const announcesFruit = () => localStorage.getItem('announce_fruit_in_decades') === 'true';
 
-export function openRosaryScript(mysteryType: MysterySetType, language: Language, announcement: Announcement = 'standard'): PrayerScript {
+/** `intentions`: what is read aloud after the prayer of intentions. Usually nothing. */
+export function openRosaryScript(mysteryType: MysterySetType, language: Language, announcement: Announcement = 'standard', intentions: readonly SpokenIntention[] = []): PrayerScript {
     const engine = new PrayerFlowEngine(mysteryType, language);
 
     const phrases = (stepIndex: number): Phrase[] => {
@@ -153,6 +157,7 @@ export function openRosaryScript(mysteryType: MysterySetType, language: Language
         if (fruit && step.hailMaryNumber && step.hailMaryNumber % 2 === 1 && announcesFruit()) {
             spoken.unshift(fruitPhrase(fruit, language));
         }
+        if (step.type === 'intention_placeholder') spoken.push(...intentions.map(intentionPhrase));
         return spoken;
     };
 

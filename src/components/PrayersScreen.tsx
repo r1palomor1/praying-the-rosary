@@ -2,6 +2,7 @@ import { Icon } from './ui/Icon';
 import { useApp } from '../context/AppContext';
 import { prayers } from '../data/prayers';
 import { mysterySets } from '../data/mysteries';
+import { useDataVersion } from '../data-safety/dataEvents';
 import { BottomNav } from './BottomNav';
 import { useNavigationHandler } from '../hooks/useNavigationHandler';
 import { loadPrayerProgress, hasValidPrayerProgress } from '../utils/storage';
@@ -76,6 +77,8 @@ export function PrayersScreen({ onNavigateHome, onNavigateToMysteries, onStartPr
         return progressPercent >= 99; // Consider 99%+ as completed
     };
 
+    // Looked up again when the voice ends the Rosary while this page is open
+    useDataVersion(['rosary']);
     const isAlreadyCompleted = checkIfCompletedToday();
 
     const renderLitanyText = (text: string) => {

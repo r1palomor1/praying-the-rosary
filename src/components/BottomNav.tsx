@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from 'react';
 import { CalendarCheck } from 'lucide-react';
 import { Icon } from './ui/Icon';
 import { useApp } from '../context/AppContext';
@@ -12,6 +13,16 @@ interface BottomNavProps {
 
 export function BottomNav({ activeTab, onTabChange, onStartPrayer, showProgress = false }: BottomNavProps) {
     const { language, currentMysterySet } = useApp();
+
+    // The small player bar stands on it
+    const nav = useRef<HTMLElement>(null);
+    useLayoutEffect(() => {
+        const measure = () => document.documentElement.style.setProperty('--bottom-nav-height', `${nav.current?.getBoundingClientRect().height ?? 0}px`);
+        const observer = new ResizeObserver(measure);
+        measure();
+        observer.observe(nav.current!);
+        return () => observer.disconnect();
+    }, []);
 
     const translations = {
         en: {
@@ -39,7 +50,7 @@ export function BottomNav({ activeTab, onTabChange, onStartPrayer, showProgress 
     };
 
     return (
-        <nav className="bottom-nav" data-accent={currentMysterySet}>
+        <nav ref={nav} className="bottom-nav" data-accent={currentMysterySet}>
             {/* First tab: Either Progress (on Home) or Home (on other pages) */}
             {showProgress ? (
                 <button

@@ -195,6 +195,24 @@ describe('when a recording cannot be played', () => {
     });
 });
 
+describe('an intention', () => {
+    const intention: Phrase = { id: 'intention-1', text: 'For Maria', voice: 'female', isPrivate: true };
+
+    it('is said by the phone, and left out at once while the phone is locked', async () => {
+        say(intention);
+        await pass();
+        expect(spoken.map(({ text }) => text.replace('\u200B ', ''))).toEqual(['For Maria']);
+        expect(onEnd).not.toHaveBeenCalled();
+        player.stop();
+        hide(true);
+        say(intention);
+        await pass();
+        expect(spoken).toHaveLength(1);
+        expect(onEnd).toHaveBeenCalledOnce();
+        expect(onLost).not.toHaveBeenCalled();
+    });
+});
+
 describe('the sound belongs to one part of the app', () => {
     it('someone else speaks: the recording stops, and the prayer is told', async () => {
         say(phrasesOf(FIRST_HAIL_MARY)[0]);
@@ -246,4 +264,68 @@ it('with the voices of the phone chosen, no recording is played or fetched', asy
     expect(spoken[0]).toMatchObject({ rate: 1, lang: 'en-US' });
     expect(FakeAudio.all).toEqual([]);
     expect(sound.asked).toHaveLength(length);
+});
+
+describe('the silence for meditation', () => {
+    const rest = (upcoming: Phrase[] = []) => player.rest(30, { language: 'en', upcoming: () => upcoming }, { onEnd, onLost });
+    /** The silence itself. The one under the prayer is another element. */
+    const silence = () => FakeAudio.all.find((audio) => !audio.paused && !audio.loop && audio.src.includes('silence') && audio.onended);
+
+    it('is played like a recording, so that a locked phone does not notice, and needs no timer', async () => {
+        const [call, answer] = phrasesOf(FIRST_HAIL_MARY);
+        say(call);
+        await pass();
+        FakeAudio.playing[0].end();
+        await pass(400);
+        onEnd.mockClear();
+        hide(true);
+        rest([answer]);
+        await pass();
+        expect(silence()).toBeDefined();
+        expect(FakeAudio.background!.paused).toBe(false);
+        expect(FakeAudio.all.some((audio) => audio.paused && wordsAt(audio.src) === answer.text), 'what comes next is loaded').toBe(true);
+        await pass(29_000);
+        expect(onEnd).not.toHaveBeenCalled();
+        silence()!.end();
+        expect(onEnd).toHaveBeenCalledTimes(1);
+        say(answer);
+        await pass();
+        expect(now()).toEqual([answer.text]);
+        expect(spoken).toEqual([]);
+    });
+
+    it('goes on also when the phone does not tell that it is over', async () => {
+        rest();
+        await pass(32_000);
+        expect(onEnd).not.toHaveBeenCalled();
+        await pass(1_500);
+        expect(onEnd).toHaveBeenCalledTimes(1);
+    });
+
+    it('stops at once, and is told when a call interrupts it', async () => {
+        rest();
+        await pass();
+        player.stop();
+        await pass(60_000);
+        expect(onEnd).not.toHaveBeenCalled();
+        rest();
+        await pass();
+        silence()!.pause();
+        expect(onLost).toHaveBeenCalledTimes(1);
+        await pass(60_000);
+        expect(onEnd).not.toHaveBeenCalled();
+    });
+
+    it('with the voices of the phone it is a simple pause', async () => {
+        player.setRecorded(false);
+        rest();
+        await pass(29_900);
+        expect(onEnd).not.toHaveBeenCalled();
+        await pass(200);
+        expect(onEnd).toHaveBeenCalledTimes(1);
+        rest();
+        player.stop();
+        await pass(60_000);
+        expect(onEnd).toHaveBeenCalledTimes(1);
+    });
 });

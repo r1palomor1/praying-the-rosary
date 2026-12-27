@@ -1,6 +1,6 @@
 import { createContext, useContext, useState, useEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
-import type { Announcement, Language, MysterySetType, PrayerVoice, UserSession, VoiceNames } from '../types';
+import type { Announcement, Language, MeditationSilence, MysterySetType, PrayerVoice, UserSession, VoiceNames } from '../types';
 import { getTodaysMystery } from '../utils/mysterySelector';
 import { localISODate } from '../utils/dates';
 import { subscribeToData } from '../data-safety/dataEvents';
@@ -44,6 +44,14 @@ interface AppContextType {
     setVoiceNames: (names: VoiceNames) => void;
     keepScreenOn: boolean;
     setKeepScreenOn: (keep: boolean) => void;
+    beadVibration: boolean;
+    setBeadVibration: (isOn: boolean) => void;
+    /** In seconds, after a mystery was announced. */
+    meditationSilence: MeditationSilence;
+    setMeditationSilence: (seconds: MeditationSilence) => void;
+    /** With the voice of the phone, and never while it is locked. */
+    readIntentions: boolean;
+    setReadIntentions: (isOn: boolean) => void;
 
     // Debug
     debugOpen: boolean;
@@ -87,6 +95,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const [prayerVoice, setPrayerVoice] = useState(firstSettings.prayerVoice);
     const [voiceNames, setVoiceNames] = useState(firstSettings.voiceNames);
     const [keepScreenOn, setKeepScreenOn] = useState(firstSettings.keepScreenOn);
+    const [beadVibration, setBeadVibration] = useState(firstSettings.beadVibration);
+    const [meditationSilence, setMeditationSilence] = useState(firstSettings.meditationSilence);
+    const [readIntentions, setReadIntentions] = useState(firstSettings.readIntentions);
     const [debugOpen, setDebugOpen] = useState(false);
 
     // Session state
@@ -135,7 +146,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const [isPlaying, setIsPlaying] = useState(false);
     const [currentEngine, setCurrentEngine] = useState('initializing');
 
-    const settings: UsedSettings = { language, theme, audioEnabled, volume, speechRate, fontSize, mysteryLayout, announcement, prayerVoice, voiceNames, keepScreenOn };
+    const settings: UsedSettings = { language, theme, audioEnabled, volume, speechRate, fontSize, mysteryLayout, announcement, prayerVoice, voiceNames, keepScreenOn, beadVibration, meditationSilence, readIntentions };
     const latestSettings = useRef(settings);
     useEffect(() => { latestSettings.current = settings; });
 
@@ -158,6 +169,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
         setPrayerVoice(stored.prayerVoice);
         setVoiceNames(stored.voiceNames);
         setKeepScreenOn(stored.keepScreenOn);
+        setBeadVibration(stored.beadVibration);
+        setMeditationSilence(stored.meditationSilence);
+        setReadIntentions(stored.readIntentions);
     }), []);
 
     // Whatever was playing has been stopped, because stored data is about to change
@@ -377,6 +391,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
         setVoiceNames,
         keepScreenOn,
         setKeepScreenOn,
+        beadVibration,
+        setBeadVibration,
+        meditationSilence,
+        setMeditationSilence,
+        readIntentions,
+        setReadIntentions,
         setMysteryLayout,
         debugOpen,
         setDebugOpen,

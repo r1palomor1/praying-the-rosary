@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
 import {
-    expect, heavyUser, nextButton, rosaryCard, settingsWindow, startPraying, startWithData, stepOnScreen, stored, test,
+    expect, heavyUser, nextButton, openSettingsWhilePraying, rosaryCard, settingsWindow, startPraying, startWithData, stepOnScreen, stored, test,
 } from './app';
 
 const fixture = (name: string) => JSON.parse(readFileSync(new URL(`../src/test/fixtures/${name}.json`, import.meta.url), 'utf8'));
@@ -347,7 +347,7 @@ test.describe('restore points', () => {
         await nextButton(page).click();
         await nextButton(page).click();
         const open = async () => {
-            await page.getByRole('button', { name: 'Settings', exact: true }).click();
+            await openSettingsWhilePraying(page);
             await settingsWindow(page).getByRole('button', { name: 'Data Management' }).click();
             await settingsWindow(page).getByRole('button', { name: 'Restore points' }).click();
         };

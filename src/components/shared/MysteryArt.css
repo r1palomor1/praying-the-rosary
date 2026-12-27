@@ -1,0 +1,99 @@
+/*
+ * The picture of a mystery. A blurred copy fills the space, and the painting itself lies on it.
+ * The layout decides how high the space is (--room-height) and how high the painting may be (--art-height).
+ */
+.mystery-art {
+    position: relative;
+    overflow: hidden;
+    background: rgb(var(--night));
+}
+
+.mystery-art .mystery-art-painting {
+    --frame-height: min(100vw / var(--shape), var(--art-height));
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+}
+
+.mystery-art .mystery-art-painting.is-ready {
+    opacity: 1;
+    transition: opacity var(--motion-slow) var(--ease);
+}
+
+.mystery-art .mystery-art-fill,
+.mystery-art .mystery-art-frame,
+.mystery-art img {
+    position: absolute;
+    display: block;
+}
+
+.mystery-art .mystery-art-fill {
+    inset: -6%;
+    overflow: hidden;
+    filter: blur(26px) brightness(0.5) saturate(1.1);
+}
+
+/* Only the painting, so that the blurred copy has no white or black walls */
+.mystery-art .mystery-art-fill > span {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: max(100%, calc(var(--room-height) * var(--shape)));
+    aspect-ratio: var(--shape);
+    overflow: hidden;
+    transform: translate(-50%, -50%);
+}
+
+.mystery-art .mystery-art-frame {
+    top: 0;
+    left: 50%;
+    width: min(100%, calc(var(--art-height) * var(--shape)));
+    aspect-ratio: var(--shape);
+    overflow: hidden;
+    transform: translateX(-50%);
+}
+
+/* The painting lies in the file at --x and --y, and is --w and --h of it */
+.mystery-art img {
+    top: calc(var(--y) / var(--h) * -100%);
+    left: calc(var(--x) / var(--w) * -100%);
+    width: calc(100% / var(--w));
+    max-width: none;
+    height: calc(100% / var(--h));
+}
+
+.mystery-art .mystery-art-frame > span {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    transform-origin: 50% 35%;
+}
+
+.mystery-art .is-sharp .mystery-art-frame > span {
+    opacity: 1;
+    transition: opacity var(--motion) var(--ease);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .mystery-art .mystery-art-painting.is-ready,
+    .mystery-art .is-sharp .mystery-art-frame > span {
+        transition: none;
+    }
+}
+
+/* It stands still while the voice is silent, and goes on from there */
+@media (prefers-reduced-motion: no-preference) {
+    .mystery-art .is-sharp .mystery-art-frame > span {
+        animation: mystery-art-closer 90s linear forwards paused;
+    }
+
+    .mystery-art.is-moving .is-sharp .mystery-art-frame > span {
+        animation-play-state: running;
+    }
+}
+
+@keyframes mystery-art-closer {
+    to {
+        transform: scale(1.06);
+    }
+}

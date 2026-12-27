@@ -31,6 +31,14 @@ export interface Phrase {
     startsAt?: number;
     /** The row of a litany. */
     row?: number;
+    /** Someone's own words. Only a voice of this device says them, and nobody writes them down. A locked phone leaves them out. */
+    isPrivate?: boolean;
+}
+
+/** An intention that is read aloud. */
+export interface SpokenIntention {
+    id: string;
+    text: string;
 }
 
 /** The words of one prayer in one language. */
@@ -68,13 +76,15 @@ export interface PlayerEvents {
 export interface AudioPlayer {
     /** Says one phrase, then calls `onEnd`. */
     say(phrase: Phrase, options: PhraseOptions, events: PlayerEvents): void;
+    /** Says nothing for so many seconds, then calls `onEnd`. A locked phone must not notice. */
+    rest(seconds: number, options: Pick<PhraseOptions, 'language' | 'upcoming'>, events: Pick<PlayerEvents, 'onEnd' | 'onLost'>): void;
     /** After this, neither `onEnd` nor `onLost` is called any more. */
     stop(): void;
 }
 
 export interface SessionServices {
     player: AudioPlayer;
-    openScript(prayerId: PrayerId, language: Language, announcement: Announcement): PrayerScript;
+    openScript(prayerId: PrayerId, language: Language, announcement: Announcement, intentions: readonly SpokenIntention[]): PrayerScript;
     /** Where this prayer was left today. */
     loadStep(prayerId: PrayerId): number;
     saveStep(prayerId: PrayerId, stepIndex: number, language: Language): void;
@@ -93,6 +103,8 @@ export interface SessionState {
     isRecorded: boolean;
     /** The part of the present phrase that is heard now. Only known for a recording. */
     spoken: SpokenPart | null;
+    /** The silence for meditation after a mystery was announced, and when it began. */
+    silence: { seconds: number; since: number } | null;
 }
 
 const PAUSE_BETWEEN_PRAYERS = 500;
@@ -102,7 +114,7 @@ const UPCOMING = 10;
 
 export class PrayerSession {
     private readonly services: SessionServices;
-    private state: SessionState = { prayerId: null, stepIndex: 0, status: 'idle', phraseIndex: 0, part: 'prayers', isRecorded: false, spoken: null };
+    private state: SessionState = { prayerId: null, stepIndex: 0, status: 'idle', phraseIndex: 0, part: 'prayers', isRecorded: false, spoken: null, silence: null };
     private readonly listeners = new Set<() => void>();
     private language: Language;
     private rate: number;
@@ -113,6 +125,8 @@ export class PrayerSession {
     private run = 0;
     private timer: ReturnType<typeof setTimeout> | undefined;
     private saysBlessing = true;
+    private meditationSilence = 0;
+    private intentions: readonly SpokenIntention[] = [];
 
     constructor(services: SessionServices, language: Language, rate: number, announcement: Announcement = 'standard') {
         this.services = services;
@@ -149,7 +163,7 @@ export class PrayerSession {
         if (this.isPlaying && this.state.prayerId === prayerId) return;
         this.silence();
         const isSame = this.state.prayerId === prayerId;
-        this.script = this.services.openScript(prayerId, this.language, this.announcement);
+        this.script = this.openScript(prayerId);
         const stepIndex = Math.min(Math.max(0, this.services.loadStep(prayerId)), this.totalSteps - 1);
         // The place within a prayer is only known here, not in storage.
         if (isSame && stepIndex === this.state.stepIndex && this.state.status !== 'complete') {
@@ -243,12 +257,45 @@ export class PrayerSession {
         this.rate = rate;
     }
 
+    /** In seconds, after the next mystery that is announced. */
+    setMeditationSilence(seconds: number): void {
+        this.meditationSilence = seconds;
+    }
+
+    /** Those that are read aloud at the prayer of intentions. The voice goes on from where it is. */
+    setIntentions(intentions: readonly SpokenIntention[]): void {
+        if (JSON.stringify(intentions) === JSON.stringify(this.intentions)) return;
+        this.intentions = intentions;
+        this.loadPhrases();
+    }
+
+    /** The phone was locked. While an intention is being read, the next prayer begins at once. Returns whether that was so. */
+    skipIntentions(): boolean {
+        if (!this.isPlaying || !this.phrase?.isPrivate) return false;
+        this.silence();
+        this.moveTo(this.state.stepIndex + 1);
+        this.sayPhrase(false);
+        return true;
+    }
+
+    /** The voice goes on at once with the next prayer. */
+    skipSilence(): void {
+        if (!this.isPlaying || !this.state.silence) return;
+        this.silence();
+        this.moveTo(this.state.stepIndex + 1);
+        this.sayPhrase(false);
+    }
+
     /** While the prayer screen is open: the completion screen, which follows, speaks itself. */
     leaveBlessingToScreen(leave: boolean): void {
         this.saysBlessing = !leave;
     }
 
     // ─── What happens by itself ────────────────────────────────────────────
+
+    private openScript(prayerId: PrayerId): PrayerScript {
+        return this.services.openScript(prayerId, this.language, this.announcement, this.intentions);
+    }
 
     private change(change: Partial<SessionState>): void {
         this.state = { ...this.state, ...('phraseIndex' in change && { spoken: null }), ...change };
@@ -258,6 +305,8 @@ export class PrayerSession {
     private silence(): void {
         this.run++;
         clearTimeout(this.timer);
+        // Whoever stops the audio also changes the state
+        if (this.state.silence) this.state = { ...this.state, silence: null };
         this.services.player.stop();
     }
 
@@ -295,12 +344,23 @@ export class PrayerSession {
         }
         this.say(phrase, continues, () => this.wait(phrase.pauseAfter ?? 0, () => {
             if (this.state.phraseIndex + 1 >= this.phrases.length) {
-                this.endStep();
+                // Only an announced mystery has parts
+                if (phrase.part && this.meditationSilence > 0) this.meditate(this.meditationSilence);
+                else this.endStep();
                 return;
             }
             this.change({ phraseIndex: this.state.phraseIndex + 1 });
             this.sayPhrase(true);
         }));
+    }
+
+    private meditate(seconds: number): void {
+        const run = ++this.run;
+        this.change({ spoken: null, silence: { seconds, since: Date.now() } });
+        this.services.player.rest(seconds, { language: this.language, upcoming: () => this.upcoming() }, {
+            onEnd: () => { if (run === this.run) this.endStep(); },
+            onLost: () => { if (this.isPlaying) this.pause(); },
+        });
     }
 
     private endStep(): void {
@@ -315,7 +375,7 @@ export class PrayerSession {
         if (!prayerId || !this.script) return;
         this.phrases = this.script.phrases(stepIndex);
         this.services.saveStep(prayerId, stepIndex, this.language);
-        this.change({ stepIndex, phraseIndex: 0, part: 'prayers', ...change });
+        this.change({ stepIndex, phraseIndex: 0, part: 'prayers', silence: null, ...change });
     }
 
     private finish(withBlessing: boolean): void {
@@ -337,11 +397,14 @@ export class PrayerSession {
     private loadPhrases(): void {
         const { prayerId, stepIndex, phraseIndex } = this.state;
         if (!prayerId) return;
+        const before = this.phrase;
         const said = this.phrases.slice(0, phraseIndex + 1).map(({ id }) => id);
-        this.script = this.services.openScript(prayerId, this.language, this.announcement);
+        this.script = this.openScript(prayerId);
         this.phrases = this.script.phrases(stepIndex);
         const ids = this.phrases.map(({ id }) => id);
         const last = said.reverse().find((id) => ids.includes(id));
-        this.change({ phraseIndex: last === undefined ? 0 : ids.indexOf(last) });
+        const place = last === undefined ? 0 : ids.indexOf(last);
+        const isSame = this.phrases[place]?.id === before?.id && this.phrases[place]?.text === before?.text;
+        this.change({ phraseIndex: place, spoken: isSame ? this.state.spoken : null });
     }
 }

@@ -1,0 +1,82 @@
+/* The header of the prayer screen: back, where the prayer is, and the options */
+.prayer-header {
+    position: sticky;
+    top: 0;
+    z-index: var(--z-bar);
+    display: grid;
+    flex: none;
+    grid-template-columns: var(--tap) minmax(0, 1fr) var(--tap);
+    align-items: center;
+    gap: var(--space-2);
+    min-height: 60px;
+    padding: calc(var(--space-2) + var(--safe-top)) max(var(--space-2), var(--safe-right)) var(--space-2) max(var(--space-2), var(--safe-left));
+}
+
+.prayer-header::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: var(--surface-0);
+}
+
+.prayer-header::before,
+.prayer-header > * {
+    transition: opacity var(--motion-slow) var(--ease);
+}
+
+/* Its background stays, because the words of the prayer may lie below it */
+.prayer-header.is-resting > * {
+    opacity: 0.4;
+}
+
+.prayer-header .ui-icon-button {
+    color: var(--text-strong);
+}
+
+.prayer-header .prayer-header-place {
+    text-align: center;
+}
+
+.prayer-header small {
+    display: block;
+    font-family: var(--font-ui);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    line-height: 1.35;
+    color: var(--text);
+}
+
+.prayer-header h1 {
+    margin: 1px 0 0;
+    font-size: 1.0625rem;
+    font-weight: 600;
+    line-height: 1.25;
+    text-wrap: balance;
+    color: var(--text-strong);
+}
+
+.prayer-header .prayer-header-line {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    height: 2px;
+    background: rgba(148, 163, 184, 0.25);
+}
+
+.prayer-header .prayer-header-line i {
+    display: block;
+    height: 100%;
+    background: var(--accent-text);
+    transform-origin: left;
+    transition: transform var(--motion) var(--ease);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .prayer-header::before,
+    .prayer-header > *,
+    .prayer-header .prayer-header-line i {
+        transition: none;
+    }
+}

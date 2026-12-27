@@ -24,7 +24,7 @@ export type MergeRule =
     | 'union-journeys'
     /** Plain lists of ids or dates. */
     | 'union-values'
-    /** Saved AI items, unique by `id`. */
+    /** Saved AI items and intentions, unique by `id`. */
     | 'union-id'
     /** The device value wins; the other is used only when the device has none. */
     | 'keep-device'
@@ -57,6 +57,9 @@ export const HISTORY_QUARANTINE_KEY = 'rosary_history_quarantine_v1';
 /** Where an unfinished prayer was left, kept when a new one of the same mystery begins on a later day. */
 export const PROGRESS_ARCHIVE_KEY = 'rosary_prayer_progress_archive_v1';
 
+/** What the person prays for. Private: only on this device and in backups. */
+export const INTENTIONS_KEY = 'rosary_intentions_v1';
+
 /** Bible journeys that are not the current one: put aside by an import, or when another one was made current. */
 export const JOURNEY_ARCHIVE_KEY = 'bible_journey_archive_v1';
 
@@ -87,6 +90,7 @@ export const KEY_REGISTRY: readonly KeyEntry[] = [
     // Rosary history
     { key: 'rosary_prayer_history', group: 'rosary', kind: 'json', includeInBackup: true, merge: 'union-date-mystery', label: { en: 'Rosary history', es: 'Historial del Rosario' } },
     { key: 'rosary_start_date', group: 'rosary', kind: 'text', includeInBackup: true, merge: 'keep-device', label: { en: 'Rosary start date', es: 'Fecha de inicio del Rosario' } },
+    { key: INTENTIONS_KEY, group: 'rosary', kind: 'json', includeInBackup: true, merge: 'union-id', label: { en: 'Your intentions', es: 'Tus intenciones' } },
     { key: 'rosary_last_completed', group: 'rosary', kind: 'text', includeInBackup: true, merge: 'later-date', label: { en: 'Last completed Rosary', es: 'Último Rosario completado' } },
 
     // Rosary and app preferences

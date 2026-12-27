@@ -1,0 +1,132 @@
+.intentions .intentions-form {
+    display: grid;
+    gap: var(--space-2);
+}
+
+.intentions .intentions-form label {
+    font-size: 1rem;
+    font-weight: 600;
+    line-height: 1.4;
+    color: var(--text-strong);
+}
+
+.intentions .intentions-form :is(textarea, select) {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 48px;
+    padding: 10px var(--space-3);
+    border: 1px solid var(--outline);
+    border-radius: var(--corner-small);
+    background: var(--surface-0);
+    color: var(--text-strong);
+    font-family: var(--font-ui);
+    /* A smaller one would make an iPhone zoom in */
+    font-size: 1rem;
+    line-height: 1.5;
+}
+
+.intentions .intentions-form textarea {
+    resize: none;
+}
+
+.intentions .intentions-form :is(textarea, select):focus-visible {
+    outline: 2px solid var(--accent-text);
+    outline-offset: 1px;
+}
+
+.intentions .intentions-form small {
+    justify-self: end;
+    font-size: 0.875rem;
+    line-height: 1.4;
+    color: var(--text-quiet);
+}
+
+.intentions .intentions-form-buttons {
+    display: flex;
+    gap: var(--space-3);
+    margin-top: var(--space-2);
+}
+
+.intentions .intentions-form-buttons > .ui-button {
+    flex: 1 1 0;
+    min-width: 0;
+}
+
+.intentions section {
+    margin-top: var(--space-6);
+}
+
+.intentions section h3 {
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 600;
+    line-height: 1.4;
+    color: var(--accent-text);
+}
+
+.intentions .intentions-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.intentions .intentions-list li {
+    padding: var(--space-3) 0;
+    border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+}
+
+.intentions .intentions-list p {
+    font-family: var(--font-body);
+    font-size: 1.25rem;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+    color: var(--text-strong);
+}
+
+.intentions .intentions-list small {
+    display: block;
+    margin-top: 2px;
+    font-size: 0.875rem;
+    line-height: 1.4;
+    color: var(--text);
+}
+
+.intentions .intentions-buttons {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+    margin-top: var(--space-2);
+}
+
+.intentions .intentions-buttons > .ui-button {
+    min-height: 44px;
+    margin-right: auto;
+}
+
+.intentions .intentions-buttons > .ui-button-quiet {
+    padding-inline: 0;
+}
+
+.intentions .intentions-aloud {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--space-4);
+    margin-top: var(--space-6);
+    font-weight: 600;
+    color: var(--text-strong);
+    cursor: pointer;
+}
+
+.intentions .intentions-aloud small,
+.intentions .intentions-privacy {
+    display: block;
+    font-size: 0.875rem;
+    font-weight: 400;
+    line-height: 1.5;
+    color: var(--text);
+}
+
+.intentions .intentions-privacy {
+    margin-top: var(--space-5);
+}

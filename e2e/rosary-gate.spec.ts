@@ -10,7 +10,7 @@
 import { readFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
 import {
-    MORNING, TODAY, expect, heavyUser, nextButton, openRosaryHome, progressAt, settingsWindow, startPraying, startWithData, stepOnScreen, stored, test,
+    MORNING, TODAY, beadCount, chooseLayout, expect, heavyUser, nextButton, openRosaryHome, progressAt, settingsWindow, startPraying, startWithData, stepOnScreen, stored, test,
 } from './app';
 
 const PROGRESS = 'rosary_prayer_progress_glorious';
@@ -136,14 +136,17 @@ test.describe('R10: text, image and beads show, and nothing is cut off at the bo
         test(layout, async ({ page, context }) => {
             await startWithData(context, progressAt(12)); // The fifth Hail Mary of the first decade
             await startPraying(page);
-            if (layout === 'classic') await page.getByRole('button', { name: 'Switch to classic mode' }).click();
+            if (layout === 'classic') await chooseLayout(page, 'classic');
 
-            await expect(page.locator(`.${layout}-text`).first()).toBeInViewport();
-            await expect(page.locator(`.${layout}-text`).first()).toContainText('Hail Mary, full of grace');
-            await expect(page.locator('.bead')).toHaveCount(10);
-            await expect(page.locator('.bead-active')).toHaveCount(5);
-            await expect(page.locator('.bead').last()).toBeInViewport({ ratio: 1 });
-            const image = page.locator(`img.${layout}-image`);
+            await expect(page.locator(`.${layout}-container .prayer-text`).first()).toBeInViewport();
+            await expect(page.locator(`.${layout}-container .prayer-text`).first()).toContainText('Hail Mary, full of grace');
+            // The Our Father, ten Hail Marys and the Glory Be. On a phone the present one is in the middle.
+            await expect(page.locator('.bead')).toHaveCount(12);
+            await expect(page.locator('.bead.is-prayed')).toHaveCount(5);
+            await expect(beadCount(page)).toHaveText('Hail Mary 5 of 10');
+            await expect(page.locator('.bead.is-now')).toBeInViewport({ ratio: 1 });
+            await expect(page.locator('.bead-decade').last()).toBeInViewport({ ratio: 1 });
+            const image = page.locator('.mystery-art-frame img');
             await expect(image).toBeInViewport();
             await expect.poll(() => image.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBeGreaterThan(0);
 

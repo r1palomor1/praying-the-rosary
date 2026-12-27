@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes } from 'react';
+import type { ButtonHTMLAttributes, Ref } from 'react';
 import './Button.css';
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
@@ -6,6 +6,7 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
     look?: 'primary' | 'secondary' | 'quiet' | 'danger';
     /** As wide as the place it is in. */
     wide?: boolean;
+    ref?: Ref<HTMLButtonElement>;
 }
 
 export function Button({ look = 'primary', wide = false, className = '', type = 'button', ...rest }: ButtonProps) {

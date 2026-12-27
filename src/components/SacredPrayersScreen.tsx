@@ -443,7 +443,7 @@ export default function SacredPrayersScreen({ onComplete, onBack, startWithConti
 
 
     return (
-        <div className={`mystery-screen-container sacred-prayers-screen ${!showPrayerText ? 'prayer-text-hidden' : ''}`} data-accent="sacred" ref={contentRef}>
+        <div className={`mystery-screen-container sacred-prayers-screen is-${mysteryLayout}`} data-accent="sacred" ref={contentRef}>
             {/* Header */}
             {/* Header */}
             <div className="mystery-screen-header">

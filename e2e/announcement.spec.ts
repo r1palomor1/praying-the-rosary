@@ -1,6 +1,6 @@
 /** The announcement of a mystery: what is shown is what is said, in the length the person chose. */
 import type { Page } from '@playwright/test';
-import { expect, progressAt, settingsWindow, startWithData, stored, takeOverSpeech, test } from './app';
+import { expect, openSettingsWhilePraying, progressAt, settingsWindow, startWithData, stored, takeOverSpeech, test } from './app';
 
 const STEP = 6; // The first mystery
 const WORDS = {
@@ -16,8 +16,8 @@ for (const language of ['en', 'es'] as const) {
             await page.goto('/#/home');
             await page.getByRole('button', { name: t.pray, exact: true }).click();
             const screen = page.locator('.mystery-screen-container');
-            const headings = screen.locator('h3');
-            const texts = screen.locator('.cinematic-text, .classic-text');
+            const headings = screen.locator('.prayer-title');
+            const texts = screen.locator('.prayer-text');
             await expect(headings.first()).toHaveText(new RegExp(`^${t.reference}$`, 'i'));
             await expect(texts).toHaveCount(1);
             const scripture = (await texts.first().textContent())!.trim();
@@ -32,7 +32,7 @@ for (const language of ['en', 'es'] as const) {
                 return said;
             };
             const choose = async (length: RegExp) => {
-                await page.getByRole('button', { name: t.settings, exact: true }).last().click();
+                await openSettingsWhilePraying(page);
                 await settingsWindow(page).getByRole('button', { name: t.announcement }).click();
                 await page.locator('.settings-picker-option', { hasText: length }).click();
                 await expect(page.locator('.settings-picker')).toHaveCount(0);

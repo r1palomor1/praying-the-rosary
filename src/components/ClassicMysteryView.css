@@ -1,167 +1,47 @@
 /* The classic layout: the prayer in a card, and the picture below it */
 .classic-container {
+    --edge: var(--space-3);
+    --art-height: min(560px, 68vh);
+    --room-height: var(--art-height);
     width: 100%;
     /* As wide as the text of the other layout, and the edges of the card */
     max-width: 704px;
     margin: 0 auto;
-    padding: var(--spacing-md);
+    padding: var(--edge);
+}
+
+.classic-container.is-text-hidden {
+    --art-height: 70vh;
 }
 
 .classic-container .classic-card {
-    margin-bottom: var(--spacing-md);
-    padding: var(--spacing-lg);
-    border-radius: var(--radius-lg);
-    background: var(--color-bg-secondary);
-    box-shadow: var(--shadow-md);
+    margin-bottom: var(--space-3);
+    padding: var(--space-5) var(--space-4);
+    border-radius: var(--corner-medium);
+    background: var(--surface-1);
+    box-shadow: var(--shadow-low);
+    /* Words that follow the finger stay inside */
+    overflow: hidden;
+    overflow: clip;
 }
 
 /* The rows of the Litany have backgrounds of their own */
-.classic-container .classic-card:has(.litany-container-new) {
-    background: transparent;
+.classic-container.has-litany .classic-card {
+    background: none;
     box-shadow: none;
 }
 
-.classic-container .classic-card-title {
-    margin-bottom: var(--spacing-md);
-    font-size: 1.75rem;
-    font-weight: bold;
-    text-align: center;
-    text-transform: uppercase;
-    color: #FFD700;
+.classic-container .prayer-title {
+    font-size: 1.5rem;
 }
 
-.classic-container .classic-divider {
-    height: 2px;
-    margin: var(--spacing-md) 0;
-    background: linear-gradient(to right, transparent, var(--color-border-light), transparent);
+/* From edge to edge of the card */
+.classic-container .bead-string {
+    margin: var(--space-4) calc(-1 * var(--space-4)) calc(-1 * var(--space-4));
 }
 
-.classic-container .classic-text {
-    font-size: 1.375rem;
-    line-height: 1.7;
-    text-align: center;
-    color: #F3F4F6;
-}
-
-/* The response, as in "Holy Mary, Mother of God" */
-.classic-container .classic-text.mt-4 {
-    font-weight: 600;
-    color: #FBBF24;
-}
-
-.classic-container .mt-4 {
-    margin-top: 1rem;
-}
-
-.classic-container .classic-fruit-label {
-    margin: var(--spacing-sm) 0;
-    font-size: 1.25rem;
-    font-weight: 600;
-    text-align: center;
-    text-transform: uppercase;
-    color: #FBBF24;
-}
-
-.classic-container .classic-fruit-container {
-    margin-top: var(--spacing-md);
-}
-
-.classic-container .classic-meditation-footer {
-    margin-top: var(--spacing-md);
-    padding-top: var(--spacing-md);
-    border-top: 1px solid var(--color-border-light);
-}
-
-.classic-container .classic-bead-counter {
-    flex-wrap: wrap;
-    gap: var(--spacing-sm);
-    margin-top: var(--spacing-lg);
-}
-
-/* The picture, with a blurred copy of itself behind it */
-.classic-container .classic-image-container {
-    position: relative;
-    display: flex;
-    justify-content: center;
-    width: 100%;
-    margin-bottom: var(--spacing-md);
-    overflow: hidden;
-    border-radius: var(--radius-lg);
-}
-
-.classic-container .classic-image-container.normal {
-    max-height: 600px;
-}
-
-.classic-container .classic-image-blur {
-    position: absolute;
-    top: 0;
-    left: 50%;
-    z-index: 1;
-    width: calc(100% - 48px);
-    max-width: 656px;
-    height: 100%;
-    object-fit: cover;
-    filter: blur(20px);
-    transform: translateX(-50%) scale(1.1);
-}
-
-.classic-container .classic-image {
-    position: relative;
-    z-index: 2;
-    display: block;
-    width: 100%;
-    max-width: 600px;
-    height: auto;
-    max-height: 400px;
-    margin: 0 auto;
-    object-fit: contain;
-    border-radius: var(--radius-lg);
-    box-shadow: var(--shadow-md);
-}
-
-@media (max-width: 768px) {
-    .classic-container {
-        padding: var(--spacing-sm);
-    }
-
-    .classic-container .classic-card {
-        padding: var(--spacing-md);
-    }
-
-    .classic-container .classic-card-title,
-    .classic-container .classic-text {
-        font-size: 1.25rem;
-    }
-
-    .classic-container .classic-image {
-        max-width: 100%;
-    }
-}
-
-/* While the text is hidden: a small card and a large picture */
-.classic-container .classic-card.collapsed {
-    margin-bottom: 0;
-    padding: var(--spacing-sm);
-}
-
-.classic-container .classic-card.collapsed .classic-fruit-container {
-    margin-top: 0;
-}
-
-.classic-container .classic-image-container.expanded {
-    align-items: flex-start;
-    height: 70vh;
-    margin-top: 16px;
-}
-
-.classic-container .classic-image-container.expanded .classic-image {
-    max-width: 100%;
-    max-height: 70vh;
-}
-
-@media (max-width: 768px) {
-    .classic-container .classic-card.collapsed {
-        padding: var(--spacing-xs);
-    }
+.classic-container > .mystery-art {
+    height: min(var(--art-height), calc((min(100vw, 704px) - 2 * var(--edge)) / var(--shape-now)));
+    border-radius: var(--corner-medium);
+    box-shadow: var(--shadow-low);
 }

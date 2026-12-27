@@ -9,6 +9,7 @@ import { openRosaryScript, rosaryIntro } from './rosaryScript';
 /** Remembers what it was asked to say. A test decides when each phrase ends. */
 class FakePlayer implements AudioPlayer {
     said: (Phrase & PhraseOptions)[] = [];
+    rests: number[] = [];
     stops = 0;
     private events: PlayerEvents | null = null;
 
@@ -28,6 +29,10 @@ class FakePlayer implements AudioPlayer {
         this.events = null;
         events?.onEnd();
         vi.runOnlyPendingTimers();
+    }
+    rest(seconds: number, _options: unknown, events: PlayerEvents) {
+        this.rests.push(seconds);
+        this.events = events;
     }
     lose() { this.events?.onLost(); }
     hear(part: { from: number; to: number } | null) { this.events?.onPart?.(part); }
@@ -53,6 +58,62 @@ beforeEach(() => {
         onFinished: (mysteryType) => recordRosaryCompletion(mysteryType),
     }, 'en', 0.85);
     return () => vi.useRealTimers();
+});
+
+describe('intentions that are read aloud', () => {
+    const INTENTIONS = [{ id: '2-b', text: 'Peace' }, { id: '1-a', text: 'For Maria' }];
+    const PRAYER_OF_INTENTIONS = 5;
+
+    it('follow the prayer of intentions, and then the first mystery is announced', () => {
+        at(PRAYER_OF_INTENTIONS);
+        session.open('glorious');
+        session.setIntentions(INTENTIONS);
+        expect(session.totalSteps).toBe(92);
+        session.play();
+        for (let i = 0; i < 4; i++) player.end();
+        expect(player.said.slice(1, 4).map(({ text, isPrivate }) => [text, isPrivate])).toEqual([['Peace', true], ['For Maria', true], ['First Mystery: The Resurrection', undefined]]);
+        expect(state().stepIndex).toBe(PRAYER_OF_INTENTIONS + 1);
+    });
+
+    it('are left out as soon as the phone is locked: the next prayer begins at once', () => {
+        at(PRAYER_OF_INTENTIONS);
+        session.setIntentions(INTENTIONS);
+        session.open('glorious');
+        session.play();
+        expect(session.skipIntentions(), 'the prayer itself is not').toBe(false);
+        player.end();
+        expect(player.last.text).toBe('Peace');
+        expect(session.skipIntentions()).toBe(true);
+        expect(player.last.text).toBe('First Mystery: The Resurrection');
+        expect(state()).toMatchObject({ status: 'playing', stepIndex: PRAYER_OF_INTENTIONS + 1 });
+        session.pause();
+        expect(session.skipIntentions()).toBe(false);
+    });
+
+    it('may change while they are read: nothing is said twice, and the place is kept', () => {
+        at(PRAYER_OF_INTENTIONS);
+        session.setIntentions(INTENTIONS);
+        session.open('glorious');
+        session.play();
+        player.end();
+        session.setIntentions([{ id: '3-c', text: 'New' }, INTENTIONS[0], { id: '1-a', text: 'For Maria and Ana' }]);
+        player.end();
+        expect(player.last.text).toBe('For Maria and Ana');
+        session.setIntentions([]);
+        player.end();
+        expect(player.said.filter(({ isPrivate }) => isPrivate)).toHaveLength(2);
+    });
+
+    it('change nothing in another prayer, not even the marked words', () => {
+        at(12);
+        session.open('glorious');
+        session.play();
+        player.hear({ from: 0, to: 20 });
+        session.setIntentions(INTENTIONS);
+        expect(state()).toMatchObject({ stepIndex: 12, phraseIndex: 0, spoken: { from: 0, to: 20 }, status: 'playing' });
+        expect(player.said).toHaveLength(1);
+        expect(player.last.upcoming!().some(({ isPrivate }) => isPrivate)).toBe(false);
+    });
 });
 
 describe('recordings', () => {
@@ -291,6 +352,86 @@ describe('the introduction', () => {
         session.play();
         expect(state()).toMatchObject({ status: 'playing', part: 'prayers', spoken: null });
         expect(player.last.id).toBe('call');
+    });
+});
+
+describe('the silence for meditation', () => {
+    /** The first mystery is announced to its end. */
+    const announce = (seconds: number) => {
+        at(6);
+        session.setMeditationSilence(seconds);
+        session.open('glorious');
+        session.play();
+        while (player.last.part !== 'fruit') player.end();
+        player.end();
+    };
+
+    it('is off at first: the Our Father follows at once', () => {
+        announce(0);
+        vi.advanceTimersByTime(500); // As between any two prayers
+        expect(player.rests).toEqual([]);
+        expect(state()).toMatchObject({ stepIndex: 7, status: 'playing', silence: null });
+        expect(player.last.id).toBe('call');
+    });
+
+    it('follows the announcement, and then the prayer goes on by itself', () => {
+        announce(30);
+        const said = player.said.length;
+        expect(player.rests).toEqual([30]);
+        expect(state()).toMatchObject({ stepIndex: 6, status: 'playing', silence: { seconds: 30, since: Date.now() } });
+        player.end();
+        expect(state()).toMatchObject({ stepIndex: 7, status: 'playing', silence: null });
+        expect(player.said.length).toBe(said + 1);
+    });
+
+    it('comes five times in a Rosary, and all 92 steps are still prayed once', () => {
+        session.setMeditationSilence(15);
+        session.open('glorious');
+        const steps: number[] = [];
+        session.subscribe(() => { if (steps[steps.length - 1] !== state().stepIndex) steps.push(state().stepIndex); });
+        session.play();
+        for (let i = 0; i < 1000 && state().status === 'playing'; i++) player.end();
+        expect(player.rests).toEqual([15, 15, 15, 15, 15]);
+        expect(steps).toEqual(Array.from({ length: 92 }, (_, step) => step));
+        expect(history()).toEqual([{ date: '2026-12-23', mysteryType: 'glorious' }]);
+    });
+
+    it('can be skipped, and the voice goes on at once', () => {
+        announce(60);
+        const said = player.said.length;
+        session.skipSilence();
+        expect(state()).toMatchObject({ stepIndex: 7, status: 'playing', silence: null });
+        expect(player.said.length).toBe(said + 1);
+        session.skipSilence();
+        expect(state().stepIndex, 'a second tap skips no prayer').toBe(7);
+    });
+
+    it('ends when the voice is stopped, and Next stops it as always', () => {
+        announce(60);
+        session.pause();
+        expect(state()).toMatchObject({ stepIndex: 6, status: 'paused', silence: null });
+        expect(player.isSpeaking).toBe(false);
+        session.play();
+        expect(player.last.part, 'the last words, and then the silence again').toBe('fruit');
+        player.end();
+        expect(state().silence).not.toBeNull();
+        session.next();
+        expect(state()).toMatchObject({ stepIndex: 7, status: 'paused', silence: null });
+    });
+
+    it('ends when something else in the app speaks, or the phone rings', () => {
+        announce(60);
+        player.lose();
+        expect(state()).toMatchObject({ stepIndex: 6, status: 'paused', silence: null });
+    });
+
+    it('stays the same silence when the language changes meanwhile', () => {
+        announce(60);
+        const { silence } = state();
+        session.setLanguage('es');
+        expect(state()).toMatchObject({ silence, status: 'playing' });
+        player.end();
+        expect(player.last.text).toMatch(/^Padre nuestro/i);
     });
 });
 

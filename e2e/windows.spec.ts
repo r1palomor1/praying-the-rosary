@@ -1,6 +1,6 @@
 /** Phase 6.1: every window behaves the same, because all of them are the same Dialog or Sheet. */
 import type { Locator, Page } from '@playwright/test';
-import { expect, heavyUser, progressAt, settingsWindow, startWithData, test } from './app';
+import { expect, heavyUser, openOptions, progressAt, settingsWindow, startWithData, test } from './app';
 
 const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name, exact: true }).first();
 /** The window that was opened last. */
@@ -26,6 +26,10 @@ const WINDOWS: Record<string, Opened> = {
     'past journeys': { address: 'home', open: fromSettings(DATA, /^(Past journeys|Recorridos)/), staysOpen: true },
     'Learn More': { address: 'home', open: (page) => button(page, /^(Learn More|Profundizar)$/).click() },
     'Learn More in a prayer': { address: 'prayer', open: (page) => button(page, /^(Learn More|Profundizar)$/).click() },
+    'prayer options': { address: 'prayer', open: openOptions },
+    intentions: { address: 'prayer', open: async (page) => { await openOptions(page); await button(page, /^(Your intentions|Tus intenciones)/).click(); } },
+    'silence for meditation': { address: 'home', open: fromSettings(/^(Silence for|Silencio para)/) },
+    'skipping prayers': { address: 'prayer', open: (page) => page.locator('.bead-decade').nth(3).click() },
     'a question': { address: 'mysteries', open: (page) => button(page, /^(Clear All Progress|Borrar Todo el Progreso)$/).click() },
     'a day': { address: 'progress', open: (page) => page.getByRole('button', { name: /^20 (December|Diciembre),/ }).click() },
     'the AI chat': { address: 'prayer-selection', open: (page) => button(page, /^(Ask AI Companion|Preguntar al Compañero IA)$/).click() },
@@ -34,7 +38,7 @@ const WINDOWS: Record<string, Opened> = {
     'Bible progress': { address: 'bible-in-year', open: (page) => button(page, /^(View Progress|Ver progreso)$/).click() },
 };
 
-interface Frame { window: number; top: number; frameScrolled: number; bodyScrolled: number; pageTop: number; pageWidth: number; words: string }
+interface Frame { window: string | null; top: number; frameScrolled: number; bodyScrolled: number; pageTop: number; pageWidth: number; words: string }
 /** From now on, notes in every frame where the window in front is, and whether anything else moves. */
 const writeDownEachFrame = (page: Page) => page.evaluate(() => {
     const frames: Frame[] = [];
@@ -46,7 +50,7 @@ const writeDownEachFrame = (page: Page) => page.evaluate(() => {
         const body = shown?.querySelector<HTMLElement>('.ui-window-body');
         const behind = document.querySelector('.app-container')?.getBoundingClientRect();
         if (panel && body && behind) frames.push({
-            window: all.length, top: panel.getBoundingClientRect().top, frameScrolled: shown.scrollTop + panel.scrollTop, bodyScrolled: body.scrollTop,
+            window: shown.getAttribute('aria-labelledby'), top: panel.getBoundingClientRect().top, frameScrolled: shown.scrollTop + panel.scrollTop, bodyScrolled: body.scrollTop,
             pageTop: behind.top, pageWidth: behind.width, words: body.innerText,
         });
         requestAnimationFrame(note);

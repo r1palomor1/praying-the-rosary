@@ -1,5 +1,6 @@
 /* The prayer screen: the Rosary and Sacred Prayers. Its parts have files of their own. */
 .mystery-screen-container {
+    position: relative;
     display: flex;
     flex-direction: column;
     width: 100%;
@@ -14,25 +15,74 @@
     }
 }
 
-/* Room for the bottom bar */
-.mystery-screen-container .mystery-screen-content {
-    padding-bottom: calc(var(--prayer-nav-height) + 8px);
-}
-
-@media (max-width: 768px) {
-    .mystery-screen-container .mystery-screen-content {
-        padding: 0 0 var(--prayer-nav-height);
+@media (prefers-reduced-motion: reduce) {
+    .mystery-screen-container {
+        animation: none;
     }
 }
 
-/* It holds the bottom bar, and makes it as wide as the picture: the transform is needed for that */
+/* The full-screen layout is as high as the screen. Only the words in it can be scrolled. */
+.mystery-screen-container.is-cinematic {
+    height: 100vh;
+    height: 100dvh;
+    overflow: hidden;
+}
+
+/* The new header lies over the picture. The older one, of Sacred Prayers, stands above it. An announced mystery has a place of its own. */
+.mystery-screen-container.has-prayer-header > .cinematic-container:not(.mystery-interlude) {
+    --art-above: 60px;
+    --art-top: 60px;
+    position: static;
+}
+
+.mystery-screen-container.is-cinematic > .prayer-header {
+    position: relative;
+}
+
+.mystery-screen-container.is-cinematic > .prayer-header::before {
+    background: linear-gradient(to bottom, rgba(var(--night), 0.92), rgba(var(--night), 0.78));
+}
+
+.mystery-screen-container.is-cinematic > .prayer-header.is-resting::before {
+    opacity: 0.4;
+}
+
+/*
+ * The browser scrolls up and down and zooms. A swipe to the side turns to another prayer: usePrayerGestures.ts
+ * Also on the beads, because that is where the thumb lies: the string then moves on by one.
+ */
+.mystery-screen-container.has-prayer-header .cinematic-container,
+.mystery-screen-container.has-prayer-header .cinematic-content,
+.mystery-screen-container.has-prayer-header .classic-container,
+.mystery-screen-container.has-prayer-header .bead-string-room {
+    touch-action: pan-y pinch-zoom;
+}
+
+/* Room for the bottom bar */
+.mystery-screen-container.is-classic > .mystery-screen-content {
+    padding-bottom: calc(var(--prayer-nav-height) + var(--space-4));
+}
+
+.mystery-screen-container.is-cinematic > .mystery-screen-content {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+}
+
+/* It holds the bottom bar */
 .mystery-screen-container > .bottom-section {
     position: fixed;
+    right: 0;
     bottom: 0;
-    left: 50%;
+    left: 0;
     z-index: var(--z-bar);
-    width: 100%;
-    transform: translateX(-50%);
+    height: var(--prayer-nav-height);
+}
+
+.mystery-screen-container.is-classic > .bottom-section {
+    border-top: 1px solid var(--hairline);
+    background: rgba(var(--night), 0.88);
 }
 
 /* What the voice says now */
@@ -40,9 +90,7 @@
     margin: -2px -4px;
     padding: 2px 4px;
     border-radius: 4px;
-    background-color: rgba(91, 33, 182, 0.4);
-    box-shadow: 0 0 10px rgba(91, 33, 182, 0.2);
-    color: #FFD700;
-    text-shadow: 0 0 1px rgba(0, 0, 0, 0.5);
-    transition: background-color 0.3s ease;
+    background-color: rgba(91, 33, 182, 0.55);
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
 }

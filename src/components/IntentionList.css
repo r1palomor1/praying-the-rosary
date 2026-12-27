@@ -1,0 +1,57 @@
+.intention-list {
+    max-width: 440px;
+    margin: var(--space-4) auto 0;
+    text-align: center;
+}
+
+.intention-list h3 {
+    margin: 0 0 var(--space-2);
+    font-family: var(--font-ui);
+    font-size: 0.9375rem;
+    font-weight: 600;
+    line-height: 1.4;
+    color: var(--text-strong);
+}
+
+.intention-list ul {
+    display: grid;
+    gap: var(--space-2);
+    justify-content: center;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.intention-list li {
+    display: grid;
+    grid-template-columns: 18px minmax(0, 1fr);
+    gap: var(--space-2);
+    font-family: var(--font-body);
+    font-size: 1.25rem;
+    line-height: 1.4;
+    text-align: left;
+    overflow-wrap: anywhere;
+    color: var(--text-strong);
+}
+
+.intention-list li > svg {
+    margin-top: 5px;
+    color: #FBBF24;
+}
+
+.intention-list li small {
+    display: block;
+    font-family: var(--font-ui);
+    font-size: 0.875rem;
+    line-height: 1.4;
+    color: var(--text);
+}
+
+/* While it is read aloud */
+.intention-list .is-spoken > span {
+    color: #FBBF24;
+}
+
+.intention-list + :is(.prayer-text, .mystery-interlude-heading) {
+    margin-top: var(--space-4);
+}

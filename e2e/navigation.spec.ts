@@ -1,7 +1,7 @@
 /** Phase 1.4: Back closes the window on top, then leaves the screen, and never closes the app from inside. */
 import type { Page } from '@playwright/test';
 import {
-    TODAY, expect, heavyUser, nextButton, openRosaryHome, progressAt, rosaryCard, settingsWindow, startPraying, startWithData, stepOnScreen, stored, test,
+    TODAY, expect, heavyUser, nextButton, openOptions, openRosaryHome, openSettingsWhilePraying, progressAt, rosaryCard, settingsWindow, startPraying, startWithData, stepOnScreen, stored, test,
 } from './app';
 
 const cards = (page: Page) => page.locator('button.prayer-card');
@@ -54,6 +54,8 @@ for (const [name, { open, address, back }] of Object.entries(SCREENS)) {
 test.describe('Back closes a window, and the screen under it stays', () => {
     type Step = [open: (page: Page) => Promise<unknown>, shown: string];
     const settings: Step = [(page) => button(page, 'Settings').click(), '.settings-modal-v2'];
+    const options: Step = [openOptions, '.prayer-options'];
+    const settingsWhilePraying: Step = [openSettingsWhilePraying, '.settings-modal-v2'];
     const inSettings = (name: string | RegExp, shown: string): Step => [(page) => settingsWindow(page).getByRole('button', { name }).first().click(), shown];
     const inData = (name: string): Step => [async (page) => {
         await settingsWindow(page).getByRole('button', { name: 'Data Management' }).click();
@@ -73,8 +75,10 @@ test.describe('Back closes a window, and the screen under it stays', () => {
         ['Rosary home', 'Settings', [settings]],
         ['Rosary home', 'Learn More', [press('Learn More', '.learn-more')]],
         ['Mysteries', 'clear all progress', [press('Clear All Progress', '.confirm-modal')]],
-        ['Rosary', 'Settings', [settings]],
-        ['Rosary', 'text size', [settings, inSettings(/Text Size/, '.settings-picker')]],
+        ['Rosary', 'prayer options', [options]],
+        ['Rosary', 'Settings', [settingsWhilePraying]],
+        ['Rosary', 'text size', [settingsWhilePraying, inSettings(/Text Size/, '.settings-picker')]],
+        ['Rosary', 'skipping prayers', [[(page) => page.locator('.bead-decade').last().click(), '.confirm-modal']]],
         ['Rosary', 'Learn More', [press('Learn More', '.learn-more')]],
         ['Sacred Prayers', 'Settings', [settings]],
         ['Sacred Prayers', 'progress', [press('Progress', '.sacred-progress')]],
@@ -162,7 +166,7 @@ test.describe('leaving a prayer with Back', () => {
                 window.speechSynthesis.cancel = () => { heard.cancelled++; };
             });
             const heard = () => page.evaluate(() => ({ ...(window as unknown as { heard: { said: number; cancelled: number } }).heard }));
-            await page.getByRole('button', { name: /Continuous Mode/ }).first().click();
+            await page.locator('.nav-btn-audio').click();
             await expect.poll(async () => (await heard()).said).toBeGreaterThan(0);
             const before = { ...(await heard()), step: (await stored(page, key)).currentStepIndex };
 
@@ -259,7 +263,7 @@ test('the focus goes to the heading of the new screen', async ({ page, context }
     for (const [name, { open }] of Object.entries(SCREENS)) {
         await open(page);
         await expect.poll(focused, name).toMatch(/\S/);
-        expect(await page.evaluate(() => document.activeElement?.matches('h1, h2, .classic-card-title, .litany-title-new, .cinematic-title')), name).toBe(true);
+        expect(await page.evaluate(() => document.activeElement?.matches('h1, .prayer-title')), name).toBe(true);
     }
     await page.goBack();
     await expect.poll(focused).toBe('CHOOSE PRAYER');

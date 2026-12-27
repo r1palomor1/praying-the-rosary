@@ -8,7 +8,7 @@
     min-height: 100vh;
     min-height: 100dvh;
     margin: 0 auto;
-    padding-bottom: 80px;
+    padding-bottom: calc(80px + var(--mini-player-height));
     background: #0D0C0F;
 }
 
