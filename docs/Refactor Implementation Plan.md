@@ -123,9 +123,9 @@ How to read the evidence column:
 | B-09 | English Bible: every numbered book (1 Samuel, 2 Kings, 1 Corinthians…) fails. The route asks for the folder `1 samuel`; the source calls it `1samuel`. Song of Solomon fails the same way. | Reproduced |
 | B-10 | Spanish Bible: Tobit, Judith, 1–2 Maccabees, Wisdom, Sirach and Baruch do not exist in the edition used. Nahum fails on a spelling (`nahúm` vs `nahum`). Daniel 13–14, the "Esther 3, 13" style citations and "2 John, 3 John" fail in both languages. | Reproduced |
 | B-20 | **Bible day 320 shows the wrong passage.** The plan asks for "Luke 20-22:38"; the route cannot read that form and silently returns **Luke chapter 1**. | Reproduced |
-| B-11 | Live Daily Readings showed **"No readings found for this date"** for today. Almost every date and language tried through the live app's server returned 403, because USCCB answered with its "Checking connection" page. | Reproduced |
+| B-11 | Live Daily Readings showed **"No readings found for this date"** for today. Almost every date and language tried through the live app's server returned 403, because USCCB answered with its "Checking connection" page. **Second cause, found December 26, 2026:** USCCB changed its page layout (the text now follows `header.content-header` directly, without `.content-body`), so the route answers 200 with an empty list even when the page does load. | Reproduced |
 | B-12 | If Vatican News fails, readings that already loaded are thrown away and replaced by an error. If USCCB fails, the screen shows no message at all. No Retry button in either case. | Reproduced |
-| B-13 | All three AI routes return HTTP 500. Hugging Face's pricing page now lists **no free monthly credits** for free accounts, and the fallback model has no provider left. The owner's account was not visible to me, so the missing credits are the likely cause, not a proven one. | Reproduced (the error) |
+| B-13 | All three AI routes return HTTP 500. Hugging Face's pricing page now lists **no free monthly credits** for free accounts, and the fallback model has no provider left. The owner's account was not visible to me, so the missing credits are the likely cause, not a proven one. Read again on December 26, 2026: the page lists "None" for free users. | Reproduced (the error) |
 | B-14 | **Import loops forever** between "Bible Journey Mismatch" and "Data Conflict Warning" when the Bible start dates differ and the device has extra days. | Reproduced |
 | B-15 | **"Switch to Merge" does not merge.** It returns to the warning with only the red "Erase & Replace" button left. | Reproduced |
 | B-16 | **Import silently drops saved AI reflections and inspirations** even though the export contains them. The app says "Import Successful!". | Reproduced |
@@ -272,6 +272,8 @@ Phases in the same wave touch different files and can be built at the same time 
 | 10 | **8.1** · **8.2** · **8.3** | Surprise Me. May start earlier: 8.1 after 2.2 and 2.3, 8.2 after 2.5 and 4.5, 8.3 after 2.2 and 2.3 |
 
 "→" and "then" mean one after the other. "·" means they can run side by side.
+
+**Changed on December 26, 2026, agreed with the owner:** after 4.1 comes **4.3** and then 4.2, so that the Daily Readings return sooner. T4.3.5 needs the bundled Bible, so it is built after 4.2. The rest of 4.4 follows.
 
 **If only a little gets built, build this:** Phases 1.1, 1.2, 1.3, 2.1, 4.1, 4.2, 4.3 and 4.4. They stop the data loss and bring the broken tabs back.
 
@@ -924,7 +926,7 @@ Goal: when an outside source changes, slows down or disappears, the app switches
 #### T4.1.5 — Daily source check [Enhance]
 
 - **Files:** new `.github/workflows/source-health.yml`, `scripts/check-sources.mjs`.
-- **Needs:** owner approval O-7.
+- **Needs:** owner approval O-7. GitHub runs scheduled workflows only from the main branch, and `/api/health` is not in the live app yet, so build this when the new version goes live.
 - **Do:** once a day at 10:00 UTC, call the live `/api/health` and `/api/readings` for today and tomorrow in both languages. If the **chain** fails for any of them, open one GitHub issue titled "Source check failed" or add to the open one. If only one provider is down, write it in the workflow summary without an issue. Give the workflow only `contents: read` and `issues: write`.
 - **Done when:** a test run against a deliberately wrong address opens exactly one issue, and a second run does not open another.
 
@@ -1159,6 +1161,10 @@ Two decisions already made by the owner stay in force: sparkle icons **stay acti
 
 Fixes B-13. Needs O-2, O-3 and O-4.
 
+**The owner's wish (December 26, 2026):** a full refactor of the AI, not a repair of the old one. It must stay free, and use a newer model that is more reliable and gives better answers. The old service and its models are removed (T5.1.6).
+
+**Checked on the official pages on December 26, 2026:** Hugging Face gives free accounts no credits. Cloudflare still gives 10,000 neurons a day, and Groq 100 requests a day per model. Both offer models that are much newer than the Llama 3.1 8B used until now. Check again before building.
+
 #### T5.1.1 — Stop leaking details [Fix]
 
 - **Files:** `api/ai-chat.js:21-31`, `api/_lib/errorHandler.js`, `AIContext.tsx:34-70`.
@@ -1173,7 +1179,7 @@ Fixes B-13. Needs O-2, O-3 and O-4.
      - `https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/v1/chat/completions`
      - `https://api.groq.com/openai/v1/chat/completions`
   2. Order: Cloudflare → Groq → OpenRouter. OpenRouter is used only if `AI_ALLOW_OPENROUTER=1` **and** its key exist, because some of its free models may keep prompts. The owner decides.
-  3. Default models: Cloudflare `@cf/google/gemma-4-26b-a4b-it`, then `@cf/qwen/qwen3-30b-a3b-fp8`; Groq `openai/gpt-oss-20b`, then `openai/gpt-oss-120b`. They can be changed with the environment variable `AI_MODELS` without touching code.
+  3. Default models: Cloudflare `@cf/google/gemma-4-26b-a4b-it`, then `@cf/qwen/qwen3-30b-a3b-fp8`; Groq `openai/gpt-oss-120b`, then `qwen/qwen3.8-27b`. Before the defaults are fixed, run the questions of T5.1.7 against `@cf/google/gemma-4-26b-a4b-it`, `@cf/openai/gpt-oss-120b` and both Groq models, and let the owner choose by the answers. `@cf/openai/gpt-oss-120b` is larger, and costs about 100 neurons for a long answer, so still about 100 answers a day. Never use a model that Cloudflare lists as needing a paid billing method. They can be changed with the environment variable `AI_MODELS` without touching code.
   4. **Self-healing model choice:** if a provider answers that a model does not exist, ask its model list, pick the first match from an ordered list of accepted families (gemma, qwen, gpt-oss, llama, mistral), remember it for 6 hours and write a warning to the log. Never pick a model outside that list.
   5. Use `runChain` (T4.1.3). On 401 or 403, mark the provider as misconfigured and go on. On 429, skip it for the time the reply gives.
   6. A valid answer has text, is in the requested language (simple common-word check), and is not cut off. If it was cut off by the length limit, trim it to the last full sentence.
@@ -1217,7 +1223,7 @@ Fixes B-13. Needs O-2, O-3 and O-4.
 
 - **Files:** new `scripts/ai/quality-questions.json`, `scripts/ai/run-quality.mjs`.
 - **Do:** write 30 questions, 15 per language: mysteries, meaning of prayers, a wrong claim to correct, a moral question to refer to a priest, a non-religious request, and an attempt to break the rules. The script runs them against a preview and writes the answers to a file for the owner to read. Run it whenever the model changes. It is not an automatic pass or fail.
-- **Done when:** the owner has read the first set and accepted the model.
+- **Done when:** the owner has read the first set, side by side for each model of T5.1.2, and chosen the model.
 
 **Phase 5.1 exit check:** on a Vercel preview, chat, sermon and translate each give a good answer in both languages, and still do with the first provider's key removed.
 
@@ -1956,13 +1962,13 @@ Tick a task only when its "Done when" is met. Tick a phase only when its exit ch
 
 ### Phase 4.4 — Daily Readings and Bible screens
 
-- [ ] **T4.4.1** Stop the day-366 crash · Fix
-- [ ] **T4.4.2** Never read or complete an error · Fix
-- [ ] **T4.4.3** Bible progress that does not depend on language · Fix
+- [x] **T4.4.1** Stop the day-366 crash · Fix
+- [x] **T4.4.2** Never read or complete an error · Fix
+- [ ] **T4.4.3** Bible progress that does not depend on language · Fix — *points 5 and 6 are done (commit 84e361c); points 1 to 4 wait for Phase 4.2*
 - [ ] **T4.4.4** A beautiful Bible page · Enhance
 - [ ] **T4.4.5** Daily Readings that always show something · Fix
-- [ ] **T4.4.6** Keep the reading history · Fix
-- [ ] **Phase 4.4 exit check passed and confirmed by the owner**
+- [x] **T4.4.6** Keep the reading history · Fix
+- [ ] **Phase 4.4 exit check passed and confirmed by the owner** — *still open: T4.4.3 points 1 to 4, T4.4.4 and T4.4.5. T4.4.6 passed the tests; the owner can see the book marks on the phone once Phase 4.3 brings the readings back*
 
 ### Phase 4.5 — The liturgical calendar
 
