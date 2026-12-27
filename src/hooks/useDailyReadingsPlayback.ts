@@ -3,6 +3,7 @@ import { useApp } from '../context/AppContext';
 import { useDataVersion } from '../data-safety/dataEvents';
 import type { Language } from '../types';
 import { getDailyReadingChunks } from '../utils/bibleParser';
+import { citationForVoice } from '../utils/citationForVoice';
 import { hasWords } from '../utils/bibleReadings';
 import { READINGS_CHANGED_EVENT, markReadingsRead, type LoadedDay } from '../utils/dailyReadingsHistory';
 import { apiGet } from '../services/apiClient';
@@ -277,10 +278,11 @@ export function useDailyReadingsPlayback(
             const savedProgress = getReadingChunkProgress(id);
             const skipHeaders = savedProgress >= 0;
 
-            if (!skipHeaders) {
+            const place = citationForVoice(reading.citation, language);
+            if (!skipHeaders) for (const [words, pause] of place ? [[normTitle, 500], [place, 800]] as const : [[normTitle, 800]] as const) {
                 segments.push({
-                    text: normTitle,
-                    pause: 800,
+                    text: words,
+                    pause,
                     readingId: id,
                     subtitle: `${normTitle}: ${reading.citation}`,
                     onStart: () => {

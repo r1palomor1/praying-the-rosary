@@ -25,6 +25,7 @@ import { READINGS_CHANGED_EVENT, markReadingsRead, type LoadedDay } from '../uti
 import { SettingsModalV2 as SettingsModal } from './settings/SettingsModalV2';
 import { apiGet } from '../services/apiClient';
 import { fetchLiturgicalDay, getLiturgicalColorHex } from '../utils/liturgicalCalendar';
+import { citationForVoice } from '../utils/citationForVoice';
 import { formatCitation } from '../utils/textSanitizer';
 import { useAI } from '../context/AIContext';
 import { AIModal } from './AIModal';
@@ -519,7 +520,7 @@ export default function DailyReadingsScreen({ onBack }: { onBack: () => void }) 
         return uncompleted.length > 0 && uncompleted.every(id => id === playingId);
     };
 
-    const handlePlayContent = async (e: React.MouseEvent, id: string, title: string, text: string) => {
+    const handlePlayContent = async (e: React.MouseEvent, id: string, title: string, text: string, citation?: string) => {
         e.stopPropagation();
         
         // Kill any global playback first
@@ -545,11 +546,12 @@ export default function DailyReadingsScreen({ onBack }: { onBack: () => void }) 
             const day = getLoadedDay();
             const segments: any[] = [];
             
-            if (!skipHeaders) {
+            const place = citationForVoice(citation, language);
+            if (!skipHeaders) for (const [words, postPause] of place ? [[normTitle, 500], [place, 800]] as const : [[normTitle, 800]] as const) {
                 segments.push({
-                    text: normTitle,
+                    text: words,
                     gender: 'female' as const,
-                    postPause: 800,
+                    postPause,
                     onStart: () => {
                         setActiveChapterId(id);
                         setActiveChunkIndex(null);
@@ -692,11 +694,13 @@ export default function DailyReadingsScreen({ onBack }: { onBack: () => void }) 
             const savedProgress = getReadingChunkProgress(id);
             const skipHeaders = savedProgress >= 0;
 
-            if (!skipHeaders) {
+            const place = citationForVoice(reading.citation, language);
+            const readingTitle = normalizeReadingTitle(reading.title);
+            if (!skipHeaders) for (const [words, postPause] of place ? [[readingTitle, 500], [place, 800]] as const : [[readingTitle, 800]] as const) {
                 segments.push({
-                    text: normalizeReadingTitle(reading.title),
+                    text: words,
                     gender: 'female' as const,
-                    postPause: 800,
+                    postPause,
                     onStart: () => {
                         setActiveChapterId(id);
                         setActiveChunkIndex(null);
@@ -1041,7 +1045,7 @@ export default function DailyReadingsScreen({ onBack }: { onBack: () => void }) 
                                     <h2 className="section-title-sacred">{normalizeReadingTitle(reading.title)}</h2>
                                     <button
                                         className={`section-play-btn-small ${currentlyPlayingId === readingId ? 'active' : ''}`}
-                                        onClick={(e) => handlePlayContent(e, readingId, normalizeReadingTitle(reading.title), reading.text)}
+                                        onClick={(e) => handlePlayContent(e, readingId, normalizeReadingTitle(reading.title), reading.text, reading.citation)}
                                         aria-label={currentlyPlayingId === readingId ? (language === 'es' ? 'Detener' : 'Stop') : (language === 'es' ? 'Reproducir' : 'Play')}
                                     >
                                         {currentlyPlayingId === readingId ? <Square size={14} fill="currentColor" /> : <Play size={14} fill="currentColor" style={{ marginLeft: '2px' }} />}
@@ -1055,7 +1059,7 @@ export default function DailyReadingsScreen({ onBack }: { onBack: () => void }) 
                                     <div className="card-summary-row">
                                         <div className="card-left">
                                             <button
-                                                onClick={(e) => handlePlayContent(e, readingId, normalizeReadingTitle(reading.title), reading.text)}
+                                                onClick={(e) => handlePlayContent(e, readingId, normalizeReadingTitle(reading.title), reading.text, reading.citation)}
                                                 className="icon-btn-ghost"
                                                 style={{ width: '32px', height: '32px', color: 'var(--color-primary)' }}
                                             >

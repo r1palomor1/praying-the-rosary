@@ -72,3 +72,33 @@ for (const language of ['en', 'es'] as const) {
         });
     });
 }
+
+/** Asked for by the owner on December 27, 2026. */
+for (const language of ['en', 'es'] as const) {
+    test.describe(`what is said of a reading, ${language}`, () => {
+        const PLAYS: [name: string, address: string, button: string, last: RegExp, said: string[]][] = language === 'es' ? [
+            ['Play All', '/#/daily-readings', 'Reproducir todo', /Invented gospel/, ['Primera Lectura', 'Hechos, 6, versículos 8 al 10, y capítulo 7, versículos 54 al 60', 'Invented first reading.', 'Evangelio', 'Lucas, 1, versículos 39 al 45', 'Invented gospel.']],
+            ['one reading', '/#/daily-readings', 'Reproducir', /Invented first/, ['Primera Lectura', 'Hechos, 6, versículos 8 al 10, y capítulo 7, versículos 54 al 60', 'Invented first reading.']],
+            ['quick play on Home', '/', 'Escuchar las Lecturas Diarias', /Invented gospel/, ['Primera Lectura', 'Hechos, 6, versículos 8 al 10, y capítulo 7, versículos 54 al 60', 'Invented first reading.', 'Evangelio', 'Lucas, 1, versículos 39 al 45', 'Invented gospel.']],
+        ] : [
+            ['Play All', '/#/daily-readings', 'Play All', /Invented gospel/, ['First Reading', 'Acts, 6, verses 8 to 10, and chapter 7, verses 54 to 59', 'Invented first reading.', 'Gospel', 'Luke, 1, verses 39 to 45', 'Invented gospel.']],
+            ['one reading', '/#/daily-readings', 'Play', /Invented first/, ['First Reading', 'Acts, 6, verses 8 to 10, and chapter 7, verses 54 to 59', 'Invented first reading.']],
+            ['quick play on Home', '/', 'Play All Daily Readings', /Invented gospel/, ['First Reading', 'Acts, 6, verses 8 to 10, and chapter 7, verses 54 to 59', 'Invented first reading.', 'Gospel', 'Luke, 1, verses 39 to 45', 'Invented gospel.']],
+        ];
+        for (const [name, address, button, last, expected] of PLAYS) {
+            test(`${name}: the book, the chapter and the verses are said before the text`, async ({ page }) => {
+                await startWithData(page.context(), { rosary_settings: JSON.stringify({ language }) }); // Nothing of the day is read yet
+                const readings = language === 'es'
+                    ? [{ title: 'Primera Lectura', citation: 'Hechos 6, 8-10; 7, 54-60', text: 'Invented first reading.' }, { title: 'Evangelio', citation: 'Lucas 1, 39-45', text: 'Invented gospel.' }]
+                    : [{ title: 'Reading I', citation: 'Acts 6:8-10; 7:54-59', text: 'Invented first reading.' }, { title: 'Gospel', citation: 'Luke 1:39-45', text: 'Invented gospel.' }];
+                await page.context().route(/\/api\/readings/, (route) => route.fulfill({ json: { title: 'Test day', readings }, headers: CORS }));
+                await page.goto(address);
+                const voice = await takeOverSpeech(page);
+                await page.getByRole('button', { name: button, exact: true }).first().click();
+                await expect.poll(() => voice.now()).toBeTruthy();
+                await voice.finishUntil(last);
+                expect((await voice.said()).filter((words) => words !== 'Test day')).toEqual(expected);
+            });
+        }
+    });
+}

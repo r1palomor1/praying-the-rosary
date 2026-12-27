@@ -207,8 +207,11 @@ for (const [width, height, fontSize] of [[375, 812, 'normal'], [375, 812, 'xl'],
             expect(player.y + player.height).toBeGreaterThan(nav.y - 10);
             expect(player.x).toBeGreaterThanOrEqual(0);
             expect(player.x + player.width).toBeLessThanOrEqual(width);
-            const end = await page.evaluate(() => Math.max(...[...document.querySelectorAll('main *')].map((element) => element.getBoundingClientRect().bottom)));
-            expect(end, `${name}: the end of the page can be read`).toBeLessThanOrEqual(player.y);
+            // The page may still be on its way, and grow after it was scrolled
+            await expect.poll(() => page.evaluate(() => {
+                window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' });
+                return Math.max(...[...document.querySelectorAll('main *')].map((element) => element.getBoundingClientRect().bottom));
+            }), `${name}: the end of the page can be read`).toBeLessThanOrEqual(player.y);
             const words = bar(page).locator('strong');
             expect(await words.evaluate((element) => element.scrollWidth <= element.clientWidth), 'the count is not cut off').toBe(true);
             for (const button of await bar(page).getByRole('button').all()) {

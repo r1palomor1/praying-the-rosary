@@ -144,11 +144,12 @@ describe('the Bible, for versions of the app that still ask for it here', () => 
         expect(psalm.body).toMatchObject({ version: 'Santa Biblia libre Latinoamericano', text: expect.stringMatching(/^### Salmos 23\n\n\[1\] /) });
     });
 
-    it('every citation of all 365 days, in both languages, is a real text', async () => {
+    // About a thousand passages: that takes longer while the computer does something else too
+    it.each(['en', 'es'])('every citation of all 365 days is a real text: %s', { timeout: 30_000 }, async (lang) => {
         const files = new Map();
         source((url) => new Response(files.get(url) ?? files.set(url, readFileSync(`public${new URL(url).pathname}`, 'utf8')).get(url)));
         const citations = new Set(biblePlan.flatMap((day) => [day.first_reading, day.second_reading, day.psalm_proverbs]).filter(Boolean));
-        for (const lang of ['en', 'es']) for (const citation of citations) {
+        for (const citation of citations) {
             const { status, body } = await get(bible, { citation, lang });
             expect(status, citation).toBe(200);
             for (const chapter of body.text.split(/^### /m).slice(1)) expect(chapter, `${citation}, ${lang}`).toMatch(/^\P{Lu}*\p{Lu}.*\d[^\n]*\n\n.*\[\d+\] .*\p{L}{2}/su);

@@ -1947,7 +1947,7 @@ Tick a task only when its "Done when" is met. Tick a phase only when its exit ch
 - [x] **T4.2.3** Understand every citation in the plan · Fix
 - [x] **T4.2.4** Bible service with offline reading · Enhance
 - [x] **T4.2.5** Keep the old route working · Fix
-- [ ] **Phase 4.2 exit check passed and confirmed by the owner**
+- [x] **Phase 4.2 exit check passed and confirmed by the owner** (December 27, 2026. The owner opened days 275 and 321 and today; all 365 days are checked by a test)
 
 ### Phase 4.3 — Daily Readings that repair themselves
 
