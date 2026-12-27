@@ -28,7 +28,7 @@ import { AnnouncementModal } from './AnnouncementModal';
 import { ANNOUNCEMENTS } from './announcementText';
 import { SilenceModal } from './SilenceModal';
 import { silenceName } from './silenceText';
-import { OfflineAudio } from './OfflineAudio';
+import { OfflineDownloads } from './OfflineDownloads';
 import { VoiceSettings } from './VoiceSettings';
 import { voiceName } from './voiceText';
 import { resetBibleProgress, hasBibleBackup } from '../../hooks/useBibleProgress';
@@ -58,7 +58,7 @@ export function SettingsModalV2({ isOpen, onClose, currentMysteryName: _currentM
     const [showConfirmReset, setShowConfirmReset] = useState(false);
     const [showConfirmBibleReset, setShowConfirmBibleReset] = useState(false);
     const [showVersionModal, setShowVersionModal] = useState(false);
-    const [dataWindow, setDataWindow] = useState<'import' | 'restore-points' | 'past-journeys' | 'silence' | 'voices' | 'offline' | null>(null);
+    const [dataWindow, setDataWindow] = useState<'import' | 'restore-points' | 'past-journeys' | 'silence' | 'voices' | 'offline' | 'offline-bible' | null>(null);
     const [bibleRestoreFailed, setBibleRestoreFailed] = useState(false);
     const [bibleResetFailed, setBibleResetFailed] = useState(false);
     const [exportFailed, setExportFailed] = useState(false);
@@ -115,6 +115,7 @@ export function SettingsModalV2({ isOpen, onClose, currentMysteryName: _currentM
             silence: 'Silence for meditation',
             voices: 'Voices',
             offline: 'Download prayers for offline',
+            offlineBible: 'Download the whole Bible',
             keepScreenOn: 'Keep screen on while praying',
             beadVibration: 'Bead vibration',
             beadVibrationDesc: 'One short for each Hail Mary, two for the Our Father, a long one at the end of a decade',
@@ -150,6 +151,7 @@ export function SettingsModalV2({ isOpen, onClose, currentMysteryName: _currentM
             silence: 'Silencio para meditar',
             voices: 'Voces',
             offline: 'Descargar oraciones sin conexión',
+            offlineBible: 'Descargar toda la Biblia',
             keepScreenOn: 'Mantener la pantalla encendida al rezar',
             beadVibration: 'Vibración en las cuentas',
             beadVibrationDesc: 'Una corta por cada Ave María, dos por el Padre Nuestro, una larga al final de la decena',
@@ -245,7 +247,7 @@ export function SettingsModalV2({ isOpen, onClose, currentMysteryName: _currentM
             <div className="settings-content">
                 {/* Sections */}
                 <div className="settings-sections">
-                    <GeneralSection language={language} onLanguageChange={setLanguage} onResetClick={handleResetClick} showConfirmReset={showConfirmReset} onResetBibleClick={handleResetBibleClick} showConfirmBibleReset={showConfirmBibleReset} hasBibleBackupFlag={hasBibleBackupFlag} onRestoreBibleClick={handleRestoreBibleClick} onExportDataClick={() => handleExport(exportBackup)} onSaveFileClick={canShareBackup() ? () => handleExport(saveBackupFile) : undefined} exportFailed={exportFailed} onImportDataClick={() => setDataWindow('import')} onRestorePointsClick={() => setDataWindow('restore-points')} onPastJourneysClick={() => setDataWindow('past-journeys')} bibleRestoreFailed={bibleRestoreFailed} bibleResetFailed={bibleResetFailed} translations={t} currentLanguage={currentLanguage} />
+                    <GeneralSection language={language} onLanguageChange={setLanguage} onResetClick={handleResetClick} showConfirmReset={showConfirmReset} onResetBibleClick={handleResetBibleClick} showConfirmBibleReset={showConfirmBibleReset} hasBibleBackupFlag={hasBibleBackupFlag} onRestoreBibleClick={handleRestoreBibleClick} onExportDataClick={() => handleExport(exportBackup)} onSaveFileClick={canShareBackup() ? () => handleExport(saveBackupFile) : undefined} exportFailed={exportFailed} onImportDataClick={() => setDataWindow('import')} onRestorePointsClick={() => setDataWindow('restore-points')} onPastJourneysClick={() => setDataWindow('past-journeys')} onOfflineBibleClick={() => setDataWindow('offline-bible')} bibleRestoreFailed={bibleRestoreFailed} bibleResetFailed={bibleResetFailed} translations={t} currentLanguage={currentLanguage} />
 
                     <AISection translations={t} currentLanguage={language} />
 
@@ -367,7 +369,8 @@ export function SettingsModalV2({ isOpen, onClose, currentMysteryName: _currentM
             {/* Windows of their own */}
             {dataWindow === 'silence' && <SilenceModal onClose={() => setDataWindow(null)} current={meditationSilence} onSelect={setMeditationSilence} language={language} />}
             {dataWindow === 'voices' && <VoiceSettings onClose={() => setDataWindow(null)} language={language} />}
-            {dataWindow === 'offline' && <OfflineAudio onClose={() => setDataWindow(null)} language={language} />}
+            {dataWindow === 'offline' && <OfflineDownloads what="prayers" onClose={() => setDataWindow(null)} language={language} />}
+            {dataWindow === 'offline-bible' && <OfflineDownloads what="bible" onClose={() => setDataWindow(null)} language={language} />}
             {dataWindow === 'import' && <ImportBackupModal onClose={() => setDataWindow(null)} language={language} />}
             {dataWindow === 'restore-points' && <RestorePoints onClose={() => setDataWindow(null)} onRestored={handleRestored} language={language} />}
             {dataWindow === 'past-journeys' && <PastJourneys onClose={() => setDataWindow(null)} language={language} />}

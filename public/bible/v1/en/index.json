@@ -1,0 +1,448 @@
+{
+ "edition": "eng-web-c",
+ "name": "World English Bible (Catholic)",
+ "url": "https://ebible.org/details.php?id=eng-web-c",
+ "date": "2026-12-25",
+ "sha256": "e27acf944fb564d922d718022aa746b229a0f1e114d9e288afdafabc43f693b5",
+ "bytes": 5600633,
+ "books": [
+  {
+   "id": "GEN",
+   "name": "Genesis",
+   "chapters": 50,
+   "bytes": 233413
+  },
+  {
+   "id": "EXO",
+   "name": "Exodus",
+   "chapters": 40,
+   "bytes": 194138
+  },
+  {
+   "id": "LEV",
+   "name": "Leviticus",
+   "chapters": 27,
+   "bytes": 145498
+  },
+  {
+   "id": "NUM",
+   "name": "Numbers",
+   "chapters": 36,
+   "bytes": 206423
+  },
+  {
+   "id": "DEU",
+   "name": "Deuteronomy",
+   "chapters": 34,
+   "bytes": 165336
+  },
+  {
+   "id": "JOS",
+   "name": "Joshua",
+   "chapters": 24,
+   "bytes": 113589
+  },
+  {
+   "id": "JDG",
+   "name": "Judges",
+   "chapters": 21,
+   "bytes": 114415
+  },
+  {
+   "id": "RUT",
+   "name": "Ruth",
+   "chapters": 4,
+   "bytes": 15680
+  },
+  {
+   "id": "1SA",
+   "name": "1 Samuel",
+   "chapters": 31,
+   "bytes": 151322
+  },
+  {
+   "id": "2SA",
+   "name": "2 Samuel",
+   "chapters": 24,
+   "bytes": 125181
+  },
+  {
+   "id": "1KI",
+   "name": "1 Kings",
+   "chapters": 22,
+   "bytes": 145702
+  },
+  {
+   "id": "2KI",
+   "name": "2 Kings",
+   "chapters": 25,
+   "bytes": 140587
+  },
+  {
+   "id": "1CH",
+   "name": "1 Chronicles",
+   "chapters": 29,
+   "bytes": 128833
+  },
+  {
+   "id": "2CH",
+   "name": "2 Chronicles",
+   "chapters": 36,
+   "bytes": 157053
+  },
+  {
+   "id": "EZR",
+   "name": "Ezra",
+   "chapters": 10,
+   "bytes": 47145
+  },
+  {
+   "id": "NEH",
+   "name": "Nehemiah",
+   "chapters": 13,
+   "bytes": 66931
+  },
+  {
+   "id": "TOB",
+   "name": "Tobit",
+   "chapters": 14,
+   "bytes": 42481
+  },
+  {
+   "id": "JDT",
+   "name": "Judith",
+   "chapters": 16,
+   "bytes": 67082
+  },
+  {
+   "id": "EST",
+   "name": "Esther",
+   "chapters": 10,
+   "bytes": 44851
+  },
+  {
+   "id": "1MA",
+   "name": "1 Maccabees",
+   "chapters": 16,
+   "bytes": 142467
+  },
+  {
+   "id": "2MA",
+   "name": "2 Maccabees",
+   "chapters": 15,
+   "bytes": 106627
+  },
+  {
+   "id": "JOB",
+   "name": "Job",
+   "chapters": 42,
+   "bytes": 121731
+  },
+  {
+   "id": "PSA",
+   "name": "Psalms",
+   "chapters": 150,
+   "bytes": 293568
+  },
+  {
+   "id": "PRO",
+   "name": "Proverbs",
+   "chapters": 31,
+   "bytes": 100681
+  },
+  {
+   "id": "ECC",
+   "name": "Ecclesiastes",
+   "chapters": 12,
+   "bytes": 33647
+  },
+  {
+   "id": "SNG",
+   "name": "Song of Solomon",
+   "chapters": 8,
+   "bytes": 19848
+  },
+  {
+   "id": "WIS",
+   "name": "Wisdom",
+   "chapters": 19,
+   "bytes": 69578
+  },
+  {
+   "id": "SIR",
+   "name": "Sirach",
+   "chapters": 51,
+   "bytes": 178586
+  },
+  {
+   "id": "ISA",
+   "name": "Isaiah",
+   "chapters": 66,
+   "bytes": 229729
+  },
+  {
+   "id": "JER",
+   "name": "Jeremiah",
+   "chapters": 52,
+   "bytes": 263566
+  },
+  {
+   "id": "LAM",
+   "name": "Lamentations",
+   "chapters": 5,
+   "bytes": 24433
+  },
+  {
+   "id": "BAR",
+   "name": "Baruch",
+   "chapters": 6,
+   "bytes": 30745
+  },
+  {
+   "id": "EZK",
+   "name": "Ezekiel",
+   "chapters": 48,
+   "bytes": 235931
+  },
+  {
+   "id": "DAN",
+   "name": "Daniel",
+   "chapters": 14,
+   "bytes": 96626
+  },
+  {
+   "id": "HOS",
+   "name": "Hosea",
+   "chapters": 14,
+   "bytes": 33822
+  },
+  {
+   "id": "JOL",
+   "name": "Joel",
+   "chapters": 3,
+   "bytes": 12609
+  },
+  {
+   "id": "AMO",
+   "name": "Amos",
+   "chapters": 9,
+   "bytes": 27090
+  },
+  {
+   "id": "OBA",
+   "name": "Obadiah",
+   "chapters": 1,
+   "bytes": 3829
+  },
+  {
+   "id": "JON",
+   "name": "Jonah",
+   "chapters": 4,
+   "bytes": 8187
+  },
+  {
+   "id": "MIC",
+   "name": "Micah",
+   "chapters": 7,
+   "bytes": 19047
+  },
+  {
+   "id": "NAM",
+   "name": "Nahum",
+   "chapters": 3,
+   "bytes": 7721
+  },
+  {
+   "id": "HAB",
+   "name": "Habakkuk",
+   "chapters": 3,
+   "bytes": 9059
+  },
+  {
+   "id": "ZEP",
+   "name": "Zephaniah",
+   "chapters": 3,
+   "bytes": 9696
+  },
+  {
+   "id": "HAG",
+   "name": "Haggai",
+   "chapters": 2,
+   "bytes": 6777
+  },
+  {
+   "id": "ZEC",
+   "name": "Zechariah",
+   "chapters": 14,
+   "bytes": 38711
+  },
+  {
+   "id": "MAL",
+   "name": "Malachi",
+   "chapters": 4,
+   "bytes": 10860
+  },
+  {
+   "id": "MAT",
+   "name": "Matthew",
+   "chapters": 28,
+   "bytes": 154926
+  },
+  {
+   "id": "MRK",
+   "name": "Mark",
+   "chapters": 16,
+   "bytes": 97310
+  },
+  {
+   "id": "LUK",
+   "name": "Luke",
+   "chapters": 24,
+   "bytes": 163895
+  },
+  {
+   "id": "JHN",
+   "name": "John",
+   "chapters": 21,
+   "bytes": 125553
+  },
+  {
+   "id": "ACT",
+   "name": "Acts",
+   "chapters": 28,
+   "bytes": 152915
+  },
+  {
+   "id": "ROM",
+   "name": "Romans",
+   "chapters": 16,
+   "bytes": 62147
+  },
+  {
+   "id": "1CO",
+   "name": "1 Corinthians",
+   "chapters": 16,
+   "bytes": 59607
+  },
+  {
+   "id": "2CO",
+   "name": "2 Corinthians",
+   "chapters": 13,
+   "bytes": 38614
+  },
+  {
+   "id": "GAL",
+   "name": "Galatians",
+   "chapters": 6,
+   "bytes": 20263
+  },
+  {
+   "id": "EPH",
+   "name": "Ephesians",
+   "chapters": 6,
+   "bytes": 20062
+  },
+  {
+   "id": "PHP",
+   "name": "Philippians",
+   "chapters": 4,
+   "bytes": 14187
+  },
+  {
+   "id": "COL",
+   "name": "Colossians",
+   "chapters": 4,
+   "bytes": 13297
+  },
+  {
+   "id": "1TH",
+   "name": "1 Thessalonians",
+   "chapters": 5,
+   "bytes": 11928
+  },
+  {
+   "id": "2TH",
+   "name": "2 Thessalonians",
+   "chapters": 3,
+   "bytes": 6676
+  },
+  {
+   "id": "1TI",
+   "name": "1 Timothy",
+   "chapters": 6,
+   "bytes": 15692
+  },
+  {
+   "id": "2TI",
+   "name": "2 Timothy",
+   "chapters": 4,
+   "bytes": 11090
+  },
+  {
+   "id": "TIT",
+   "name": "Titus",
+   "chapters": 3,
+   "bytes": 6384
+  },
+  {
+   "id": "PHM",
+   "name": "Philemon",
+   "chapters": 1,
+   "bytes": 3001
+  },
+  {
+   "id": "HEB",
+   "name": "Hebrews",
+   "chapters": 13,
+   "bytes": 46586
+  },
+  {
+   "id": "JAS",
+   "name": "James",
+   "chapters": 5,
+   "bytes": 14672
+  },
+  {
+   "id": "1PE",
+   "name": "1 Peter",
+   "chapters": 5,
+   "bytes": 16277
+  },
+  {
+   "id": "2PE",
+   "name": "2 Peter",
+   "chapters": 3,
+   "bytes": 9964
+  },
+  {
+   "id": "1JN",
+   "name": "1 John",
+   "chapters": 5,
+   "bytes": 15387
+  },
+  {
+   "id": "2JN",
+   "name": "2 John",
+   "chapters": 1,
+   "bytes": 1955
+  },
+  {
+   "id": "3JN",
+   "name": "3 John",
+   "chapters": 1,
+   "bytes": 2051
+  },
+  {
+   "id": "JUD",
+   "name": "Jude",
+   "chapters": 1,
+   "bytes": 4156
+  },
+  {
+   "id": "REV",
+   "name": "Revelation",
+   "chapters": 22,
+   "bytes": 71207
+  }
+ ]
+}

@@ -17,7 +17,7 @@ import { speakerFor } from '../audio/audioOwner';
 import { useBibleProgress } from '../hooks/useBibleProgress';
 import { killBiblePlayback, getBiblePlaying, getBiblePlayingId, getBibleActiveChapterId, getBibleActiveChapterTitle, getBibleActiveChunkIndex } from '../hooks/useBiblePlayback';
 import biblePlan from '../data/bibleInYearPlan.json';
-import { chunkBibleText, getChapterChunks, type Chapter } from '../utils/bibleParser';
+import { chunksOfParagraph, forVoice, getChapterChunks, placeIn, type Chapter } from '../utils/bibleParser';
 import { chaptersOf, isWhole, loadBibleDay, loadBibleReading, nameOfReading, partsOf, progressOfDay, type BibleDay, type BibleReading } from '../utils/bibleReadings';
 import { BibleProgressModal } from './BibleProgressModal';
 import { SettingsModalV2 as SettingsModal } from './settings/SettingsModalV2';
@@ -185,7 +185,7 @@ export default function BibleInYearScreen({ onBack, keepsReading = false }: Prop
             }
 
             chapters.forEach((chapter, cIdx) => {
-                const cleanChapterText = chapter.text.replace(/###.*?\n/g, '').replace(/\[\d+\]\s*/g, '').trim();
+                const cleanChapterText = chapter.text.replace(/\[\d+\]\s*/g, '').trim();
                 options.push({
                     id: `chap-${rIdx}-${cIdx}`,
                     type: 'chapter',
@@ -257,7 +257,9 @@ export default function BibleInYearScreen({ onBack, keepsReading = false }: Prop
             completed: 'Completed',
             amen: 'Amen',
             blessing: 'The reading is now complete. May God bless you for your faithful devotion.',
-            missing: 'This text could not be loaded. You can also read it in your own Bible.'
+            missing: 'This text could not be loaded. You can also read it in your own Bible.',
+            source: 'Source: World English Bible, eBible.org',
+            sourceDetails: 'World English Bible, Catholic edition. It is in the public domain. It is not the translation that is read at Mass.'
         },
         es: {
             title: 'Biblia en un Año',
@@ -271,7 +273,9 @@ export default function BibleInYearScreen({ onBack, keepsReading = false }: Prop
             completed: 'Completado',
             amen: 'Amén',
             blessing: 'La lectura se ha completado. Que Dios te bendiga por tu fiel devoción.',
-            missing: 'Este texto no se pudo cargar. También puedes leerlo en tu propia Biblia.'
+            missing: 'Este texto no se pudo cargar. También puedes leerlo en tu propia Biblia.',
+            source: 'Fuente: Santa Biblia libre, eBible.org',
+            sourceDetails: 'Santa Biblia libre Latinoamericano. Es de dominio público. Su editor la considera un borrador en revisión. No es la traducción que se lee en la Misa.'
         }
     }), []);
 
@@ -315,8 +319,6 @@ export default function BibleInYearScreen({ onBack, keepsReading = false }: Prop
         setReloading(reading.citation);
         const again = await loadBibleReading(reading, language);
         setReloading(null);
-        // What was there before stays, if less comes now
-        if (chaptersOf(again).length < chaptersOf(reading).length) return;
         setLoaded((now) => now && now.day === currentDay && now.language === language
             ? { ...now, readings: now.readings.map((one) => (one === reading ? again : one)) } : now);
     };
@@ -331,11 +333,13 @@ export default function BibleInYearScreen({ onBack, keepsReading = false }: Prop
     // Audio Logic
     // ChunkText and ParseChapters removed and imported instead
 
+    const lastPartHeard = ({ title, text }: Chapter) => placeIn(text, getChapterChunkProgress(currentDay, title));
+
     const buildSegmentsForChapters = (readingTitle: string, readingCitation: string, chapters: Chapter[]) => {
         const segments: any[] = [];
 
         const firstChapter = chapters[0];
-        const firstChapterProgress = firstChapter ? getChapterChunkProgress(currentDay, firstChapter.title) : -1;
+        const firstChapterProgress = firstChapter ? lastPartHeard(firstChapter) : -1;
         const skipHeaders = firstChapterProgress >= 0;
 
         if (!skipHeaders) {
@@ -346,7 +350,7 @@ export default function BibleInYearScreen({ onBack, keepsReading = false }: Prop
         }
 
         chapters.forEach((chapter, index) => {
-            const savedProgress = getChapterChunkProgress(currentDay, chapter.title);
+            const savedProgress = lastPartHeard(chapter);
             const isResumingThisChapter = savedProgress >= 0;
 
             // Chapter Title
@@ -386,7 +390,7 @@ export default function BibleInYearScreen({ onBack, keepsReading = false }: Prop
 
                 const isLastChunk = chunkIndex === chunks.length - 1;
                 segments.push({
-                    text: chunk,
+                    text: forVoice(chunk),
                     gender: 'female' as const,
                     onStart: () => {
                         setActiveChapterId(chapter.title);
@@ -452,7 +456,7 @@ export default function BibleInYearScreen({ onBack, keepsReading = false }: Prop
             if (chaptersToPlay.length > 0) {
                 if (isFirstReading) {
                     const firstChapter = chaptersToPlay[0];
-                    const savedProgress = getChapterChunkProgress(currentDay, firstChapter.title);
+                    const savedProgress = lastPartHeard(firstChapter);
                     if (savedProgress >= 0) {
                         skipDayIntro = true;
                     }
@@ -599,21 +603,8 @@ export default function BibleInYearScreen({ onBack, keepsReading = false }: Prop
         let absoluteIndex = 0;
 
         return paragraphs.map((p, pIdx) => {
-            const cleanP = p.replace(/###\s*/g, '').trim();
-            if (!cleanP) return null;
-
-            if (p.startsWith('###')) {
-                return <h4 key={pIdx} className="font-bold text-primary mt-4 mb-2">{cleanP}</h4>;
-            }
-
             // Treat this paragraph as a set of chunks
-            let spokenP = cleanP
-                .replace(/\[\s*\d+\s*\]/g, '')
-                .replace(/\//g, ' ')
-                .replace(/(Chapter|Capítulo)\s+(?=\d)/gi, '');
-            spokenP = spokenP.replace(/([a-zA-Z])\s+(\d+)/g, '$1, $2');
-
-            const pChunks = chunkBibleText(spokenP);
+            const pChunks = chunksOfParagraph(p);
 
             return (
                 <p key={pIdx} className="mb-4 leading-relaxed text-justify text-base" style={{ display: 'inline-block', width: '100%' }}>
@@ -921,12 +912,12 @@ export default function BibleInYearScreen({ onBack, keepsReading = false }: Prop
                         <div className="source-container-sacred">
                             <div className="source-row">
                                 <a
-                                    href="https://github.com/wldeh/bible-api"
+                                    href={`https://ebible.org/details.php?id=${language === 'es' ? 'spabll' : 'eng-web-c'}`}
                                     target="_blank"
                                     rel="noopener noreferrer"
                                     className="source-link-sacred"
                                 >
-                                    <span>Source: wldeh/bible-api</span>
+                                    <span>{t.source}</span>
                                 </a>
                                 <button
                                     className="info-icon-btn"
@@ -939,7 +930,7 @@ export default function BibleInYearScreen({ onBack, keepsReading = false }: Prop
 
                             {showSourceInfo && (
                                 <p className="source-details-text">
-                                    English: King James Version (KJV) • Spanish: Biblia en Español Sencillo (BES) • Both versions are Public Domain, served via GitHub CDN.
+                                    {t.sourceDetails}
                                 </p>
                             )}
                         </div>

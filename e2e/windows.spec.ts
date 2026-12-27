@@ -1,6 +1,6 @@
 /** Phase 6.1: every window behaves the same, because all of them are the same Dialog or Sheet. */
 import type { BrowserContext, Locator, Page } from '@playwright/test';
-import { expect, heavyUser, openOptions, progressAt, settingsWindow, startWithData, test } from './app';
+import { BIBLE_BOOK, expect, heavyUser, openOptions, progressAt, settingsWindow, startWithData, test } from './app';
 
 const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name, exact: true }).first();
 /** The window that was opened last. */
@@ -24,6 +24,7 @@ const WINDOWS: Record<string, Opened> = {
     version: { address: 'home', open: fromSettings(/^(View version|Ver información)/) },
     voices: { address: 'home', open: fromSettings(/^(Voices|Voces)/), staysOpen: true },
     'prayers for offline': { address: 'home', open: fromSettings(/^(Download prayers|Descargar oraciones)/), staysOpen: true, looksFirst: true },
+    'the Bible for offline': { address: 'home', open: fromSettings(/^(Download the whole|Descargar toda)/), staysOpen: true, looksFirst: true },
     import: { address: 'home', open: fromSettings(DATA, /^(Import Data|Importar Datos)/), staysOpen: true },
     'restore points': { address: 'home', open: fromSettings(DATA, /^(Restore points|Puntos de)/), staysOpen: true, looksFirst: true },
     'past journeys': { address: 'home', open: fromSettings(DATA, /^(Past journeys|Recorridos)/), staysOpen: true },
@@ -43,7 +44,7 @@ const WINDOWS: Record<string, Opened> = {
     'a new Bible journey, in the Bible': { address: 'bible-in-year', data: YEAR_READ, open: beginAgain },
     'a Bible day marked by hand': {
         address: 'bible-in-year',
-        prepare: (context) => context.route(/\/api\/bible/, (route) => route.abort()),
+        prepare: (context) => context.route(BIBLE_BOOK, (route) => route.abort()),
         open: (page) => button(page, /^(Mark as Complete|Marcar como Completado)$/).click(),
     },
 };

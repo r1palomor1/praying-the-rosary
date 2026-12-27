@@ -1,14 +1,13 @@
 /** Phase 4.4, T4.4.2: a text that could not be loaded is never read aloud, and never counts as read. */
 import type { BrowserContext, Page, Route } from '@playwright/test';
-import { TODAY, expect, heavyUser, startWithData, stored, test } from './app';
+import { BIBLE_BOOK, TODAY, expect, heavyUser, inventBible, startWithData, stored, test } from './app';
 
 const CORS = { 'access-control-allow-origin': '*' };
-const text = (value: string) => (route: Route) => route.fulfill({ json: { text: value }, headers: CORS });
 const FAILURES: Record<string, (route: Route) => unknown> = {
     'no connection': (route) => route.abort(),
     'an error': (route) => route.fulfill({ status: 500, json: { error: 'x' }, headers: CORS }),
-    'an empty answer': text(''),
-    'the words "Text unavailable."': text('### Tobit Chapter 1\n\nText unavailable.'),
+    'an empty answer': (route) => route.fulfill({ json: { text: '' }, headers: CORS }),
+    'the start page of the app': (route) => route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>Invented</title>', headers: CORS }),
 };
 const UNREAL = /unavailable|\[|error|loading|undefined|null/i;
 
@@ -26,13 +25,11 @@ const start = (context: BrowserContext, language: Language, more: Record<string,
     ...heavyUser, rosary_settings: JSON.stringify({ language }), bible_start_date: TODAY,
     bible_completed_days: '[]', bible_completed_chapters: '{}', bible_chapter_chunk_progress: '{}', ...more,
 });
-const GENESIS = '### Genesis Chapter 1\n\n[1] Invented one.\n\n### Genesis Chapter 2\n\n[1] Invented two.';
-/** Answers for the Bible by the first word of the reading. */
-const bibleAnswers = (context: BrowserContext, answers: { Genesis?: (route: Route) => unknown; Psalm?: (route: Route) => unknown }) =>
-    context.route(/\/api\/bible/, (route) => {
-        const [book] = new URL(route.request().url()).searchParams.get('citation')!.split(' ');
-        return (answers[book as 'Genesis' | 'Psalm'] ?? text(book === 'Genesis' ? GENESIS : '### Psalms 19\n\n[1] Invented psalm.'))(route);
-    });
+/** Some books answer in their own way. */
+const bibleAnswers = async (context: BrowserContext, answers: Record<string, (route: Route) => unknown>) => {
+    await inventBible(context, { 'GEN 1': ['Invented one.'], 'GEN 2': ['Invented two.'], 'PSA 19': ['Invented psalm.'] });
+    await context.route(BIBLE_BOOK, (route) => (answers[BIBLE_BOOK.exec(route.request().url())![1]] ?? ((other: Route) => other.fallback()))(route));
+};
 
 /** Notes everything that is said, while the voice goes on as before. */
 const listen = (page: Page) => page.evaluate(() => {
@@ -56,7 +53,7 @@ for (const language of ['en', 'es'] as const) {
         for (const [failure, reply] of Object.entries(FAILURES)) {
             test(`the Bible with ${failure}: nothing is said, and nothing is saved`, async ({ page, context }) => {
                 await start(context, language);
-                await bibleAnswers(context, { Genesis: reply, Psalm: reply });
+                await bibleAnswers(context, { GEN: reply, PSA: reply });
                 await page.goto('/#/bible-in-year');
                 await listen(page);
                 await expect(page.getByText(t.failed)).toHaveCount(2);
@@ -73,7 +70,7 @@ for (const language of ['en', 'es'] as const) {
 
         test('the Bible when the server never answers: after 20 seconds it says so', async ({ page, context }) => {
             await start(context, language);
-            await context.route(/\/api\/bible/, () => {});
+            await context.route(BIBLE_BOOK, () => {});
             await page.goto('/#/bible-in-year');
             await listen(page);
             await expect(page.locator('.loading-container')).toBeVisible();
@@ -87,7 +84,7 @@ for (const language of ['en', 'es'] as const) {
         test('the Bible with one reading missing: the other works, the day stays open, and Try again completes it', async ({ page, context }) => {
             await start(context, language);
             let isBack = false;
-            await bibleAnswers(context, { Psalm: (route) => (isBack ? text('### Psalms 19\n\n[1] Invented psalm.') : FAILURES['no connection'])(route) });
+            await bibleAnswers(context, { PSA: (route) => (isBack ? route.fallback() : route.abort()) });
             await page.goto('/#/bible-in-year');
             await listen(page);
             await expect(page.getByText(t.failed)).toHaveCount(1);
@@ -96,7 +93,7 @@ for (const language of ['en', 'es'] as const) {
             await expect(button(page, t.playAll)).toBeVisible();
             expect(await heard(page)).not.toMatch(UNREAL);
             expect(await heard(page), 'the reading of the day is not complete').not.toMatch(t.blessing);
-            expect(await stored(page, 'bible_completed_chapters')).toEqual({ 1: ['Genesis 1', 'Genesis 2'] });
+            expect(await stored(page, 'bible_completed_chapters')).toEqual({ 1: language === 'es' ? ['Génesis 1', 'Génesis 2'] : ['Genesis 1', 'Genesis 2'] });
             expect(await stored(page, 'bible_completed_days')).toEqual([]);
             await expect(page.locator('.day-counter-small')).toHaveText('99%');
 
@@ -109,23 +106,9 @@ for (const language of ['en', 'es'] as const) {
             await expect.poll(() => heard(page)).toMatch(t.blessing);
         });
 
-        test('the Bible with one chapter missing: it is not read, the others are', async ({ page, context }) => {
-            await start(context, language);
-            await bibleAnswers(context, { Genesis: text('### Genesis Chapter 1\n\n[1] Invented one.\n\n### Genesis Chapter 2\n\nText unavailable.') });
-            await page.goto('/#/bible-in-year');
-            await listen(page);
-            await expect(page.locator('.missing-text')).toContainText(language === 'es' ? 'Génesis 2' : 'Genesis 2');
-            await button(page, t.playAll).click();
-            await expect.poll(() => heard(page)).toContain('Invented psalm.');
-            await expect(button(page, t.playAll)).toBeVisible();
-            expect(await heard(page)).not.toMatch(UNREAL);
-            expect(await stored(page, 'bible_completed_chapters')).toEqual({ 1: ['Genesis 1', 'Psalms 19'] });
-            expect(await stored(page, 'bible_completed_days')).toEqual([]);
-        });
-
         test('the Bible, marked by hand: asks when something is missing, and only then', async ({ page, context }) => {
             await start(context, language);
-            await bibleAnswers(context, { Psalm: FAILURES['an error'] });
+            await bibleAnswers(context, { PSA: FAILURES['an error'] });
             await page.goto('/#/bible-in-year');
             await expect(page.getByText(t.failed)).toHaveCount(1);
             const before = await readingData(page);
@@ -139,8 +122,7 @@ for (const language of ['en', 'es'] as const) {
             expect(await stored(page, 'bible_completed_days')).toEqual([1]);
 
             await page.evaluate(() => localStorage.setItem('bible_completed_days', '[]'));
-            await context.unroute(/\/api\/bible/);
-            await bibleAnswers(context, {});
+            await bibleAnswers(context, { PSA: (route) => route.fallback() });
             await page.reload();
             await expect(page.locator('.reading-section-sacred')).toHaveCount(2);
             await button(page, t.mark).click();
@@ -150,7 +132,7 @@ for (const language of ['en', 'es'] as const) {
 
         test('the quick play of the Bible with one reading missing: says so, reads the other, and the day stays open', async ({ page, context }) => {
             await start(context, language);
-            await bibleAnswers(context, { Psalm: FAILURES['the words "Text unavailable."'] });
+            await bibleAnswers(context, { PSA: FAILURES['the start page of the app'] });
             await page.goto('/');
             await listen(page);
             await button(page, t.playBible).click();
@@ -159,7 +141,7 @@ for (const language of ['en', 'es'] as const) {
             await expect(button(page, t.playBible)).toBeVisible();
             expect(await heard(page)).not.toMatch(UNREAL);
             expect(await heard(page)).not.toMatch(t.blessing);
-            expect(await stored(page, 'bible_completed_chapters')).toEqual({ 1: ['Genesis 1', 'Genesis 2'] });
+            expect(await stored(page, 'bible_completed_chapters')).toEqual({ 1: language === 'es' ? ['Génesis 1', 'Génesis 2'] : ['Genesis 1', 'Genesis 2'] });
             expect(await stored(page, 'bible_completed_days')).toEqual([]);
             await expect(card(page, t.bible)).toContainText('99%');
 
@@ -220,7 +202,7 @@ for (const language of ['en', 'es'] as const) {
         for (const [failure, reply] of Object.entries(FAILURES)) {
             test(`both quick plays with ${failure}: nothing is said, and nothing is saved`, async ({ page, context }) => {
                 await start(context, language);
-                await context.route(/\/api\/(bible|readings)/, (route) => reply(route));
+                for (const texts of [BIBLE_BOOK, /\/api\/readings/]) await context.route(texts, (route) => reply(route));
                 await page.goto('/');
                 const before = await readingData(page);
                 await listen(page);
@@ -237,25 +219,21 @@ for (const language of ['en', 'es'] as const) {
     });
 }
 
-test('the Bible: an answer that comes late is not shown on another day', async ({ page, context }) => {
-    await start(context, 'en', { bible_start_date: '2026-12-14', bible_completed_days: '[1,2,3,4,5,6,7,8,9]' });
+test('the Bible: a book that comes late is not shown on another day', async ({ page, context }) => {
+    // Day 322 is Acts 1, day 320 is Luke 20 to 22
+    await start(context, 'en', { bible_start_date: '2026-02-05', bible_completed_days: JSON.stringify(Array.from({ length: 321 }, (_, index) => index + 1)) });
     const late: Route[] = [];
-    await context.route(/\/api\/bible/, (route) => {
-        const citation = new URL(route.request().url()).searchParams.get('citation')!;
-        if (late.length < 3) { late.push(route); return; }
-        return text(`### ${citation}\n\nInvented for ${citation}.`)(route);
-    });
+    await context.route(BIBLE_BOOK, (route) => (route.request().url().includes('ACT') ? late.push(route) : route.fallback()));
     await page.goto('/#/bible-in-year');
-    await expect(page.locator('.date-text')).toHaveText(/Day 10$/);
-    await expect.poll(() => late.length).toBeGreaterThan(1);
+    await expect(page.locator('.date-text')).toHaveText(/Day 322$/);
+    await expect.poll(() => late.length).toBe(1);
     await button(page, 'View Progress').click();
-    await page.getByRole('dialog').getByText('15', { exact: true }).click();
-    await expect(page.locator('.date-text')).toHaveText(/Day 2$/);
-    const shown = page.locator('.reading-section-sacred');
-    await expect(shown.first()).toBeVisible();
+    await page.getByRole('dialog').getByText('21', { exact: true }).click();
+    await expect(page.locator('.date-text')).toHaveText(/Day 320$/);
+    await expect(page.locator('.chapter-label').first()).toHaveText('Luke 20');
     const before = await page.locator('.sacred-content').innerText();
-    for (const route of late) await text('### Late Chapter 1\n\nThis belongs to another day.')(route);
+    await late[0].fallback();
     await page.waitForTimeout(500);
     expect(await page.locator('.sacred-content').innerText()).toBe(before);
-    expect(before).not.toContain('Late');
+    expect(before).not.toContain('Acts');
 });

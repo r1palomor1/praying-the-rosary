@@ -36,7 +36,7 @@ const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
  * Asks a source, with a limit that also covers reading the answer. After a lost connection, a 429 or a
  * server error it tries again. After its limit it does not: whoever asked has waited long enough.
  */
-export async function fetchWithTimeout(url, { timeoutMs = 5000, retries = 1, signal } = {}) {
+export async function fetchWithTimeout(url, { timeoutMs = 5000, retries = 1, signal, headers, redirect } = {}) {
     for (let left = retries; ; left--) {
         // Made by hand: AbortSignal.any and .timeout are not certain to exist at the edge
         const limit = new AbortController();
@@ -45,7 +45,7 @@ export async function fetchWithTimeout(url, { timeoutMs = 5000, retries = 1, sig
         if (signal?.aborted) stop();
         signal?.addEventListener('abort', stop);
         try {
-            const response = await fetch(url, { headers: { 'User-Agent': 'PrayingTheRosaryApp/1.0' }, signal: limit.signal });
+            const response = await fetch(url, { headers: { 'User-Agent': 'PrayingTheRosaryApp/1.0', ...headers }, signal: limit.signal, ...(redirect && { redirect }) });
             if (left <= 0 || (response.status !== 429 && response.status < 500)) return response;
         } catch (error) {
             if (left <= 0 || limit.signal.aborted) throw error;
@@ -122,9 +122,9 @@ async function answer({ method = 'GET', failure }, asked, origin, run) {
     return response;
 }
 
-/** A route that runs at the edge. `run` gets the search parameters, and gives a Response. */
+/** A route that runs at the edge. `run` gets the search parameters and the request, and gives a Response. */
 export const edgeRoute = (rules, run) => (request) =>
-    answer(rules, request.method, request.headers.get('origin'), () => run(new URL(request.url).searchParams));
+    answer(rules, request.method, request.headers.get('origin'), () => run(new URL(request.url).searchParams, request));
 
 /** A route that runs in Node.js. `run` gets the request of Vercel, with `query` and `body`, and gives a Response. */
 export const nodeRoute = (rules, run) => async (req, res) => {

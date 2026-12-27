@@ -9,7 +9,7 @@
  */
 import type { BrowserContext, Page } from '@playwright/test';
 import { clipNow, finishClip, listenToClips } from './clips';
-import { TODAY, expect, heavyUser, openOptions, setOption, startWithData, takeOverSpeech, test } from './app';
+import { BIBLE_BOOK, TODAY, expect, heavyUser, openOptions, setOption, startWithData, takeOverSpeech, test } from './app';
 
 const SIZES = [[375, 812], [690, 829], [1280, 800]] as const;
 type Language = 'en' | 'es';
@@ -17,13 +17,13 @@ type Language = 'en' | 'es';
 const WORDS = {
     en: {
         settings: 'Settings', data: 'Data Management', import: 'Import Data Backup', restore: 'Restore points', journeys: 'Past journeys',
-        textSize: 'Text Size', announcement: 'Mystery Announcement', voices: 'Voices', offline: 'Download prayers for offline', dates: 'EDIT',
+        textSize: 'Text Size', announcement: 'Mystery Announcement', voices: 'Voices', offline: 'Download prayers for offline', offlineBible: 'Download the whole Bible', dates: 'EDIT',
         version: 'View version information', learnMore: 'Learn More', reflection: 'Reflection', aiTab: 'AI Chat', ai: 'Ask AI Companion', saved: 'Saved',
         clearAll: 'Clear All Progress', bibleProgress: 'View Progress', progress: 'Progress', pray: 'Pray', play: 'Play', mysteries: 'Mysteries', silence: 'Silence for meditation',
     },
     es: {
         settings: 'Configuración', data: 'Gestión de Datos', import: 'Importar Datos', restore: 'Puntos de restauración', journeys: 'Recorridos anteriores',
-        textSize: 'Tamaño de Texto', announcement: 'Anuncio del Misterio', voices: 'Voces', offline: 'Descargar oraciones sin conexión', dates: 'EDITAR',
+        textSize: 'Tamaño de Texto', announcement: 'Anuncio del Misterio', voices: 'Voces', offline: 'Descargar oraciones sin conexión', offlineBible: 'Descargar toda la Biblia', dates: 'EDITAR',
         version: 'Ver información de la versión', learnMore: 'Profundizar', reflection: 'Reflexión', aiTab: 'Chat IA', ai: 'Preguntar al Compañero IA', saved: 'Guardado',
         clearAll: 'Borrar Todo el Progreso', bibleProgress: 'Ver progreso', progress: 'Progreso', pray: 'Rezar', play: 'Reproducir', mysteries: 'Misterios', silence: 'Silencio para meditar',
     },
@@ -103,7 +103,10 @@ const SACRED = { rosary_prayer_progress_sacred_prayers: step('sacred_prayers', 3
 
 const YEAR_READ = { bible_start_date: '2025-11-01', bible_completed_days: JSON.stringify(Array.from({ length: 365 }, (_, index) => index + 1)) };
 /** The first text of the Bible arrives, the others and the Daily Readings do not. */
-const someTextsAreMissing = (context: BrowserContext) => context.route(/\/api\/(bible|readings)/, (route) => (/Genesis/.test(route.request().url()) ? route.fallback() : route.abort()));
+const someTextsAreMissing = async (context: BrowserContext) => {
+    await context.route(BIBLE_BOOK, (route) => (route.request().url().includes('GEN') ? route.fallback() : route.abort()));
+    await context.route(/\/api\/readings/, (route) => route.abort());
+};
 const FIRST_DAY = { bible_start_date: TODAY, bible_completed_days: '[]', bible_completed_chapters: '{}', bible_chapter_chunk_progress: '{}' };
 
 const VIEWS: Record<string, View> = {
@@ -226,6 +229,7 @@ const VIEWS: Record<string, View> = {
     'settings-dates': inSettings('dates'),
     'settings-voices': inSettings('voices'),
     'settings-offline': inSettings('offline'),
+    'settings-offline-bible': { ...inSettings('offlineBible'), sizes: PHONE },
     'settings-version': inSettings('version'),
     'settings-import': inData('import'),
     'settings-restore-points': inData('restore'),

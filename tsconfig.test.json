@@ -24,7 +24,10 @@
     "erasableSyntaxOnly": true,
     "noFallthroughCasesInSwitch": true,
     "noUncheckedSideEffectImports": true,
-    "resolveJsonModule": true
+    "resolveJsonModule": true,
+    /* The names and citations of the Bible are JavaScript, because the server uses them too */
+    "allowJs": true,
+    "checkJs": true
   },
   "include": ["src/vite-env.d.ts", "src/test", "src/**/*.test.ts", "src/**/*.test.tsx", "e2e"]
 }

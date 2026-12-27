@@ -1,6 +1,6 @@
 /** Phase 1.4: Home, and everything on it, without waiting for the internet. */
 import type { BrowserContext, Page, Route } from '@playwright/test';
-import { TODAY, expect, heavyUser, openRosaryHome, settingsWindow, startWithData, test } from './app';
+import { BIBLE_BOOK, TODAY, expect, heavyUser, openRosaryHome, settingsWindow, startWithData, test } from './app';
 
 const cards = (page: Page) => page.locator('button.prayer-card');
 const card = (page: Page, name: string) => page.locator('button.prayer-card', { hasText: name });
@@ -9,14 +9,16 @@ const playReadings = (page: Page) => page.getByRole('button', { name: /^(Play Al
 const playBible = (page: Page) => page.getByRole('button', { name: /^(Play Bible Reading|Escuchar la lectura de la Biblia)$/ });
 const cancelLoading = (page: Page) => page.getByRole('button', { name: 'Loading, tap to cancel' });
 
-/** Answers calls to the server in its own way, and lists them. */
+/** Answers calls to the server, and for the books of the Bible, in its own way, and lists them. */
 async function onApiCall(context: BrowserContext, handle: (route: Route, path: string) => unknown) {
     const calls: string[] = [];
-    await context.route(/\/api\//, async (route) => {
-        const path = new URL(route.request().url()).pathname;
-        calls.push(path);
-        await handle(route, path);
-    });
+    for (const asked of [/\/api\//, BIBLE_BOOK]) {
+        await context.route(asked, async (route) => {
+            const path = new URL(route.request().url()).pathname.replace(BIBLE_BOOK, '/bible');
+            calls.push(path);
+            await handle(route, path);
+        });
+    }
     return calls;
 }
 const neverAnswer = () => {};
@@ -103,16 +105,15 @@ test('a card that was begun today still shows how far it is', async ({ page, con
         bible_completed_chapters: JSON.stringify({ 1: ['Genesis 1'] }),
         [`dailyReadings_completed_${TODAY}`]: JSON.stringify(['usccb-0']),
     });
-    await context.route(/\/api\/bible/, (route) => route.fulfill({ json: { text: '### Genesis 1\nInvented one.\n### Genesis 2\nInvented two.' }, headers: { 'access-control-allow-origin': '*' } }));
     await page.goto('/');
     await expect(card(page, 'READINGS').getByRole('img', { name: 'Completed today' })).toBeVisible();
-    await expect(card(page, 'BIBLE')).toContainText('%');
+    await expect(card(page, 'BIBLE')).toContainText('33%');
 });
 
 test.describe('quick play loads its text when it is tapped', () => {
     for (const [name, play, path, text] of [
         ['readings', playReadings, '/api/readings', 'Invented reading.'],
-        ['Bible', playBible, '/api/bible', 'Invented chapter.'],
+        ['Bible', playBible, '/bible', 'Invented chapter.'],
     ] as const) {
         test(`${name}: loads, can be cancelled, and then plays`, async ({ page, context }) => {
             const waiting: Route[] = [];

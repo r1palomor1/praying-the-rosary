@@ -4,10 +4,11 @@
  * A text that is not there stays marked as missing. It is never replaced by words that say so,
  * because everything in a text is read aloud and then counts as read.
  */
-import { apiGet } from '../services/apiClient';
+import { getPassage } from '../services/bibleText';
 import type { Language } from '../types';
 import { bibleBookNames } from './bibleBooks';
-import { getChapterChunks, type Chapter } from './bibleParser';
+import { getChapterChunks, placeIn, type Chapter } from './bibleParser';
+import { plainText } from './biblePassage';
 
 export interface BibleDay {
     day: number;
@@ -21,7 +22,7 @@ interface AskedReading {
     title: string;
     citation: string;
 }
-export type BibleReading = AskedReading & ({ status: 'ok'; text: string } | { status: 'failed' });
+export type BibleReading = AskedReading & ({ status: 'ok'; chapters: Chapter[] } | { status: 'failed' });
 
 /** One chapter of a reading. `text` is null when it could not be loaded. */
 export interface ReadingPart {
@@ -29,49 +30,30 @@ export interface ReadingPart {
     text: string | null;
 }
 
-const TIME_LIMIT_MS = 20_000;
-
-/** The server sends this in place of a chapter it does not have, as if all had gone well. Until Phase 4.2. */
-const NOT_THERE = 'Text unavailable.';
-
 /** Something that can be read aloud: more than numbers and signs. */
 export const hasWords = (text: string | null | undefined): text is string => /\p{L}/u.test(text ?? '');
 
-const textOrNull = (text: string) => (hasWords(text) && text !== NOT_THERE ? text : null);
-
-export function partsOf(reading: BibleReading): ReadingPart[] {
-    if (reading.status === 'failed') return [{ title: reading.citation, text: null }];
-    const chapters = !reading.text.includes('###') ? [] : reading.text.split('###').flatMap((block) => {
-        const [heading, ...lines] = block.trim().split('\n');
-        const title = heading.trim().replace(/(Chapter|Capítulo)\s+/i, '');
-        return title ? [{ title, text: textOrNull(lines.join('\n').trim()) }] : [];
-    });
-    return chapters.length > 0 ? chapters : [{ title: reading.citation || reading.title, text: textOrNull(reading.text.trim()) }];
-}
-
 /** Only what can be read. */
-export const chaptersOf = (reading: BibleReading): Chapter[] =>
-    partsOf(reading).flatMap(({ title, text }) => (text === null ? [] : [{ title, text }]));
+export const chaptersOf = (reading: BibleReading): Chapter[] => (reading.status === 'ok' ? reading.chapters : []);
+
+export const partsOf = (reading: BibleReading): ReadingPart[] => (reading.status === 'ok' ? reading.chapters : [{ title: reading.citation, text: null }]);
 
 /** The plan names its readings in English: "2 Kings 4" is "2 Reyes 4" in Spanish. */
 export const nameOfReading = (citation: string, language: Language): string =>
     language === 'es' ? citation.replace(/(?:[123] )?[A-Z][a-z]+(?: of Solomon)?/g, (book) => bibleBookNames[book] ?? book) : citation;
 
-/** Every reading of the day is there, with all its chapters. */
-export const isWhole = (readings: readonly BibleReading[]): boolean =>
-    readings.length > 0 && readings.every((reading) => partsOf(reading).every(({ text }) => text !== null));
+/** Every reading of the day is there. */
+export const isWhole = (readings: readonly BibleReading[]): boolean => readings.length > 0 && readings.every(({ status }) => status === 'ok');
 
 /** Never fails: what could not be loaded says so in its status. */
 export async function loadBibleReading({ title, citation }: AskedReading, language: Language): Promise<BibleReading> {
     try {
-        const { text } = await apiGet<{ text?: string | null }>('bible', { citation, lang: language, v: 'layout_v3' }, { limitMs: TIME_LIMIT_MS });
-        const reading: BibleReading = { status: 'ok', title, citation, text: text ?? '' };
-        if (chaptersOf(reading).length > 0) return reading;
-        console.warn(`${citation} is not there`);
+        const passage = await getPassage(citation, language);
+        return { status: 'ok', title, citation, chapters: passage.map(({ title, paragraphs }) => ({ title, text: plainText(paragraphs) })) };
     } catch (error) {
         console.warn(`${citation} could not be loaded:`, error);
+        return { status: 'failed', title, citation };
     }
-    return { status: 'failed', title, citation };
 }
 
 export function loadBibleDay(
@@ -95,7 +77,7 @@ export function progressOfDay(readings: readonly BibleReading[], isRead: (chapte
     for (const { title, text } of readings.flatMap(chaptersOf)) {
         const count = getChapterChunks(text).length;
         all += count;
-        read += isRead(title) ? count : Math.min(lastPartOf(title) + 1, count);
+        read += isRead(title) ? count : placeIn(text, lastPartOf(title)) + 1;
     }
     if (all === 0) return 0;
     const percent = (read / all) * 100;

@@ -1,6 +1,6 @@
 /** Phase 4.4: which day of the Bible plan is shown, and what happens after the last one. */
 import type { BrowserContext, Page } from '@playwright/test';
-import { TODAY, expect, heavyUser, startWithData, stored, takeOverSpeech, test } from './app';
+import { BIBLE_BOOK, TODAY, expect, heavyUser, inventBible, settingsWindow, startWithData, stored, takeOverSpeech, test } from './app';
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const upTo = (last: number) => Array.from({ length: last }, (_, index) => index + 1);
@@ -109,12 +109,9 @@ for (const language of ['en', 'es'] as const) {
 }
 
 test.describe('T4.4.3: a chapter counts when its last part has finished', () => {
-    const TWO = '### Genesis Chapter 1\n\n[1] Invented one.\n\n[2] Invented two.';
     const open = async (page: Page, context: BrowserContext) => {
         await startBible(context, 0, []);
-        await context.route(/\/api\/bible/, (route) => route.fulfill({
-            json: { text: route.request().url().includes('Genesis') ? TWO : '### Psalms 19\n\n[1] Invented psalm.' }, headers: { 'access-control-allow-origin': '*' },
-        }));
+        await inventBible(context, { 'GEN 1': ['Invented one.', 'Invented two.'], 'GEN 2': ['Invented three.'], 'PSA 19': ['Invented psalm.'] });
         await page.goto('/#/bible-in-year');
         await expect(button(page, 'Play All')).toBeEnabled();
         return takeOverSpeech(page);
@@ -134,7 +131,7 @@ test.describe('T4.4.3: a chapter counts when its last part has finished', () => 
         await expect(bibleCard(page)).toBeVisible();
         expect(await stored(page, 'bible_completed_days')).toEqual([]);
         await voice.finish();
-        expect(await stored(page, 'bible_completed_chapters')).toEqual({ 1: ['Genesis 1', 'Psalms 19'] });
+        expect(await stored(page, 'bible_completed_chapters')).toEqual({ 1: ['Genesis 1', 'Genesis 2', 'Psalms 19'] });
         expect(await stored(page, 'bible_completed_days')).toEqual([1]);
     });
 
@@ -155,4 +152,93 @@ test('T4.4.3: "Mark as Read" has all its letters in Spanish', async ({ page, con
     await page.goto('/#/bible-in-year');
     await page.locator('.reading-card-sacred').first().click();
     await expect(page.locator('.mark-read-btn').first()).toHaveText('Marcar como leído');
+});
+
+/** Phase 4.2: the Bible is inside the app. */
+test.describe('T4.2.4: the Bible without internet', () => {
+    /** Yesterday the app was opened for a moment, and Home was all that was seen. */
+    const wasOpenYesterday = async (page: Page, context: BrowserContext, language: Language) => {
+        await startBible(context, 0, [], language);
+        await page.goto('/');
+        await expect(bibleCard(page, language)).toBeVisible();
+        const kept = () => page.evaluate(async () => (await (await caches.open('bible-v1')).keys()).length);
+        expect(await kept(), 'the first screen comes first').toBe(0);
+        await page.clock.runFor(6000);
+        await expect.poll(kept).toBeGreaterThan(1);
+        await context.route(/\/bible\/v1\//, (route) => route.abort());
+        await context.clock.setSystemTime('2026-12-24T09:00:00-06:00');
+    };
+
+    for (const language of ['en', 'es'] as const) {
+        test(`the readings of today open, if the app was used yesterday, ${language}`, async ({ page, context }) => {
+            await wasOpenYesterday(page, context, language);
+            await page.evaluate(() => localStorage.setItem('bible_completed_days', '[1]'));
+            await page.reload();
+            await bibleCard(page, language).click();
+            await expect(page.locator('.date-text')).toHaveText(new RegExp(`${WORDS[language].day} 2$`));
+            await expect(page.locator('.chapter-label')).toHaveText(language === 'es' ? ['Génesis 3', 'Génesis 4', 'Salmos 104'] : ['Genesis 3', 'Genesis 4', 'Psalms 104']);
+            await page.locator('.reading-card-sacred').first().click();
+            await expect(page.locator('.card-content-expanded')).toContainText('Invented chapter.');
+        });
+
+        test(`the whole Bible can be downloaded and removed, ${language}`, async ({ page, context }) => {
+            const isSpanish = language === 'es';
+            await startBible(context, 0, [], language);
+            await page.goto('/#/bible-in-year');
+            await button(page, isSpanish ? 'Configuración' : 'Settings').click();
+            await settingsWindow(page).getByRole('button', { name: isSpanish ? 'Descargar toda la Biblia' : 'Download the whole Bible' }).click();
+            const [download, remove, sure, spanish] = isSpanish ? ['Descargar', 'Eliminar', 'Toca otra vez para eliminar', 'Español'] : ['Download', 'Remove', 'Tap again to remove', 'Spanish'];
+            await expect(page.locator('.audio-window-part').first()).toContainText(isSpanish ? '5,6 MB' : '5.6 MB');
+            await button(page, `${download}: ${spanish}`).click();
+            await expect(button(page, `${remove}: ${spanish}`)).toBeVisible();
+            const kept = () => page.evaluate(async () => (await (await caches.open('bible-v1')).keys()).filter(({ url }) => url.includes('/es/')).length);
+            expect(await kept()).toBe(73);
+            await button(page, `${remove}: ${spanish}`).click();
+            await button(page, `${sure}: ${spanish}`).click();
+            await expect(button(page, `${download}: ${spanish}`)).toBeVisible();
+            expect(await kept()).toBe(0);
+        });
+
+        test(`says which Bible it is, and that it is not the text of the Mass, ${language}`, async ({ page, context }) => {
+            await startBible(context, 0, [], language);
+            await page.goto('/#/bible-in-year');
+            const source = page.locator('.source-container-sacred');
+            await expect(source.getByRole('link')).toHaveText(language === 'es' ? 'Fuente: Santa Biblia libre, eBible.org' : 'Source: World English Bible, eBible.org');
+            await expect(source.getByRole('link')).toHaveAttribute('href', `https://ebible.org/details.php?id=${language === 'es' ? 'spabll' : 'eng-web-c'}`);
+            await source.getByRole('button').click();
+            await expect(source).toContainText(language === 'es' ? 'No es la traducción que se lee en la Misa.' : 'It is not the translation that is read at Mass.');
+        });
+    }
+});
+
+test.describe('T4.2.3: days that were wrong before open the right text', () => {
+    // The real books: only the names and the first words are looked at
+    for (const language of ['en', 'es'] as const) {
+        for (const [day, titles] of [
+            [96, null], [192, null], [245, null],
+            [275, ['EST 3']], [276, ['EST 4']], [277, ['EST 5', 'EST 6', 'EST 7']], [278, ['EST 8']], [279, ['EST 9', 'EST 10']], [280, ['EST 10', 'EST 1:1']],
+            [320, ['LUK 20', 'LUK 21', 'LUK 22:1-38']], [321, ['LUK 22:39-71', 'LUK 23', 'LUK 24']], [357, ['2JN 1', '3JN 1']],
+        ] as const) {
+            test(`day ${day}, ${language}`, async ({ page, context }) => {
+                await context.unroute(BIBLE_BOOK);
+                await startBible(context, day - 1, upTo(day - 1), language);
+                await page.goto('/#/bible-in-year');
+                await expect(page.locator('.date-text')).toHaveText(new RegExp(` ${day}$`));
+                await expect(page.locator('.reading-section-sacred').first()).toBeVisible();
+                await expect(page.locator('.missing-text')).toHaveCount(0);
+                const names = { EST: ['Esther', 'Ester'], LUK: ['Luke', 'Lucas'], '2JN': ['2 John', '2 Juan'], '3JN': ['3 John', '3 Juan'] };
+                const shown = await page.locator('.chapter-label').allTextContents();
+                for (const title of titles ?? []) {
+                    const [id, place] = title.split(' ');
+                    expect(shown).toContain(`${names[id as keyof typeof names][language === 'es' ? 1 : 0]} ${place}`);
+                }
+                const cards = page.locator('.reading-card-sacred');
+                for (let index = 0; index < await cards.count(); index++) {
+                    await cards.nth(index).locator('.card-summary-row').click();
+                    expect((await cards.nth(index).locator('.card-content-expanded p').first().innerText()).trim()).toMatch(/\p{L}.{20}/u);
+                }
+                expect(await page.locator('.sacred-content').innerText()).not.toMatch(/undefined|null|\[\d|###/);
+            });
+        }
+    }
 });

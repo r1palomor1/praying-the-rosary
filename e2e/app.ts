@@ -1,5 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { test as base, expect, type BrowserContext, type Page } from '@playwright/test';
+import biblePlan from '../src/data/bibleInYearPlan.json' with { type: 'json' };
+import { bookOf } from '../src/utils/bibleBooks.js';
+import { parseCitation } from '../src/utils/bibleRefs.js';
 import { APP_URL } from './app-url';
 
 /** A Wednesday morning, so the Rosary of the day is Glorious. The storage fixtures use the same "today". */
@@ -30,7 +33,32 @@ const API_REPLIES: Record<string, unknown> = {
         },
     },
     '/api/vatican-reflection': { reflection: null },
-    '/api/bible': { text: 'Invented chapter.' },
+};
+
+// ─── A Bible with invented words ───────────────────────────────────────────
+
+/** Its book is in the first brackets, for example GEN. */
+export const BIBLE_BOOK = /\/bible\/v1\/(?:en|es)\/([0-9A-Z]{3})\.json$/;
+/** Where the readings of the plan begin: "PSA 119" has 1 and 89. */
+const beginnings = new Map<string, Set<number>>();
+for (const day of biblePlan) for (const citation of [day.first_reading, day.second_reading, day.psalm_proverbs]) {
+    for (const { book, chapter, fromVerse = 1 } of citation ? parseCitation(citation) : []) {
+        const key = `${book} ${chapter}`;
+        beginnings.set(key, (beginnings.get(key) ?? new Set()).add(fromVerse));
+    }
+}
+/** `words` gives the paragraphs of some chapters: `{ 'GEN 1': ['Invented one.', 'Invented two.'] }`. All others say "Invented chapter." */
+const inventedBook = (id: string, words: Record<string, string[]>) => ({
+    id, name: id,
+    chapters: Array.from({ length: bookOf(id).chapters }, (_, index) => {
+        const key = `${id} ${index + 1}`;
+        const paragraphs = words[key]?.map((t, at) => [{ v: `${at + 1}`, t }]) ?? [[...(beginnings.get(key) ?? [1])].sort((a, b) => a - b).map((v) => ({ v: `${v}`, t: 'Invented chapter.' }))];
+        return { n: index + 1, paragraphs: paragraphs.map((verses) => ({ kind: 'prose', verses })) };
+    }),
+});
+export const inventBible = async (context: BrowserContext, words: Record<string, string[]> = {}) => {
+    await context.route(/\/bible\/v1\/(en|es)\/index\.json$/, (route) => route.fulfill({ json: { bytes: 5_600_000 } }));
+    await context.route(BIBLE_BOOK, (route) => route.fulfill({ json: inventedBook(BIBLE_BOOK.exec(route.request().url())![1], words) }));
 };
 
 /** Answers every /api call and lets nothing else leave this computer. */
@@ -87,6 +115,7 @@ async function prepare(context: BrowserContext, unexpected: string[], savedLangu
     await context.clock.install({ time: MORNING });
     await context.addInitScript(installInstantSpeech);
     await replaceTheOutsideWorld(context, unexpected);
+    await inventBible(context);
     // Without the recordings the voice of the phone says everything, and a test can decide when it has finished
     if (!recordings) await context.route('**/audio/v1/**', (route) => route.abort());
 }

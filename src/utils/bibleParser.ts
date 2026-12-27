@@ -3,9 +3,13 @@ export interface Chapter {
     text: string;
 }
 
-export const chunkBibleText = (text: string, maxLength: number = 200): string[] => {
-    // Broaden punctuation to include colons, semicolons, and newlines to prevent Safari cutoffs
-    const sentences = text.match(/[^.!?\n:;]+[.!?\n:;]+|[^.!?\n:;]+$/g) || [text];
+// Broaden punctuation to include colons, semicolons, and newlines to prevent Safari cutoffs
+const SENTENCES = /[^.!?\n:;]+[.!?\n:;]+|[^.!?\n:;]+$/g;
+/** The marks that close a sentence stay with it: “Follow me.” */
+const SENTENCES_WITH_QUOTES = /[^.!?\n:;]+[.!?\n:;]+[”’»)\].!?,:;]*|[^.!?\n:;]+$/g;
+
+export const chunkBibleText = (text: string, maxLength: number = 200, parts = SENTENCES): string[] => {
+    const sentences = text.match(parts) || [text];
     const chunks: string[] = [];
     let currentChunk = '';
 
@@ -26,6 +30,12 @@ export const chunkBibleText = (text: string, maxLength: number = 200): string[] 
     });
 };
 
+/** The words of the Bible as they are, without the numbers of the verses. */
+export const chunksOfParagraph = (paragraph: string): string[] => chunkBibleText(paragraph.replace(/\[\d+\]\s*/g, ''), 200, SENTENCES_WITH_QUOTES);
+
+/** Square brackets stand around the additions to Esther. The voice leaves them out. */
+export const forVoice = (chunk: string): string => chunk.replace(/[[\]]/g, '');
+
 export const getChapterChunks = (text: string): string[] => {
     const paragraphs = text.split('\n').filter(p => p.trim() !== '');
     const chunks: string[] = [];
@@ -34,16 +44,16 @@ export const getChapterChunks = (text: string): string[] => {
         if (!cleanP) return;
         if (p.startsWith('###')) return; // Headers are not part of body chunks
 
-        let spokenP = cleanP
-            .replace(/\[\s*\d+\s*\]/g, '')
-            .replace(/\//g, ' ')
-            .replace(/(Chapter|Capítulo)\s+(?=\d)/gi, '');
-        spokenP = spokenP.replace(/([a-zA-Z])\s+(\d+)/g, '$1, $2');
-
-        chunks.push(...chunkBibleText(spokenP));
+        chunks.push(...chunksOfParagraph(cleanP));
     });
     return chunks;
 };
+
+/**
+ * The last part of a chapter that was heard, or -1. A place in the text of an earlier edition may lie behind the end
+ * of this one: then the chapter begins again. The last part itself is never a place, because after it the chapter is read.
+ */
+export const placeIn = (text: string, saved: number): number => (saved < getChapterChunks(text).length - 1 ? saved : -1);
 
 /** Which verse a response is from: "R. (17b)", "R. (cf. 1)", "R. (see Luke 21:28)". It is not part of the prayer. */
 export const withoutVerseOfResponse = (text: string) => text.replace(/(R\.|R\/\.)\s*\([^()\n]*\d[^()\n]*\)\s*/g, '$1 ');

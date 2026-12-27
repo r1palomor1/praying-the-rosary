@@ -16,6 +16,7 @@ import { FIRST_SCREEN, screenToOpen, type AppScreen } from './navigation/screens
 import { useAppNavigation } from './navigation/useAppNavigation';
 import { useInUse } from './pwa/inUse';
 import { useAppUpdate } from './pwa/useAppUpdate';
+import { keepWeekOfBible } from './services/bibleWeek';
 import { recordRosaryCompletion, recordSacredCompletion } from './services/completions';
 import { useLockedPhone } from './hooks/useLockedPhone';
 import { useLockScreen } from './hooks/useLockScreen';
@@ -132,6 +133,12 @@ function AppContent() {
     });
     cleanOldReadingPositions();
   }, []);
+
+  // Not at once: the first screen comes first
+  useEffect(() => {
+    const timer = setTimeout(() => void keepWeekOfBible(language), 5_000);
+    return () => clearTimeout(timer);
+  }, [language]);
 
   // Prayers in progress were reset or brought back: the prayer screens open again at what is stored now
   const progressVersion = useDataVersion(['progress']);

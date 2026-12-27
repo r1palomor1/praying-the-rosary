@@ -1,82 +1,87 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import biblePlan from '../data/bibleInYearPlan.json';
+import { installFakeBible } from '../test/fakeBible';
+import type { Language } from '../types';
 import { bibleBookNames } from './bibleBooks';
-import { chaptersOf, isWhole, loadBibleDay, nameOfReading, partsOf, progressOfDay, type BibleReading } from './bibleReadings';
+import { chaptersOf, isWhole, nameOfReading, partsOf, progressOfDay, type BibleReading } from './bibleReadings';
 
-const ok = (text: string, citation = 'Genesis 1-2'): BibleReading => ({ status: 'ok', title: 'First Reading', citation, text });
+const ok = (...chapters: { title: string; text: string }[]): BibleReading => ({ status: 'ok', title: 'First Reading', citation: 'Genesis 1-2', chapters });
 const failed: BibleReading = { status: 'failed', title: 'First Reading', citation: 'Genesis 1-2' };
+const one = { title: 'Genesis 1', text: '[1] One.' };
+const two = { title: 'Genesis 2', text: '[1] Two.' };
 const DAY = { day: 1, period: 'Early World', first_reading: 'Genesis 1-2', second_reading: 'Tobit 1', psalm_proverbs: 'Psalm 19' };
 const TITLES = { firstReading: 'First', secondReading: 'Second', psalmProverbs: 'Psalm' };
 
-/** What the server answers for each reading: a text, a status, or nothing at all. */
-const answer = (replies: Record<string, string | number | null | undefined>) =>
-    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
-        const reply = replies[new URL(url, 'https://test').searchParams.get('citation')!];
-        if (reply === undefined) throw new TypeError('Failed to fetch');
-        return typeof reply === 'number' ? new Response('{"error":"x"}', { status: reply }) : new Response(JSON.stringify({ text: reply }));
-    }));
-const load = () => loadBibleDay(DAY, 'en', TITLES);
-
-afterEach(() => vi.unstubAllGlobals());
-
 describe('the parts of a reading', () => {
     it('are its chapters', () => {
-        expect(partsOf(ok('### Genesis Chapter 1\n\n[1] One.\n\n### Génesis Capítulo 2\n\n[1] Two.'))).toEqual([{ title: 'Genesis 1', text: '[1] One.' }, { title: 'Génesis 2', text: '[1] Two.' }]);
-        expect(partsOf(ok('A text without chapters.'))).toEqual([{ title: 'Genesis 1-2', text: 'A text without chapters.' }]);
-    });
-
-    it('a chapter that the server does not have is missing, and is no text to read', () => {
-        for (const nothing of ['Text unavailable.', '', '[1] [2]']) {
-            const reading = ok(`### Genesis Chapter 1\n\n[1] One.\n\n### Genesis Chapter 2\n\n${nothing}`);
-            expect(partsOf(reading)).toEqual([{ title: 'Genesis 1', text: '[1] One.' }, { title: 'Genesis 2', text: null }]);
-            expect(chaptersOf(reading)).toEqual([{ title: 'Genesis 1', text: '[1] One.' }]);
-            expect(isWhole([reading])).toBe(false);
-        }
-    });
-
-    it('these words inside a real text change nothing', () => {
-        expect(isWhole([ok('### Genesis Chapter 1\n\n[1] He said: Text unavailable. And more.')])).toBe(true);
+        expect(partsOf(ok(one, two))).toEqual([one, two]);
+        expect(chaptersOf(ok(one, two))).toEqual([one, two]);
+        expect(isWhole([ok(one)])).toBe(true);
     });
 
     it('a reading that failed has none', () => {
+        expect(partsOf(failed)).toEqual([{ title: 'Genesis 1-2', text: null }]);
         expect(chaptersOf(failed)).toEqual([]);
-        expect(isWhole([ok('One.'), failed])).toBe(false);
+        expect(isWhole([ok(one), failed])).toBe(false);
         expect(isWhole([])).toBe(false);
     });
 });
 
 describe('loading a day', () => {
-    it('gives every reading', async () => {
-        answer({ 'Genesis 1-2': 'One.', 'Tobit 1': 'Two.', 'Psalm 19': 'Three.' });
+    let internet: ReturnType<typeof installFakeBible>;
+    beforeEach(() => {
+        vi.resetModules();
+        vi.spyOn(console, 'warn').mockImplementation(() => {});
+        internet = installFakeBible();
+        return () => vi.restoreAllMocks();
+    });
+    const load = async (day = DAY, language: Language = 'en') => (await import('./bibleReadings')).loadBibleDay(day, language, TITLES);
+
+    it('gives every reading, with the names under which chapters are saved', async () => {
         const readings = await load();
         expect(readings.map(({ status, title }) => [status, title])).toEqual([['ok', 'First'], ['ok', 'Second'], ['ok', 'Psalm']]);
+        expect(readings.map((reading) => chaptersOf(reading).map(({ title }) => title))).toEqual([['Genesis 1', 'Genesis 2'], ['Tobit 1'], ['Psalms 19']]);
+        expect(chaptersOf(readings[0])[0].text).toMatch(/^\[1\] In the beginning, God created the heavens and the earth\. \[2\] /);
         expect(isWhole(readings)).toBe(true);
+        expect((await load(DAY, 'es')).map((reading) => chaptersOf(reading).map(({ title }) => title))).toEqual([['Génesis 1', 'Génesis 2'], ['Tobías 1'], ['Salmos 19']]);
     });
 
     it('one that fails does not take the others along, and no text is invented for it', async () => {
-        vi.spyOn(console, 'warn').mockImplementation(() => {});
-        for (const reply of [500, 404, undefined, '', null, 'Text unavailable.', '### Tobit Chapter 1\n\nText unavailable.']) {
-            answer({ 'Genesis 1-2': 'One.', 'Tobit 1': reply, 'Psalm 19': 'Three.' });
+        for (const answer of ['offline', 'missing', 'start page', 'damaged'] as const) {
+            vi.resetModules();
+            internet = installFakeBible();
+            internet.state.answer = (url) => (url.includes('TOB') ? answer : 'ok');
             const readings = await load();
             expect(readings.map(({ status }) => status)).toEqual(['ok', 'failed', 'ok']);
             expect(readings[1]).toEqual({ status: 'failed', title: 'Second', citation: 'Tobit 1' });
             expect(isWhole(readings)).toBe(false);
         }
     });
+
+    it('a citation that nobody can read fails too', async () => {
+        const [first, ...others] = await load({ ...DAY, first_reading: 'Genesis 99' });
+        expect(first).toEqual({ status: 'failed', title: 'First', citation: 'Genesis 99' });
+        expect(others.every(({ status }) => status === 'ok')).toBe(true);
+    });
 });
 
 describe('how far a day is', () => {
-    const two = ok('### Genesis Chapter 1\n\nOne.\n\n### Genesis Chapter 2\n\nTwo.');
+    const both = ok(one, two);
     it('counts what was read', () => {
-        expect(progressOfDay([two], () => false, () => -1)).toBe(0);
-        expect(progressOfDay([two], (title) => title === 'Genesis 1', () => -1)).toBe(50);
-        expect(progressOfDay([two], () => true, () => -1)).toBe(100);
+        expect(progressOfDay([both], () => false, () => -1)).toBe(0);
+        expect(progressOfDay([both], (title) => title === 'Genesis 1', () => -1)).toBe(50);
+        expect(progressOfDay([both], () => true, () => -1)).toBe(100);
         expect(progressOfDay([], () => true, () => -1)).toBe(0);
     });
 
     it('is never all of it while something is missing', () => {
-        expect(progressOfDay([two, failed], () => true, () => -1)).toBe(99);
+        expect(progressOfDay([both, failed], () => true, () => -1)).toBe(99);
         expect(progressOfDay([failed], () => true, () => -1)).toBe(0);
+    });
+
+    it('a place saved in a longer text of before does not count', () => {
+        const long = ok({ title: 'Genesis 1', text: 'One.\n\nTwo.\n\nThree.\n\nFour.' });
+        expect([0, 2, 3, 40].map((saved) => progressOfDay([long], () => false, () => saved))).toEqual([25, 75, 0, 0]);
     });
 });
 

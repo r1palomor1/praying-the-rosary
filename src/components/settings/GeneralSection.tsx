@@ -22,9 +22,11 @@ interface GeneralSectionProps {
     onImportDataClick: () => void;
     onRestorePointsClick: () => void;
     onPastJourneysClick: () => void;
+    onOfflineBibleClick: () => void;
     translations: {
         general: string;
         language: string;
+        offlineBible: string;
         clearProgress: string;
         resetBible: string;
     };
@@ -48,6 +50,7 @@ export function GeneralSection({
     onImportDataClick,
     onRestorePointsClick,
     onPastJourneysClick,
+    onOfflineBibleClick,
     translations,
     currentLanguage
 }: GeneralSectionProps) {
@@ -82,6 +85,20 @@ export function GeneralSection({
                     </div>
                     <div className="settings-item-right">
                         <span className="settings-item-value">{currentLanguage}</span>
+                    </div>
+                </button>
+
+                <button
+                    className="settings-list-item"
+                    onClick={onOfflineBibleClick}
+                    style={{ borderBottom: '1px solid var(--hairline)' }}
+                >
+                    <div className="settings-item-left">
+                        <BookOpen className="settings-icon" size={20} />
+                        <span className="settings-item-label">{translations.offlineBible}</span>
+                    </div>
+                    <div className="settings-item-right">
+                        <ChevronRight className="settings-chevron" size={20} />
                     </div>
                 </button>
 

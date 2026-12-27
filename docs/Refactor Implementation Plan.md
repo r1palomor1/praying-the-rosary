@@ -1951,14 +1951,14 @@ Tick a task only when its "Done when" is met. Tick a phase only when its exit ch
 
 ### Phase 4.3 — Daily Readings that repair themselves
 
-- [ ] **T4.3.1** One shape for readings · Change
-- [ ] **T4.3.2** Provider 1: USCCB feeds · Fix
-- [ ] **T4.3.3** Provider 2: Evangelizo · Fix
-- [ ] **T4.3.4** Provider 3: Vatican News · Change
+- [x] **T4.3.1** One shape for readings · Change
+- [x] **T4.3.2** Provider 1: USCCB feeds · Fix
+- [x] **T4.3.3** Provider 2: Evangelizo · Fix
+- [x] **T4.3.4** Provider 3: Vatican News · Change
 - [ ] **T4.3.5** Provider 4: citations plus the bundled Bible · Enhance
-- [ ] **T4.3.6** Put the chain behind the existing route · Fix
-- [ ] **T4.3.7** Saved examples as tests · Upgrade
-- [ ] **Phase 4.3 exit check passed and confirmed by the owner**
+- [x] **T4.3.6** Put the chain behind the existing route · Fix
+- [x] **T4.3.7** Saved examples as tests · Upgrade
+- [ ] **Phase 4.3 exit check passed and confirmed by the owner** (all but T4.3.5 is done and was confirmed on December 27, 2026, also with each source blocked in turn; T4.3.5 needs the Bible of Phase 4.2)
 
 ### Phase 4.4 — Daily Readings and Bible screens
 

@@ -2,7 +2,7 @@ import { useState, useRef, useCallback, useEffect, useMemo } from 'react';
 import { useApp } from '../context/AppContext';
 import { useBibleProgress } from './useBibleProgress';
 import biblePlan from '../data/bibleInYearPlan.json';
-import { getChapterChunks } from '../utils/bibleParser';
+import { forVoice, getChapterChunks, placeIn, type Chapter } from '../utils/bibleParser';
 import { chaptersOf, isWhole, loadBibleDay, progressOfDay, type BibleDay, type BibleReading } from '../utils/bibleReadings';
 import { localISODate } from '../utils/dates';
 import { getLiturgicalColorHex } from '../utils/liturgicalCalendar';
@@ -163,6 +163,8 @@ export function useBiblePlayback(
 
     // Replaced chunkText and parseChapters with imported unifed versions
 
+    const lastPartHeard = ({ title, text }: Chapter) => placeIn(text, getChapterChunkProgress(currentDay, title));
+
     const start = (readings: BibleReading[]): BiblePlayResult => {
         if (isPlayingRef.current) return 'started';
 
@@ -197,7 +199,7 @@ export function useBiblePlayback(
             if (chaptersToPlay.length > 0) {
                 if (isFirstReading) {
                     const firstChapter = chaptersToPlay[0];
-                    const savedProgress = getChapterChunkProgress(currentDay, firstChapter.title);
+                    const savedProgress = lastPartHeard(firstChapter);
                     if (savedProgress >= 0) {
                         skipDayIntro = true;
                     }
@@ -223,7 +225,7 @@ export function useBiblePlayback(
             if (!allComplete && allChaptersComplete) return; // Skip entire reading if all chapters done unless replaying
 
             const firstChapter = chapters[0];
-            const firstChapterProgress = firstChapter ? getChapterChunkProgress(currentDay, firstChapter.title) : -1;
+            const firstChapterProgress = firstChapter ? lastPartHeard(firstChapter) : -1;
             const skipHeaders = firstChapterProgress >= 0;
 
             if (!skipHeaders) {
@@ -241,7 +243,7 @@ export function useBiblePlayback(
                     return;
                 }
 
-                const savedProgress = getChapterChunkProgress(currentDay, chapter.title);
+                const savedProgress = lastPartHeard(chapter);
                 const isResumingThisChapter = savedProgress >= 0;
 
                 // Chapter title (if different from reading title)
@@ -276,7 +278,7 @@ export function useBiblePlayback(
 
                     const isLast = index === chunks.length - 1;
                     segments.push({
-                        text: chunk,
+                        text: forVoice(chunk),
                         pause: isLast ? 800 : 300,
                         chapterTitle: chapter.title,
                         chunkIndex: index,
