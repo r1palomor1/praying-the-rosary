@@ -21,7 +21,14 @@ const API_REPLIES: Record<string, unknown> = {
         weekday: 'wednesday',
         celebrations: [{ title: 'Test weekday', colour: 'violet', rank: 'weekday', rank_num: 3 }],
     },
-    '/api/readings': { title: 'Test day', readings: [{ title: 'Reading I', citation: 'Test 1:1', text: 'Invented reading.' }] },
+    '/api/readings': {
+        title: 'Test day',
+        readings: [{ title: 'Reading I', citation: 'Test 1:1', text: 'Invented reading.' }],
+        v2: {
+            source: { id: 'usccb-feed', name: 'USCCB', url: 'https://bible.usccb.org/bible/readings/122326.cfm', copyright: 'Invented notice, as long as the real one often is. Copyright © Invented Owner. All rights reserved. Neither this work nor any part of it may be reproduced.' },
+            readings: [{ alternatives: [] }],
+        },
+    },
     '/api/vatican-reflection': { reflection: null },
     '/api/bible': { text: 'Invented chapter.' },
 };

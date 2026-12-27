@@ -90,7 +90,7 @@ export function formatCitation(citation: string | null | undefined, language: st
         return citation
             .replace(/(\d+),\s*(\d)/g, '$1:$2')
             .replace(/\s*-\s*/g, '-')
-            .replace(/\.\s*/g, ', ');
+            .replace(/(\d[a-z]*)\.\s*/g, '$1, '); // not the dot of "Cfr. Lucas"
     }
 
     return citation.replace(/\s*-\s*/g, '-');

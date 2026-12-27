@@ -4,7 +4,6 @@ import {
     ChevronDown,
     Play,
     Square,
-    Info,
     Calendar,
     CheckCircle,
     RotateCcw,
@@ -20,7 +19,7 @@ import {
     getDailyReadingsActiveChunkIndex,
     getDailyReadingsPlaying
 } from '../hooks/useDailyReadingsPlayback';
-import { getDailyReadingChunks, chunkBibleText } from '../utils/bibleParser';
+import { getDailyReadingChunks, chunkBibleText, withoutVerseOfResponse } from '../utils/bibleParser';
 import { hasWords } from '../utils/bibleReadings';
 import { READINGS_CHANGED_EVENT, markReadingsRead, type LoadedDay } from '../utils/dailyReadingsHistory';
 import { SettingsModalV2 as SettingsModal } from './settings/SettingsModalV2';
@@ -46,6 +45,12 @@ interface DailyReadingsData {
     title?: string;
     lectionary?: string;
     readings: Reading[];
+    /** Missing when a server from before Phase 4.3 answers. */
+    v2?: {
+        source: { name: string; url: string; copyright: string };
+        /** In the order of `readings`. An alternative can be read in place of the reading. */
+        readings: { alternatives: { citation: string; text: string }[] }[];
+    };
 }
 
 interface DailyReflection {
@@ -73,7 +78,6 @@ export default function DailyReadingsScreen({ onBack }: { onBack: () => void }) 
     const [data, setData] = useState<DailyReadingsData | null>(null);
     // The day `data` belongs to, YYYY-MM-DD
     const [loadedDate, setLoadedDate] = useState('');
-    const [vaticanData, setVaticanData] = useState<{ readings: Reading[], reflection: DailyReflection | null } | null>(null);
     const [reflection, setReflection] = useState<DailyReflection | null>(null);
     const [loading, setLoading] = useState(true);
     const [isAskingToMark, setIsAskingToMark] = useState(false);
@@ -85,7 +89,6 @@ export default function DailyReadingsScreen({ onBack }: { onBack: () => void }) 
     const [liturgicalColor, setLiturgicalColor] = useState('#a87d3e');
     const [liturgicalData, setLiturgicalData] = useState<any>(null);
     const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({});
-    const [showSourceInfo, setShowSourceInfo] = useState(false);
 
     // AI Companion State
     const { aiEnabled } = useAI();
@@ -307,8 +310,7 @@ export default function DailyReadingsScreen({ onBack }: { onBack: () => void }) 
             setData(usccbData);
             if (usccbData) setLoadedDate(getDateKey(date));
 
-            const vatican = await load<{ readings: Reading[], reflection: DailyReflection | null }>('vatican-reflection', { date: getDateKey(date), lang: language });
-            setVaticanData(vatican);
+            const vatican = await load<{ reflection: DailyReflection | null }>('vatican-reflection', { date: getDateKey(date), lang: language });
             setReflection(vatican?.reflection ?? null);
         } finally {
             setLoading(false);
@@ -385,7 +387,7 @@ export default function DailyReadingsScreen({ onBack }: { onBack: () => void }) 
 
     const renderReadingText = (text: string, readingId: string) => {
         let cleanText = text.replace(/\u003cbr\s*\/?\u003e/gi, '\n');
-        cleanText = cleanText.replace(/(R\.|R\/\.)\s*\(\d+[a-zA-Z]?\)\s*/g, '$1 ');
+        cleanText = withoutVerseOfResponse(cleanText);
 
         const lines = cleanText.split('\n');
         let absoluteIndex = 0;
@@ -650,12 +652,7 @@ export default function DailyReadingsScreen({ onBack }: { onBack: () => void }) 
         const day = getLoadedDay();
         const segments: any[] = [];
 
-        let titleFallback = '';
-        if (data?.title) {
-            titleFallback = data.title;
-        } else if (vaticanData?.readings?.[0]?.title) {
-            titleFallback = vaticanData.readings[0].title;
-        }
+        const titleFallback = dayTitle;
 
         const allIds = getPlayableIds();
         const isAllComplete = allIds.every(id => completedItems.includes(id));
@@ -856,6 +853,9 @@ export default function DailyReadingsScreen({ onBack }: { onBack: () => void }) 
     const htmlDateStr = `${yyyy}-${mm}-${dd}`;
 
     const readingsToRender = data?.readings;
+    const source = data?.v2?.source ?? { name: 'USCCB', url: 'https://bible.usccb.org/', copyright: '' };
+    // Vatican News gives no title for the day, and then the calendar has one
+    const dayTitle = data?.title || liturgicalData?.celebrations?.[0]?.title || '';
     const isSomethingMissing = !readingsToRender?.length || readingsToRender.some(({ text }) => !hasWords(text));
 
     /** What can be read aloud. A text that was not loaded is not among it. */
@@ -959,8 +959,8 @@ export default function DailyReadingsScreen({ onBack }: { onBack: () => void }) 
                             textTransform: 'uppercase'
                         }}>
                             {(() => {
-                                const titleSource = data?.title || vaticanData?.readings?.[0]?.title || '';
-                                const hasRankPrefix = /^(Solemnity|Feast|Memorial|Optional Memorial|Solemnidad|Fiesta|Memoria) (of|de)/i.test(titleSource);
+                                const titleSource = dayTitle;
+                                const hasRankPrefix = /^((Solemnity|Feast|Memorial|Optional Memorial|Solemnidad|Fiesta|Memoria) (of|de)|(Sunday|Domingo)) /i.test(titleSource);
 
                                 if (!hasRankPrefix && liturgicalData?.celebrations?.[0]?.rank) {
                                     const rank = liturgicalData.celebrations[0].rank;
@@ -1087,6 +1087,13 @@ export default function DailyReadingsScreen({ onBack }: { onBack: () => void }) 
                                             onClick={(e) => e.stopPropagation()}
                                         >
                                             {renderReadingText(reading.text, readingId)}
+
+                                            {data?.v2?.readings[index]?.alternatives.map(({ citation, text }, i) => (
+                                                <details key={i} className="other-reading">
+                                                    <summary>{[language === 'es' ? 'O bien' : 'Or', citation && formatCitation(citation, language)].filter(Boolean).join(': ')}</summary>
+                                                    {renderReadingText(text, `${readingId}-or-${i}`)}
+                                                </details>
+                                            ))}
 
                                             <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginTop: '16px' }}>
                                                 {aiEnabled && (
@@ -1250,12 +1257,12 @@ export default function DailyReadingsScreen({ onBack }: { onBack: () => void }) 
                                     <div className="source-row" style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center' }}>
                                         <div style={{ display: 'flex', gap: '12px' }}>
                                             <a
-                                                href="https://bible.usccb.org/"
+                                                href={source.url}
                                                 target="_blank"
                                                 rel="noopener noreferrer"
                                                 className="source-link-sacred"
                                             >
-                                                <span>Source: USCCB</span>
+                                                <span>{language === 'es' ? 'Fuente' : 'Source'}: {source.name}</span>
                                             </a>
                                             {reflection && (
                                                 <a
@@ -1268,21 +1275,9 @@ export default function DailyReadingsScreen({ onBack }: { onBack: () => void }) 
                                                 </a>
                                             )}
                                         </div>
-                                        <button
-                                            className="info-icon-btn"
-                                            onClick={() => setShowSourceInfo(!showSourceInfo)}
-                                            aria-label={language === 'es' ? 'Ver la fuente' : 'Show source details'}
-                                        >
-                                            <Info size={14} />
-                                        </button>
                                     </div>
 
-                                    {showSourceInfo && (
-                                        <p className="source-details-text">
-                                            English: King James Version (KJV) • Spanish: Biblia en Español Sencillo (BES) • Both versions are Public Domain, served via GitHub CDN.
-                                            Daily Readings are fetched securely from USCCB and Vatican APIs.
-                                        </p>
-                                    )}
+                                    {source.copyright && <p className="source-details-text">{source.copyright}</p>}
                                 </div>
                             </div>
                         </>

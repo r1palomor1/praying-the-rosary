@@ -45,10 +45,12 @@ export const getChapterChunks = (text: string): string[] => {
     return chunks;
 };
 
+/** Which verse a response is from: "R. (17b)", "R. (cf. 1)", "R. (see Luke 21:28)". It is not part of the prayer. */
+export const withoutVerseOfResponse = (text: string) => text.replace(/(R\.|R\/\.)\s*\([^()\n]*\d[^()\n]*\)\s*/g, '$1 ');
+
 export const getDailyReadingChunks = (text: string, language: string): string[] => {
     let cleanText = text.replace(/\u003cbr\s*\/?\u003e/gi, '\n');
-    // Strip out citation numbers like (17b) or (2) immediately following R.
-    cleanText = cleanText.replace(/(R\.|R\/\.)\s*\(\d+[a-zA-Z]?\)\s*/g, '$1 ');
+    cleanText = withoutVerseOfResponse(cleanText);
 
     const lines = cleanText.split('\n');
     const chunks: string[] = [];

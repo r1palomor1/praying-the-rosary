@@ -38,7 +38,9 @@ export default defineConfig({
         ]
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,ico,png,svg,json,woff2}']
+        globPatterns: ['**/*.{js,css,html,ico,png,svg,json,woff2}'],
+        // An address of the server, such as /api/health, shows its answer and not the app
+        navigateFallbackDenylist: [/^\/api\//]
       }
     })
   ],

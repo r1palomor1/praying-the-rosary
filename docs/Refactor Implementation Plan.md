@@ -1932,13 +1932,13 @@ Tick a task only when its "Done when" is met. Tick a phase only when its exit ch
 
 ### Phase 4.1 — Server foundation
 
-- [ ] **T4.1.1** Stay inside the 12-function limit · Fix
-- [ ] **T4.1.2** One fetch helper with limits · Change
-- [ ] **T4.1.3** Provider chain with a circuit breaker · Enhance
-- [ ] **T4.1.4** Health route · Enhance
+- [x] **T4.1.1** Stay inside the 12-function limit · Fix
+- [x] **T4.1.2** One fetch helper with limits · Change
+- [x] **T4.1.3** Provider chain with a circuit breaker · Enhance
+- [x] **T4.1.4** Health route · Enhance
 - [ ] **T4.1.5** Daily source check · Enhance
-- [ ] **T4.1.6** One API client in the app · Change
-- [ ] **Phase 4.1 exit check passed and confirmed by the owner**
+- [x] **T4.1.6** One API client in the app · Change
+- [ ] **Phase 4.1 exit check passed and confirmed by the owner** (all but T4.1.5 is done and was confirmed on December 27, 2026; T4.1.5 can only run from `main`, so it waits until the new version goes live)
 
 ### Phase 4.2 — The Bible, inside the app
 

@@ -9,6 +9,8 @@ import { reasonOf, SourceError } from './http.js';
 const HEAD_START_MS = 2500;
 const FAILURES_BEFORE_REST = 3;
 const REST_MS = 10 * 60_000;
+/** It answered, but has nothing for this day. That is no reason to rest: it may have the day the next person asks for. */
+const HAS_NOT_THIS_DAY = ['wrong_date', 'http_404'];
 
 /** How often each one failed in a row. In memory only: a new server instance starts without it. */
 const failures = new Map();
@@ -92,7 +94,7 @@ export function runChain(providers, input, { budgetMs = 8000 } = {}) {
                 if (isOver) return; // Another one was faster. That is no failure.
                 running.delete(provider.id);
                 Object.assign(attempt, { outcome, ms });
-                remember(provider.id, outcome === 'ok');
+                remember(provider.id, outcome === 'ok' || HAS_NOT_THIS_DAY.includes(outcome));
                 if (outcome === 'ok') finish(() => resolve({ data, source: provider.id, tried }));
                 else startNext();
             });
