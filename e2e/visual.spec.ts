@@ -280,7 +280,7 @@ async function prepare(context: BrowserContext, language: Language, { data, layo
     delete stored.continuous_mode_active;
     await startWithData(context, stored);
     await context.route('**/version.json', (route) => route.fulfill({ json: VERSION }));
-    await context.route('**/api/translate', (route) => route.fulfill({ json: {} }));
+    await context.route('**/api/translate', (route) => route.fulfill({ json: {}, headers: { 'access-control-allow-origin': '*' } }));
     await showPlainArt(context);
 }
 

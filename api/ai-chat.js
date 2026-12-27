@@ -1,18 +1,14 @@
 import { HfInference } from '@huggingface/inference';
-import { checkRateLimit } from './utils/rateLimiter.js';
-import { handleAPIError } from './utils/errorHandler.js';
-import { logAIRequest } from './utils/logger.js';
-import { MYSTERY_SYSTEM_PROMPT } from './utils/prompts.js';
+import { fail, nodeRoute, sendJson } from './_lib/http.js';
+import { checkRateLimit } from './_lib/rateLimiter.js';
+import { handleAPIError } from './_lib/errorHandler.js';
+import { logAIRequest } from './_lib/logger.js';
+import { MYSTERY_SYSTEM_PROMPT } from './_lib/prompts.js';
 
 const PRIMARY_MODEL = 'meta-llama/Llama-3.1-8B-Instruct';
 const FALLBACK_MODEL = 'mistralai/Mistral-7B-Instruct-v0.2';
 
-export default async function handler(req, res) {
-  // 1. Only allow POST requests for chat
-  if (req.method !== 'POST') {
-    return res.status(405).json({ error: 'Method not allowed' });
-  }
-
+export default nodeRoute({ method: 'POST', failure: 'ai_unavailable' }, async (req) => {
   const startTime = Date.now();
   const endpoint = '/api/ai-chat';
 
@@ -28,7 +24,7 @@ export default async function handler(req, res) {
 
   if (!apiKey || !apiKey.startsWith('hf_')) {
     console.error("[Vercel Serverless] KEY FAILURE: Found key starting with:", apiKey ? `"${apiKey.substring(0, 6)}"` : "undefined/empty");
-    return res.status(500).json({ error: true, message: "Configuration Error", details: "API Key is missing or invalid on the backend at request time." });
+    return fail(503, 'ai_not_configured');
   }
 
   const hf = new HfInference(apiKey);
@@ -40,7 +36,7 @@ export default async function handler(req, res) {
     const rateLimit = await checkRateLimit(ip);
     if (!rateLimit?.allowed) {
       logAIRequest(endpoint, false, Date.now() - startTime);
-      return res.status(429).json({ error: 'Rate limit exceeded. Please try again later.' });
+      return fail(429, 'rate_limited');
     }
 
     // 3. Parse and Validate Input securely (preventing TypeError on empty body)
@@ -94,11 +90,11 @@ export default async function handler(req, res) {
 
     // 5. Success
     logAIRequest(endpoint, true, Date.now() - startTime);
-    return res.status(200).json({ response: responseText });
+    return sendJson(200, { response: responseText });
 
   } catch (error) {
-    const errorBody = handleAPIError(error);
+    handleAPIError(error);
     logAIRequest(endpoint, false, Date.now() - startTime);
-    return res.status(500).json(errorBody);
+    return fail(502, 'ai_unavailable');
   }
-}
+});

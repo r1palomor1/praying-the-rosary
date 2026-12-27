@@ -31,7 +31,6 @@ import { formatCitation } from '../utils/textSanitizer';
 import './BibleInYearScreen.css';
 import { useScreenOn } from '../utils/wakeLock';
 
-const API = `${import.meta.env.DEV ? 'https://praying-the-rosary.vercel.app' : ''}/api`;
 const NO_READINGS: BibleReading[] = [];
 
 interface Props {
@@ -305,7 +304,7 @@ export default function BibleInYearScreen({ onBack, keepsReading = false }: Prop
             setCurrentlyPlayingId(null);
         }
         let isCurrent = true;
-        loadBibleDay(API, dayData, language, t).then((readings) => {
+        loadBibleDay(dayData, language, t).then((readings) => {
             if (isCurrent) setLoaded({ day: currentDay, language, readings });
         });
         return () => { isCurrent = false; };
@@ -314,7 +313,7 @@ export default function BibleInYearScreen({ onBack, keepsReading = false }: Prop
     /** Asks once more for one reading. The others stay as they are. */
     const loadAgain = async (reading: BibleReading) => {
         setReloading(reading.citation);
-        const again = await loadBibleReading(API, reading, language);
+        const again = await loadBibleReading(reading, language);
         setReloading(null);
         // What was there before stays, if less comes now
         if (chaptersOf(again).length < chaptersOf(reading).length) return;

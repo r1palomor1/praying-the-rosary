@@ -188,7 +188,7 @@ test('they never leave the device: not to the AI, not into the log, not onto the
     const logged: string[] = [];
     page.on('request', (request) => sent.push(`${request.url()} ${request.postData() ?? ''}`));
     page.on('console', (message) => logged.push(message.text()));
-    await page.context().route('**/api/ai-chat', (route) => route.fulfill({ json: { response: 'Invented answer.' } }));
+    await page.context().route('**/api/ai-chat', (route) => route.fulfill({ json: { response: 'Invented answer.' }, headers: { 'access-control-allow-origin': '*' } }));
     await open(page, STEP, { settings: { readIntentions: true, prayerVoice: 'recorded' }, [KEY]: TWO });
     const voice = await takeOverSpeech(page);
     await audioButton(page).click();

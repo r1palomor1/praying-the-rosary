@@ -1,5 +1,5 @@
 /** Phase 2.2: the Rosary in recorded voices, and the items of the Rosary gate with them. The real recordings are used; some tests do not wait for their sound. */
-import type { Page } from '@playwright/test';
+import type { Page, Request } from '@playwright/test';
 import { clipNow, clips, finishClip, heard, letTimePass, listenToClips, type Listening } from './clips';
 import { expect, openSettingsWhilePraying, progressAt, startWithData, stored, takeOverSpeech, test } from './app';
 
@@ -23,6 +23,20 @@ const pray = async (page: Page, language: Language) => {
     await page.goto('/#/home');
     await page.getByRole('button', { name: WORDS[language].pray, exact: true }).click();
     await expect(audioButton(page)).toHaveAccessibleName(WORDS[language].play);
+};
+/**
+ * Lets the clock run, but not while a sound is on its way: two steps are more than the app waits for one,
+ * and they take only milliseconds. Call it before the page opens.
+ */
+const fairClock = (page: Page) => {
+    const onTheirWay = new Set<Request>();
+    page.on('request', (request) => { if (request.url().includes('/audio/')) onTheirWay.add(request); });
+    page.on('requestfinished', (request) => onTheirWay.delete(request));
+    page.on('requestfailed', (request) => onTheirWay.delete(request));
+    return async () => {
+        await expect.poll(() => onTheirWay.size, { intervals: [5] }).toBe(0);
+        await page.clock.runFor(2_000);
+    };
 };
 const hide = (page: Page, hidden: boolean) => page.evaluate((value) => {
     Object.defineProperty(document, 'hidden', { value, configurable: true });
@@ -143,13 +157,14 @@ for (const language of ['en', 'es'] as const) {
         test('R6: a whole Rosary with the phone locked is said by the recordings alone, every prayer once, and is recorded once', async ({ page, context }) => {
             await startWithData(context, settings());
             await page.addInitScript(listenToClips, 'quick');
+            const runClock = fairClock(page);
             await pray(page, language);
             const voice = await takeOverSpeech(page);
             await audioButton(page).click();
             await expect.poll(async () => (await heard(page)).length).toBeGreaterThan(0);
             await hide(page, true);
             await expect(async () => {
-                await page.clock.runFor(2_000);
+                await runClock();
                 await expect(page.locator('.completion-title')).toBeVisible({ timeout: 5 });
             }).toPass({ intervals: [0], timeout: 50_000 });
 

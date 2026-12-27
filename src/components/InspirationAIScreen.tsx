@@ -20,6 +20,7 @@ import {
   X
 } from 'lucide-react';
 import { Icon } from './ui/Icon';
+import { apiGet, apiPost } from '../services/apiClient';
 import { useApp } from '../context/AppContext';
 import { subscribeToData } from '../data-safety/dataEvents';
 import { speakerFor } from '../audio/audioOwner';
@@ -78,8 +79,6 @@ type InspirationLen   = 'short' | 'medium' | 'long';
 type InspirationTone  = 'pastoral' | 'reflective' | 'teaching';
 
 interface ReadingOption { label: string; citation: string; }
-
-const API_BASE = import.meta.env.DEV ? 'https://praying-the-rosary.vercel.app' : '';
 
 export default function InspirationAIScreen({ onBack, initialDate }: { onBack: () => void; initialDate?: Date }) {
   const { language } = useApp();
@@ -267,11 +266,10 @@ export default function InspirationAIScreen({ onBack, initialDate }: { onBack: (
   useEffect(() => {
     let cancelled = false;
     setLoadingReadings(true);
-    fetch(`${API_BASE}/api/readings?date=${formatDateParam(readingsDate)}&lang=${language}`)
-      .then(r => r.ok ? r.json() : null)
+    apiGet<{ readings?: Partial<ReadingOption & { title: string }>[] }>('readings', { date: formatDateParam(readingsDate), lang: language })
       .then(data => {
         if (cancelled) return;
-        const opts: ReadingOption[] = (data?.readings ?? []).map((r: any) => ({
+        const opts: ReadingOption[] = (data?.readings ?? []).map((r) => ({
           label:    r.title ?? '',
           citation: r.citation ?? '',
         }));
@@ -315,26 +313,14 @@ export default function InspirationAIScreen({ onBack, initialDate }: { onBack: (
     setIsExpanded(false);
     
     try {
-      const res = await fetch('/api/sermon', {
-        method:  'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body:    JSON.stringify({ 
-          sourceText, 
-          mode: inspirationMode, 
-          tone: inspirationTone === 'reflective' ? 'contemplative' : inspirationTone, 
-          duration: inspirationLength, 
-          language 
-        }),
+      const data = await apiPost<{ response?: string }>('sermon', {
+        sourceText,
+        mode: inspirationMode,
+        tone: inspirationTone === 'reflective' ? 'contemplative' : inspirationTone,
+        duration: inspirationLength,
+        language,
       });
 
-      const rawText = await res.text();
-      if (!rawText || !rawText.trim().startsWith('{')) {
-        throw new Error(res.status === 404 ? 'API not available in local dev.' : `Server error (${res.status})`);
-      }
-
-      const data = JSON.parse(rawText);
-      if (!res.ok) throw new Error(data.message || 'Failed to generate.');
-      
       const finalOutput = sanitizeInspirationDisplay(data.response ?? '');
       setOutput(finalOutput);
       setOriginLang(language);
@@ -359,11 +345,7 @@ export default function InspirationAIScreen({ onBack, initialDate }: { onBack: (
       // Background Translation
       setIsTranslating(true);
       const otherLang = language === 'es' ? 'en' : 'es';
-      fetch('/api/translate', {
-        method:  'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ texts: [finalOutput], from: language, to: otherLang })
-      }).then(r => r.json()).then(transData => {
+      apiPost<{ translated?: string[] }>('translate', { texts: [finalOutput], from: language, to: otherLang }).then(transData => {
         if (transData?.translated?.length === 1) {
           const trans = transData.translated[0];
           setTranslatedOutput(trans);
@@ -374,8 +356,9 @@ export default function InspirationAIScreen({ onBack, initialDate }: { onBack: (
       }).catch(e => console.warn('[InspirationAIScreen] Background auto-translation failed', e))
         .finally(() => setIsTranslating(false));
 
-    } catch (err: any) {
-      setGenError(err.message || 'An error occurred.');
+    } catch (error) {
+      console.warn('[InspirationAIScreen] No inspiration:', error);
+      setGenError(language === 'es' ? 'No se pudo crear la inspiración. Inténtalo de nuevo más tarde.' : 'The inspiration could not be created. Please try again later.');
     } finally {
       setIsGenerating(false);
     }

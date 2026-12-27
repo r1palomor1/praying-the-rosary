@@ -4,10 +4,10 @@
  * A text that is not there stays marked as missing. It is never replaced by words that say so,
  * because everything in a text is read aloud and then counts as read.
  */
+import { apiGet } from '../services/apiClient';
 import type { Language } from '../types';
 import { bibleBookNames } from './bibleBooks';
 import { getChapterChunks, type Chapter } from './bibleParser';
-import { fetchJson } from './fetchJson';
 
 export interface BibleDay {
     day: number;
@@ -62,9 +62,9 @@ export const isWhole = (readings: readonly BibleReading[]): boolean =>
     readings.length > 0 && readings.every((reading) => partsOf(reading).every(({ text }) => text !== null));
 
 /** Never fails: what could not be loaded says so in its status. */
-export async function loadBibleReading(api: string, { title, citation }: AskedReading, language: Language): Promise<BibleReading> {
+export async function loadBibleReading({ title, citation }: AskedReading, language: Language): Promise<BibleReading> {
     try {
-        const { text } = await fetchJson<{ text?: string | null }>(`${api}/bible?citation=${encodeURIComponent(citation)}&lang=${language}&v=layout_v3`, TIME_LIMIT_MS);
+        const { text } = await apiGet<{ text?: string | null }>('bible', { citation, lang: language, v: 'layout_v3' }, { limitMs: TIME_LIMIT_MS });
         const reading: BibleReading = { status: 'ok', title, citation, text: text ?? '' };
         if (chaptersOf(reading).length > 0) return reading;
         console.warn(`${citation} is not there`);
@@ -75,14 +75,14 @@ export async function loadBibleReading(api: string, { title, citation }: AskedRe
 }
 
 export function loadBibleDay(
-    api: string, day: BibleDay, language: Language, titles: { firstReading: string; secondReading: string; psalmProverbs: string },
+    day: BibleDay, language: Language, titles: { firstReading: string; secondReading: string; psalmProverbs: string },
 ): Promise<BibleReading[]> {
     const asked = [
         { title: titles.firstReading, citation: day.first_reading },
         ...(day.second_reading ? [{ title: titles.secondReading, citation: day.second_reading }] : []),
         { title: titles.psalmProverbs, citation: day.psalm_proverbs },
     ];
-    return Promise.all(asked.map((reading) => loadBibleReading(api, reading, language)));
+    return Promise.all(asked.map((reading) => loadBibleReading(reading, language)));
 }
 
 /**

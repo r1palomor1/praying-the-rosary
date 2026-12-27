@@ -119,8 +119,6 @@ export function useBiblePlayback(
     const isPlayingRef = useRef(false);
     const playbackIdRef = useRef(0);
 
-    const API_BASE = import.meta.env.DEV ? 'https://praying-the-rosary.vercel.app' : '';
-
     const blessingText = useMemo(() => language === 'es'
         ? 'La lectura del día se ha completado. Que Dios te bendiga por tu fiel devoción a su palabra.'
         : 'The reading for the day is now complete. May God bless you for your faithful devotion to his word.', [language]);
@@ -155,7 +153,7 @@ export function useBiblePlayback(
     const dayData: BibleDay = biblePlan[currentDay - 1];
     const { text, isLoading, getText, stopLoading } = useTextOnDemand(
         `bible|${currentDay}|${language}`,
-        () => loadSomeOfDay(`${API_BASE}/api`, dayData, language, t),
+        () => loadSomeOfDay(dayData, language, t),
         isWhole,
         isDayStarted(currentDay),
     );

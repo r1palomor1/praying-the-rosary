@@ -15,7 +15,7 @@ const answer = (replies: Record<string, string | number | null | undefined>) =>
         if (reply === undefined) throw new TypeError('Failed to fetch');
         return typeof reply === 'number' ? new Response('{"error":"x"}', { status: reply }) : new Response(JSON.stringify({ text: reply }));
     }));
-const load = () => loadBibleDay('/api', DAY, 'en', TITLES);
+const load = () => loadBibleDay(DAY, 'en', TITLES);
 
 afterEach(() => vi.unstubAllGlobals());
 

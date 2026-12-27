@@ -1,4 +1,6 @@
 
+import { edgeRoute, fetchWithTimeout, languageOf, RequestError, sendJson } from './_lib/http.js';
+
 export const config = {
     runtime: 'edge',
 };
@@ -106,256 +108,222 @@ function formatBookTitle(str) {
     return str.split(' ').map(capitalize).join(' ');
 }
 
-export default async function handler(request) {
-    const corsHeaders = {
-        'Access-Control-Allow-Origin': '*',
-        'Access-Control-Allow-Methods': 'GET, OPTIONS',
-        'Access-Control-Allow-Headers': 'Content-Type',
-    };
+const NOT_THERE = 'Text unavailable.';
 
-    if (request.method === 'OPTIONS') {
-        return new Response(null, { status: 204, headers: corsHeaders });
+/** One chapter at the source of that language. */
+export const chapterAddress = (book, chapter, lang) => lang === 'es'
+    ? `https://raw.githubusercontent.com/wldeh/bible-api/main/bibles/es-bes/books/${encodeURIComponent(book)}/chapters/${chapter}.json`
+    : `https://cdn.jsdelivr.net/gh/wldeh/bible-api/bibles/en-kjv/books/${encodeURIComponent(book)}/chapters/${chapter}.json`;
+
+export default edgeRoute({ failure: 'bible_unavailable' }, async (query) => {
+    const citation = query.get('citation');
+    const lang = languageOf(query.get('lang'));
+    if (!citation || citation.length > 60) throw new RequestError();
+
+    // Format: Book Chapter(s) or Book Chapter:Verse(s)
+    // e.g., "John 1-3", "Psalm 119:1-88", "1 John 2:3", "Proverbs 2:20-22"
+    const match = citation.trim().match(/^(.+?)\s+(\d+)(?::(\d+)(?:-(\d+))?)?(?:-(\d+))?$/);
+    let rawBook, startChapter, endChapter, startVerse, endVerse;
+
+    if (match) {
+        rawBook = match[1].trim().toLowerCase();
+        startChapter = parseInt(match[2]);
+        if (match[3]) {
+            // Formatting like Book X:Y or Book X:Y-Z
+            startVerse = parseInt(match[3]);
+            endVerse = match[4] ? parseInt(match[4]) : startVerse;
+            endChapter = startChapter;
+        } else if (match[5]) {
+            // Formatting like Book X-Y
+            endChapter = parseInt(match[5]);
+        } else {
+            endChapter = startChapter;
+        }
+    } else {
+        rawBook = citation.split(' ')[0].toLowerCase();
+        startChapter = 1;
+        endChapter = 1;
+    }
+    // The longest reading of the plan has far fewer. Each chapter is a question to the source.
+    if (endChapter - startChapter >= 20) throw new RequestError();
+
+    // Handle cases like "Psalm/Proverbs 19" - take only the first book
+    if (rawBook.includes('/')) {
+        rawBook = rawBook.split('/')[0].trim();
     }
 
-    try {
-        const url = new URL(request.url);
-        const citation = url.searchParams.get('citation');
-        const lang = url.searchParams.get('lang') || 'en';
+    // Normalize singular to plural for API folder names
+    if (rawBook === 'psalm') {
+        rawBook = 'psalms';
+    }
 
-        if (!citation) {
-            return new Response(JSON.stringify({ error: 'Citation required' }), {
-                status: 400,
-                headers: { ...corsHeaders, 'Content-Type': 'application/json' }
-            });
-        }
+    const chaptersText = [];
+    let sourceInfo = lang === 'es' ? 'github/wldeh/bible-api (Layout: KJV)' : 'github/wldeh/bible-api';
+    let versionInfo = lang === 'es' ? 'Biblia en Español Sencillo' : 'King James Version';
 
-        // Format: Book Chapter(s) or Book Chapter:Verse(s)
-        // e.g., "John 1-3", "Psalm 119:1-88", "1 John 2:3", "Proverbs 2:20-22"
-        const match = citation.trim().match(/^(.+?)\s+(\d+)(?::(\d+)(?:-(\d+))?)?(?:-(\d+))?$/);
-        let rawBook, startChapter, endChapter, startVerse, endVerse;
+    for (let chapter = startChapter; chapter <= endChapter; chapter++) {
+        // 1. ALWAYS Fetch English (Reference for Layout)
+        // We use English KJV to determine paragraph breaks ("¶") and unique verses
+        const enUrl = chapterAddress(rawBook, chapter, 'en');
+        console.log(`[Reference] Fetching English: ${enUrl}`);
 
-        if (match) {
-            rawBook = match[1].trim().toLowerCase();
-            startChapter = parseInt(match[2]);
-            if (match[3]) {
-                // Formatting like Book X:Y or Book X:Y-Z
-                startVerse = parseInt(match[3]);
-                endVerse = match[4] ? parseInt(match[4]) : startVerse;
-                endChapter = startChapter;
-            } else if (match[5]) {
-                // Formatting like Book X-Y
-                endChapter = parseInt(match[5]);
-            } else {
-                endChapter = startChapter;
+        let enData = null;
+        let paragraphStarts = new Set(); // Verse numbers that start a new paragraph
+
+        try {
+            const res = await fetchWithTimeout(enUrl);
+            if (res.ok) {
+                const json = await res.json();
+                if (json.data && Array.isArray(json.data)) {
+                    // Deduplicate English Data first
+                    enData = deduplicateVerses(json.data);
+
+                    // Filter by verse range if present
+                    if (startVerse !== undefined) {
+                        enData = enData.filter(v => {
+                            const num = parseInt(getVerseNumber(v));
+                            return num >= startVerse && (!endVerse || num <= endVerse);
+                        });
+                    }
+
+                    // Extract Blueprint
+                    enData.forEach((v, index) => {
+                        // If verse text has '¶' OR it's the first verse, it marks a paragraph start
+                        if ((v.text && v.text.includes('¶')) || index === 0) {
+                            const verseNum = getVerseNumber(v);
+                            if (verseNum) paragraphStarts.add(verseNum);
+                        }
+                    });
+                }
             }
-        } else {
-            rawBook = citation.split(' ')[0].toLowerCase();
-            startChapter = 1;
-            endChapter = 1;
+        } catch (e) {
+            console.error("Error fetching English reference:", e);
         }
 
-        // Handle cases like "Psalm/Proverbs 19" - take only the first book
-        if (rawBook.includes('/')) {
-            rawBook = rawBook.split('/')[0].trim();
-        }
+        // 2. Process Content based on Language
+        let text = NOT_THERE;
+        let displayBook = "";
 
-        // Normalize singular to plural for API folder names
-        if (rawBook === 'psalm') {
-            rawBook = 'psalms';
-        }
+        if (lang === 'es') {
+            // --- SPANISH MODE ---
+            const spanishBook = ENGLISH_TO_SPANISH_REPO[rawBook] || rawBook;
+            displayBook = formatBookTitle(spanishBook);
 
-        const chaptersText = [];
-        let sourceInfo = lang === 'es' ? 'github/wldeh/bible-api (Layout: KJV)' : 'github/wldeh/bible-api';
-        let versionInfo = lang === 'es' ? 'Biblia en Español Sencillo' : 'King James Version';
-
-        for (let chapter = startChapter; chapter <= endChapter; chapter++) {
-            // 1. ALWAYS Fetch English (Reference for Layout)
-            // We use English KJV to determine paragraph breaks ("¶") and unique verses
-            const enUrl = `https://cdn.jsdelivr.net/gh/wldeh/bible-api/bibles/en-kjv/books/${encodeURIComponent(rawBook.toLowerCase())}/chapters/${chapter}.json`;
-            console.log(`[Reference] Fetching English: ${enUrl}`);
-
-            let enData = null;
-            let paragraphStarts = new Set(); // Verse numbers that start a new paragraph
+            const esUrl = chapterAddress(spanishBook, chapter, 'es');
+            console.log(`Fetching Spanish Content: ${esUrl}`);
 
             try {
-                const res = await fetch(enUrl);
+                const res = await fetchWithTimeout(esUrl);
                 if (res.ok) {
                     const json = await res.json();
                     if (json.data && Array.isArray(json.data)) {
-                        // Deduplicate English Data first
-                        enData = deduplicateVerses(json.data);
+                        let esVerses = deduplicateVerses(json.data);
 
                         // Filter by verse range if present
                         if (startVerse !== undefined) {
-                            enData = enData.filter(v => {
+                            esVerses = esVerses.filter(v => {
                                 const num = parseInt(getVerseNumber(v));
                                 return num >= startVerse && (!endVerse || num <= endVerse);
                             });
                         }
 
-                        // Extract Blueprint
-                        enData.forEach((v, index) => {
-                            // If verse text has '¶' OR it's the first verse, it marks a paragraph start
-                            if ((v.text && v.text.includes('¶')) || index === 0) {
-                                const verseNum = getVerseNumber(v);
-                                if (verseNum) paragraphStarts.add(verseNum);
+                        // Safety Guard: Verse Count Mismatch
+                        // If verse counts differ, paragraph alignment might be wrong. Fallback to list.
+                        if (enData && esVerses.length !== enData.length) {
+                            console.warn(`[Bible API] Verse mismatch for ${spanishBook} ${chapter} (ES: ${esVerses.length}, EN: ${enData.length}). Disabling blueprint.`);
+                            paragraphStarts.clear();
+                        }
+
+                        // Apply English Blueprint to Spanish Verses
+                        const paragraphs = [];
+                        let currentParagraph = "";
+
+                        esVerses.forEach((v, index) => {
+                            const verseNum = getVerseNumber(v);
+                            const textContent = cleanVerseText(v.text, false); // Don't strip symbols, Spanish doesn't have them
+                            const formattedVerse = `[${verseNum}] ${textContent}`;
+
+                            // Check if this verse should start a paragraph based on English Blueprint
+                            // Fallback: If no blueprint (English failed), default to first verse only
+                            const shouldStart = (paragraphStarts.size > 0 && paragraphStarts.has(verseNum)) || index === 0;
+
+                            if (shouldStart) {
+                                if (currentParagraph) paragraphs.push(currentParagraph);
+                                currentParagraph = formattedVerse;
+                            } else {
+                                currentParagraph += " " + formattedVerse;
                             }
                         });
+                        if (currentParagraph) paragraphs.push(currentParagraph);
+
+                        text = paragraphs.join('\n\n');
                     }
+                } else {
+                    console.error(`Failed to fetch Spanish: ${res.status}`);
                 }
             } catch (e) {
-                console.error("Error fetching English reference:", e);
+                console.error("Error fetching Spanish content:", e);
             }
 
-            // 2. Process Content based on Language
-            let text = "Text unavailable.";
-            let displayBook = "";
+        } else {
+            // --- ENGLISH MODE ---
+            displayBook = formatBookTitle(rawBook);
 
-            if (lang === 'es') {
-                // --- SPANISH MODE ---
-                const spanishBook = ENGLISH_TO_SPANISH_REPO[rawBook] || rawBook;
-                displayBook = formatBookTitle(spanishBook);
+            if (enData) {
+                const paragraphs = [];
+                let currentParagraph = "";
 
-                const esUrl = `https://raw.githubusercontent.com/wldeh/bible-api/main/bibles/es-bes/books/${encodeURIComponent(spanishBook)}/chapters/${chapter}.json`;
-                console.log(`Fetching Spanish Content: ${esUrl}`);
+                enData.forEach((v, index) => {
+                    const verseNum = getVerseNumber(v);
+                    const textContent = cleanVerseText(v.text, true); // Strip '¶' for display
+                    const formattedVerse = `[${verseNum}] ${textContent}`;
 
-                try {
-                    const res = await fetch(esUrl);
-                    if (res.ok) {
-                        const json = await res.json();
-                        if (json.data && Array.isArray(json.data)) {
-                            let esVerses = deduplicateVerses(json.data);
+                    // Logic: Does this verse HAVE a marker in raw text?
+                    const shouldStart = (v.text && v.text.includes('¶')) || index === 0;
 
-                            // Filter by verse range if present
-                            if (startVerse !== undefined) {
-                                esVerses = esVerses.filter(v => {
-                                    const num = parseInt(getVerseNumber(v));
-                                    return num >= startVerse && (!endVerse || num <= endVerse);
-                                });
-                            }
-
-                            // Safety Guard: Verse Count Mismatch
-                            // If verse counts differ, paragraph alignment might be wrong. Fallback to list.
-                            if (enData && esVerses.length !== enData.length) {
-                                console.warn(`[Bible API] Verse mismatch for ${spanishBook} ${chapter} (ES: ${esVerses.length}, EN: ${enData.length}). Disabling blueprint.`);
-                                paragraphStarts.clear();
-                            }
-
-                            // Apply English Blueprint to Spanish Verses
-                            const paragraphs = [];
-                            let currentParagraph = "";
-
-                            esVerses.forEach((v, index) => {
-                                const verseNum = getVerseNumber(v);
-                                const textContent = cleanVerseText(v.text, false); // Don't strip symbols, Spanish doesn't have them
-                                const formattedVerse = `[${verseNum}] ${textContent}`;
-
-                                // Check if this verse should start a paragraph based on English Blueprint
-                                // Fallback: If no blueprint (English failed), default to first verse only
-                                const shouldStart = (paragraphStarts.size > 0 && paragraphStarts.has(verseNum)) || index === 0;
-
-                                if (shouldStart) {
-                                    if (currentParagraph) paragraphs.push(currentParagraph);
-                                    currentParagraph = formattedVerse;
-                                } else {
-                                    currentParagraph += " " + formattedVerse;
-                                }
-                            });
-                            if (currentParagraph) paragraphs.push(currentParagraph);
-
-                            text = paragraphs.join('\n\n');
-                        }
+                    if (shouldStart) {
+                        if (currentParagraph) paragraphs.push(currentParagraph);
+                        currentParagraph = formattedVerse;
                     } else {
-                        console.error(`Failed to fetch Spanish: ${res.status}`);
+                        currentParagraph += " " + formattedVerse;
                     }
-                } catch (e) {
-                    console.error("Error fetching Spanish content:", e);
-                }
+                });
+                if (currentParagraph) paragraphs.push(currentParagraph);
 
-            } else {
-                // --- ENGLISH MODE ---
-                displayBook = formatBookTitle(rawBook);
-
-                if (enData) {
-                    const paragraphs = [];
-                    let currentParagraph = "";
-
-                    enData.forEach((v, index) => {
-                        const verseNum = getVerseNumber(v);
-                        const textContent = cleanVerseText(v.text, true); // Strip '¶' for display
-                        const formattedVerse = `[${verseNum}] ${textContent}`;
-
-                        // Logic: Does this verse HAVE a marker in raw text?
-                        const shouldStart = (v.text && v.text.includes('¶')) || index === 0;
-
-                        if (shouldStart) {
-                            if (currentParagraph) paragraphs.push(currentParagraph);
-                            currentParagraph = formattedVerse;
-                        } else {
-                            currentParagraph += " " + formattedVerse;
-                        }
-                    });
-                    if (currentParagraph) paragraphs.push(currentParagraph);
-
-                    text = paragraphs.join('\n\n');
-                }
+                text = paragraphs.join('\n\n');
             }
-
-            // Header Construction
-            const isPsalmOrProverb = displayBook.toLowerCase().includes('salmos') ||
-                displayBook.toLowerCase().includes('proverbios') ||
-                rawBook === 'psalms' || rawBook === 'proverbs';
-
-            let chapterLabel = `${chapter}`;
-            if (startVerse !== undefined) {
-                chapterLabel += `:${startVerse}`;
-                if (endVerse !== undefined && endVerse !== startVerse) {
-                    chapterLabel += `-${endVerse}`;
-                }
-            }
-
-            // Note: Spanish BES uses "Salmos 1" not "Salmos Capítulo 1" usually, logic preserved
-            const header = isPsalmOrProverb
-                ? `### ${displayBook} ${chapterLabel}\n\n${text}`
-                : `### ${displayBook} ${lang === 'es' ? 'Capítulo' : 'Chapter'} ${chapterLabel}\n\n${text}`;
-
-            chaptersText.push(header);
         }
 
-        if (chaptersText.length === 0) {
-            return new Response(JSON.stringify({
-                error: 'Content not found',
-            }), { status: 404, headers: corsHeaders });
+        // Header Construction
+        const isPsalmOrProverb = displayBook.toLowerCase().includes('salmos') ||
+            displayBook.toLowerCase().includes('proverbios') ||
+            rawBook === 'psalms' || rawBook === 'proverbs';
+
+        let chapterLabel = `${chapter}`;
+        if (startVerse !== undefined) {
+            chapterLabel += `:${startVerse}`;
+            if (endVerse !== undefined && endVerse !== startVerse) {
+                chapterLabel += `-${endVerse}`;
+            }
         }
 
-        let finalText = chaptersText.join('\n\n');
-        finalText = finalText.replace(/\//g, ' ');
+        // Note: Spanish BES uses "Salmos 1" not "Salmos Capítulo 1" usually, logic preserved
+        const header = isPsalmOrProverb
+            ? `### ${displayBook} ${chapterLabel}\n\n${text}`
+            : `### ${displayBook} ${lang === 'es' ? 'Capítulo' : 'Chapter'} ${chapterLabel}\n\n${text}`;
 
-        return new Response(JSON.stringify({
-            citation: citation,
-            text: finalText,
-            source: sourceInfo,
-            version: versionInfo
-        }), {
-            status: 200,
-            headers: {
-                ...corsHeaders,
-                'Content-Type': 'application/json',
-                'Cache-Control': 'public, max-age=0, s-maxage=86400, must-revalidate'
-            }
-        });
-
-    } catch (error) {
-        console.error('Bible Proxy Error:', error);
-        return new Response(JSON.stringify({
-            error: 'Internal server error',
-            message: error.message
-        }), {
-            status: 500,
-            headers: { ...corsHeaders, 'Content-Type': 'application/json' }
-        });
+        chaptersText.push(header);
     }
-}
+
+    const finalText = chaptersText.join('\n\n').replace(/\//g, ' ');
+
+    return sendJson(200, {
+        citation: citation,
+        text: finalText,
+        source: sourceInfo,
+        version: versionInfo
+    }, { cache: chaptersText.length > 0 && !finalText.includes(NOT_THERE) });
+});
 
 // --- HELPER FUNCTIONS ---
 

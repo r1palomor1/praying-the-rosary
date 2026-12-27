@@ -5,7 +5,7 @@ import type { Language } from '../types';
 import { getDailyReadingChunks } from '../utils/bibleParser';
 import { hasWords } from '../utils/bibleReadings';
 import { READINGS_CHANGED_EVENT, markReadingsRead, type LoadedDay } from '../utils/dailyReadingsHistory';
-import { fetchJson } from '../utils/fetchJson';
+import { apiGet } from '../services/apiClient';
 import { getLiturgicalColorHex } from '../utils/liturgicalCalendar';
 import { useLiturgicalDay } from './useLiturgicalDay';
 import { useTextOnDemand } from './useTextOnDemand';
@@ -86,12 +86,12 @@ const TIME_LIMIT_MS = 20_000;
 const isAllThere = (readings: Reading[]) => readings.every(({ text }) => hasWords(text));
 
 /** `date` is YYYY-MM-DD. Fails when there are no readings. */
-async function loadReadingsOfDay(api: string, date: string, language: Language): Promise<ReadingsOfDay> {
+async function loadReadingsOfDay(date: string, language: Language): Promise<ReadingsOfDay> {
     const [year, month, day] = date.split('-');
-    const { title = '', readings } = await fetchJson<{ title?: string; readings?: Reading[] }>(`${api}/readings?date=${month}${day}${year.slice(-2)}&lang=${language}`, TIME_LIMIT_MS);
+    const { title = '', readings } = await apiGet<{ title?: string; readings?: Reading[] }>('readings', { date: `${month}${day}${year.slice(-2)}`, lang: language }, { limitMs: TIME_LIMIT_MS });
     if (!readings?.some(({ text }) => hasWords(text))) throw new Error('There are no readings for this day');
     try {
-        const { reflection } = await fetchJson<{ reflection: DailyReflection | null }>(`${api}/vatican-reflection?date=${date}&lang=${language}`, TIME_LIMIT_MS);
+        const { reflection } = await apiGet<{ reflection: DailyReflection | null }>('vatican-reflection', { date, lang: language }, { limitMs: TIME_LIMIT_MS });
         return { title, readings, reflection: reflection ?? null, isReflectionMissing: false };
     } catch (error) {
         console.warn('The reflection could not be loaded:', error);
@@ -148,8 +148,6 @@ export function useDailyReadingsPlayback(
     const isPlayingRef = useRef(false);
     const playbackIdRef = useRef(0);
 
-    const API_BASE = import.meta.env.DEV ? 'https://praying-the-rosary.vercel.app' : '';
-
     const blessingText = language === 'es'
         ? 'La lectura se ha completado. Que Dios te bendiga por tu fiel devoción.'
         : 'The reading is now complete. May God bless you for your faithful devotion.';
@@ -180,7 +178,7 @@ export function useDailyReadingsPlayback(
     const isStarted = completedIds.length > 0 || Object.keys(localStorage).some((key) => key.startsWith(`dailyReadings_chunk_progress_${dateString}_`));
     const { text, isLoading, getText, stopLoading } = useTextOnDemand(
         `readings|${dateString}|${language}`,
-        () => loadReadingsOfDay(`${API_BASE}/api`, dateString, language),
+        () => loadReadingsOfDay(dateString, language),
         (loaded) => !loaded.isReflectionMissing && isAllThere(loaded.readings),
         isStarted,
     );

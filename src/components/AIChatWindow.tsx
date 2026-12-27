@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Send, AlertCircle, ChevronDown, ChevronUp, Play, Square, Bookmark, BookmarkCheck, Trash2, Star } from 'lucide-react';
 import { useAI } from '../context/AIContext';
+import { apiPost } from '../services/apiClient';
 import { requestAudio, stopAudioOf } from '../audio/audioOwner';
 import { sanitizeAIResponseForSpeech } from '../utils/textSanitizer';
 import { scrollToEnd } from '../utils/scrolling';
@@ -99,26 +100,18 @@ export function AIChatWindow({ contextStr, topicName, source = 'Daily Readings',
       const needsTranslation = fresh.filter(r => (r.lang || 'en') !== language && !r.response_translated);
       if (needsTranslation.length === 0) return;
 
-      const API_BASE = '';
       setTranslating(true);
 
       (async () => {
         for (const item of needsTranslation) {
           try {
-            const res = await fetch(`${API_BASE}/api/translate`, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ texts: [item.topic, item.question, item.response], from: item.lang || 'en', to: language }),
-            });
-            if (res.ok) {
-              const { translated } = await res.json();
-              if (translated && translated.length === 3) {
-                updateReflectionTranslation(item.id, {
-                  topic_translated: translated[0],
-                  question_translated: translated[1],
-                  response_translated: translated[2],
-                });
-              }
+            const { translated } = await apiPost<{ translated?: string[] }>('translate', { texts: [item.topic, item.question, item.response], from: item.lang || 'en', to: language });
+            if (translated && translated.length === 3) {
+              updateReflectionTranslation(item.id, {
+                topic_translated: translated[0],
+                question_translated: translated[1],
+                response_translated: translated[2],
+              });
             }
           } catch (e) {
             console.warn('[AIChatWindow] Translation failed for item', item.id, e);
@@ -329,11 +322,7 @@ export function AIChatWindow({ contextStr, topicName, source = 'Daily Readings',
 
       // Instantly trigger background translation to the other language so it's ready when they switch
       const otherLang = language === 'es' ? 'en' : 'es';
-      fetch(`/api/translate`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ texts: [saved.topic, saved.question, saved.response], from: language, to: otherLang })
-      }).then(res => res.json()).then(data => {
+      apiPost<{ translated?: string[] }>('translate', { texts: [saved.topic, saved.question, saved.response], from: language, to: otherLang }).then(data => {
         if (data?.translated?.length === 3) {
           updateReflectionTranslation(saved.id, {
             topic_translated: data.translated[0],

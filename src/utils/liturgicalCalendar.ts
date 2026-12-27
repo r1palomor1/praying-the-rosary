@@ -1,8 +1,8 @@
+import { apiGet } from '../services/apiClient';
 import type { Language } from '../types';
 import { LITURGICAL_DAY_KEY } from '../data-safety/keyRegistry';
 import { readJson, writeJson } from '../data-safety/safeStorage';
 import { localISODate } from './dates';
-import { fetchJson } from './fetchJson';
 
 
 // Interface matching our API response
@@ -55,9 +55,6 @@ export const getSeasonName = (season: string, language: string = 'en'): string =
         .map(word => word.charAt(0).toUpperCase() + word.slice(1))
         .join(' ');
 };
-
-const API_BASE = import.meta.env.DEV ? 'https://praying-the-rosary.vercel.app' : '';
-const API_URL = `${API_BASE}/api/liturgy`;
 
 // Calculate Easter Sunday using Meeus/Jones/Butcher algorithm
 function calculateEaster(year: number): Date {
@@ -140,7 +137,7 @@ export function requestLiturgicalDay(date: string, language: Language): Promise<
     const known = requests.get(asked);
     if (known) return known;
 
-    const request = fetchJson<unknown>(`${API_URL}?${new URLSearchParams({ date, locale: language })}`, TIME_LIMIT_MS).then((day) => {
+    const request = apiGet<unknown>('liturgy', { date, locale: language }, { limitMs: TIME_LIMIT_MS }).then((day) => {
         if (!isLiturgicalDay(day)) throw new Error('The answer is not a liturgical day');
         if (date === localISODate()) writeJson(LITURGICAL_DAY_KEY, { asked, day } satisfies SavedDay);
         return day;

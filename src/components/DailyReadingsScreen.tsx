@@ -24,6 +24,7 @@ import { getDailyReadingChunks, chunkBibleText } from '../utils/bibleParser';
 import { hasWords } from '../utils/bibleReadings';
 import { READINGS_CHANGED_EVENT, markReadingsRead, type LoadedDay } from '../utils/dailyReadingsHistory';
 import { SettingsModalV2 as SettingsModal } from './settings/SettingsModalV2';
+import { apiGet } from '../services/apiClient';
 import { fetchLiturgicalDay, getLiturgicalColorHex } from '../utils/liturgicalCalendar';
 import { formatCitation } from '../utils/textSanitizer';
 import { useAI } from '../context/AIContext';
@@ -53,6 +54,16 @@ interface DailyReflection {
     date: string;
 }
 
+/** As long as quick play waits. */
+const TIME_LIMIT_MS = 20_000;
+
+/** Null when it could not be loaded, so that one source that fails does not take the other one with it. */
+const load = <T,>(route: string, query: Record<string, string>): Promise<T | null> =>
+    apiGet<T>(route, query, { limitMs: TIME_LIMIT_MS }).catch((error) => {
+        console.warn('[Readings]', error);
+        return null;
+    });
+
 /** What is read here goes on when the screen is left. When something else begins to speak, it stops. */
 const speaker = speakerFor('readings', killDailyReadingsPlayback);
 
@@ -65,7 +76,6 @@ export default function DailyReadingsScreen({ onBack }: { onBack: () => void }) 
     const [vaticanData, setVaticanData] = useState<{ readings: Reading[], reflection: DailyReflection | null } | null>(null);
     const [reflection, setReflection] = useState<DailyReflection | null>(null);
     const [loading, setLoading] = useState(true);
-    const [hasFailed, setHasFailed] = useState(false);
     const [isAskingToMark, setIsAskingToMark] = useState(false);
     const [isPlaying, setIsPlaying] = useState(() => getDailyReadingsPlaying());
     const [currentlyPlayingId, setCurrentlyPlayingId] = useState<string | null>(() => getDailyReadingsPlaying() ? (getDailyReadingsActiveId() || 'all') : null);
@@ -198,8 +208,6 @@ export default function DailyReadingsScreen({ onBack }: { onBack: () => void }) 
         return [];
     });
 
-    const API_BASE = import.meta.env.DEV ? 'https://praying-the-rosary.vercel.app' : '';
-
     // Helper for date-keyed localStorage
     const getDateKey = (date: Date) =>
         `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
@@ -288,7 +296,6 @@ export default function DailyReadingsScreen({ onBack }: { onBack: () => void }) 
         }
 
         setLoading(true);
-        setHasFailed(false);
 
         try {
             const liturgy = await fetchLiturgicalDay(date, language);
@@ -296,36 +303,13 @@ export default function DailyReadingsScreen({ onBack }: { onBack: () => void }) 
             setLiturgicalColor(color);
             setLiturgicalData(liturgy);
 
-            const dateStr = formatDateParam(date);
-            const usccbResponse = await fetch(`${API_BASE}/api/readings?date=${dateStr}&lang=${language}`);
+            const usccbData = await load<DailyReadingsData>('readings', { date: formatDateParam(date), lang: language });
+            setData(usccbData);
+            if (usccbData) setLoadedDate(getDateKey(date));
 
-            if (usccbResponse.ok) {
-                const usccbData = await usccbResponse.json();
-                setData(usccbData);
-                setLoadedDate(getDateKey(date));
-            } else {
-                setData(null);
-            }
-
-            const year = date.getFullYear();
-            const month = String(date.getMonth() + 1).padStart(2, '0');
-            const day = String(date.getDate()).padStart(2, '0');
-            const vaticanDate = `${year}-${month}-${day}`;
-
-            const vaticanResponse = await fetch(`${API_BASE}/api/vatican-reflection?date=${vaticanDate}&lang=${language}`);
-
-            if (vaticanResponse.ok) {
-                const vatican = await vaticanResponse.json();
-                setVaticanData(vatican);
-                setReflection(vatican.reflection);
-            } else {
-                setVaticanData(null);
-                setReflection(null);
-            }
-
-        } catch (err) {
-            console.error('[Readings] Error:', err);
-            setHasFailed(true);
+            const vatican = await load<{ readings: Reading[], reflection: DailyReflection | null }>('vatican-reflection', { date: getDateKey(date), lang: language });
+            setVaticanData(vatican);
+            setReflection(vatican?.reflection ?? null);
         } finally {
             setLoading(false);
         }
@@ -879,7 +863,7 @@ export default function DailyReadingsScreen({ onBack }: { onBack: () => void }) 
         ...(readingsToRender ?? []).flatMap(({ text }, i) => (hasWords(text) ? [`usccb-${i}`] : [])),
         ...(reflection ? ['reflection'] : []),
     ];
-    const hasReadingsToPlay = !loading && !hasFailed && getPlayableIds().some((id) => id !== 'reflection');
+    const hasReadingsToPlay = !loading && getPlayableIds().some((id) => id !== 'reflection');
     const missingReadings = language === 'es'
         ? 'Las lecturas no se pudieron cargar. Revisa tu conexión, o léelas en tu propia Biblia.'
         : 'The readings could not be loaded. Check your connection, or read them in your own Bible.';
@@ -1032,11 +1016,11 @@ export default function DailyReadingsScreen({ onBack }: { onBack: () => void }) 
                         </div>
                     )}
 
-                    {!loading && (hasFailed || !readingsToRender?.length) && (
+                    {!loading && !readingsToRender?.length && (
                         <MissingText message={missingReadings} onRetry={() => fetchReadings(currentDate)} />
                     )}
 
-                    {!loading && !hasFailed && readingsToRender && readingsToRender.map((reading, index) => {
+                    {!loading && readingsToRender && readingsToRender.map((reading, index) => {
                         const readingId = `usccb-${index}`;
                         const isActive = activeChapterId === readingId;
                         const isExpanded = expandedSections[readingId];
@@ -1141,7 +1125,7 @@ export default function DailyReadingsScreen({ onBack }: { onBack: () => void }) 
                     })}
 
                     {/* Reflection Appended to the end */}
-                    {!loading && !hasFailed && reflection && (
+                    {!loading && reflection && (
                         <section className="reading-section-sacred fade-in">
                             <div className="section-header-sacred">
                                 <h2 className="section-title-sacred">{reflection.title}</h2>
@@ -1225,7 +1209,7 @@ export default function DailyReadingsScreen({ onBack }: { onBack: () => void }) 
                     )}
 
                     {/* Mark All Complete Button */}
-                    {!loading && !hasFailed && readingsToRender && readingsToRender.length > 0 && (() => {
+                    {!loading && readingsToRender && readingsToRender.length > 0 && (() => {
                         const allIds = [
                             ...readingsToRender.map((_, i) => `usccb-${i}`),
                             ...(reflection ? ['reflection'] : [])
@@ -1251,7 +1235,7 @@ export default function DailyReadingsScreen({ onBack }: { onBack: () => void }) 
                     })()}
 
                     {/* Footer Source and Settings */}
-                    {!loading && !hasFailed && readingsToRender && readingsToRender.length > 0 && (
+                    {!loading && readingsToRender && readingsToRender.length > 0 && (
                         <>
                             <div className="flourish-container">
                                 <div className="flourish-line" style={{ backgroundColor: liturgicalColor }}></div>

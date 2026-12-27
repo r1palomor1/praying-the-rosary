@@ -1,4 +1,5 @@
 import { HfInference } from '@huggingface/inference';
+import { fail, nodeRoute, RequestError, sendJson } from './_lib/http.js';
 
 // Helsinki-NLP translation models — free, no generative tokens consumed
 // Extremely reliable on HuggingFace free inference tier!
@@ -7,26 +8,22 @@ const MODELS = {
     'es-en': 'Helsinki-NLP/opus-mt-es-en',
 };
 
-export default async function handler(req, res) {
-    if (req.method !== 'POST') {
-        return res.status(405).json({ error: 'Method not allowed' });
-    }
-
+export default nodeRoute({ method: 'POST', failure: 'translation_unavailable' }, async (req) => {
     const apiKey = (process.env.HUGGINGFACE_API_KEY || process.env.HUGGING_FACE_API_KEY)?.trim();
     if (!apiKey || !apiKey.startsWith('hf_')) {
-        return res.status(500).json({ error: 'Translation service not configured.' });
+        return fail(503, 'ai_not_configured');
     }
 
     const { text, texts, from, to } = req.body || {};
     const inputsToTranslate = texts || (text ? [text] : []);
     if (inputsToTranslate.length === 0 || !from || !to) {
-        return res.status(400).json({ error: 'Missing required fields: text(s), from, to' });
+        throw new RequestError();
     }
 
     const modelKey = `${from}-${to}`;
     const model = MODELS[modelKey];
     if (!model) {
-        return res.status(400).json({ error: `Unsupported translation pair: ${modelKey}` });
+        throw new RequestError();
     }
 
     try {
@@ -58,13 +55,13 @@ export default async function handler(req, res) {
         }
 
         if (texts) {
-            return res.status(200).json({ translated: translatedOutputs });
+            return sendJson(200, { translated: translatedOutputs });
         } else {
-            return res.status(200).json({ translated: translatedOutputs[0] });
+            return sendJson(200, { translated: translatedOutputs[0] });
         }
 
     } catch (err) {
         console.error('[translate.js] Helsinki-NLP error:', err?.message || err);
-        return res.status(500).json({ error: 'Translation failed. Please try again.' });
+        return fail(502, 'translation_unavailable');
     }
-}
+});

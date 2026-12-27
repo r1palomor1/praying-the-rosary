@@ -6,7 +6,11 @@ import { defineConfig } from 'vitest/config'
 const timeZones = ['America/Chicago', 'Europe/Madrid', 'Asia/Tokyo']
 
 export default defineConfig({
-    resolve: { alias: { 'virtual:pwa-register/react': fileURLToPath(new URL('./src/test/pwaRegister.ts', import.meta.url)) } },
+    resolve: { alias: {
+        'virtual:pwa-register/react': fileURLToPath(new URL('./src/test/pwaRegister.ts', import.meta.url)),
+        // The calendar route takes one language from inside the package. Vercel allows that; here it needs the whole path.
+        '@romcal/calendar.general-roman/esm': fileURLToPath(new URL('./node_modules/@romcal/calendar.general-roman/esm', import.meta.url)),
+    } },
   test: {
     // Forks, not threads: a worker thread cannot change its own time zone.
     pool: 'forks',
@@ -15,7 +19,7 @@ export default defineConfig({
       test: {
         name: TZ,
         environment: 'jsdom',
-        include: ['src/**/*.test.{ts,tsx}'],
+        include: ['src/**/*.test.{ts,tsx}', 'api/**/*.test.js'],
         setupFiles: ['./src/test/setup.ts'],
         env: { TZ },
       },
