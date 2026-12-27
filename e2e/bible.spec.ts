@@ -242,3 +242,61 @@ test.describe('T4.2.3: days that were wrong before open the right text', () => {
         }
     }
 });
+
+/** Asked for by the owner on December 27, 2026. */
+for (const language of ['en', 'es'] as const) {
+    test.describe(`what is said and shown of a day, ${language}`, () => {
+        /** Day 322 is Acts 1, Romans 1 and Proverbs 26:24-26: each reading is one chapter, or a part of one. */
+        const NAMES = language === 'es' ? ['Hechos, 1', 'Romanos, 1', 'Proverbios, 26, versículos 24 al 26'] : ['Acts, 1', 'Romans, 1', 'Proverbs, 26, verses 24 to 26'];
+        const PLAYS: [name: string, address: string, play: (page: Page) => Promise<unknown>, names: string[]][] = [
+            ['Play All', '/#/bible-in-year', (page) => button(page, language === 'es' ? 'Reproducir todo' : 'Play All').click(), NAMES],
+            ['one section', '/#/bible-in-year', (page) => button(page, language === 'es' ? 'Reproducir la sección' : 'Play Section').nth(1).click(), [NAMES[1]]],
+            ['quick play on Home', '/', (page) => button(page, language === 'es' ? 'Escuchar la lectura de la Biblia' : 'Play Bible Reading').click(), NAMES],
+        ];
+        for (const [name, address, play, names] of PLAYS) {
+            test(`${name}: the book and the chapter are said before each text`, async ({ page, context }) => {
+                await startBible(context, 321, upTo(321), language);
+                await page.goto(address);
+                const voice = await takeOverSpeech(page);
+                // The pause between two readings is a phrase without words. It ends by itself.
+                await page.evaluate(() => {
+                    const speak = window.speechSynthesis.speak;
+                    window.speechSynthesis.speak = (utterance) => {
+                        if (utterance.text.replace(/\u200B/g, '').trim()) speak(utterance);
+                        else setTimeout(() => utterance.onend?.(new Event('end') as SpeechSynthesisEvent), 1);
+                    };
+                });
+                await play(page);
+                const said: string[] = [];
+                for (let part = 0; part < 30 && said.filter((words) => words.includes('Invented')).length < names.length; part++) {
+                    await expect.poll(() => voice.now()).toBeTruthy();
+                    said.push((await voice.now())!);
+                    await voice.finish();
+                }
+                expect(said.flatMap((words, index) => (words.includes('Invented') ? [said[index - 1]] : []))).toEqual(names);
+            });
+        }
+
+        test('the date at the top belongs to the day that is shown', async ({ page, context }) => {
+            await startBible(context, 327, upTo(327), language);
+            await page.goto('/#/bible-in-year');
+            const top = page.locator('.date-text');
+            await expect(top).toHaveText(language === 'es' ? '23 de diciembre • Día 328' : 'December 23 • Day 328');
+            const choose = async (date: string, back = 0) => {
+                await button(page, language === 'es' ? 'Ver progreso' : 'View Progress').click();
+                for (let month = 0; month < back; month++) await page.getByRole('dialog').getByRole('button', { name: language === 'es' ? 'Mes anterior' : 'Previous month' }).click();
+                await page.getByRole('dialog').getByText(date, { exact: true }).click();
+            };
+            await choose('21');
+            await expect(top).toHaveText(language === 'es' ? '21 de diciembre • Día 326' : 'December 21 • Day 326');
+            await choose('30', 1);
+            await expect(top).toHaveText(language === 'es' ? '30 de noviembre • Día 305' : 'November 30 • Day 305');
+        });
+
+        test('without a start date, the date at the top is today', async ({ page, context }) => {
+            await startWithData(context, { rosary_settings: JSON.stringify({ language }) });
+            await page.goto('/#/bible-in-year');
+            await expect(page.locator('.date-text')).toHaveText(language === 'es' ? '23 de diciembre • Día 1' : 'December 23 • Day 1');
+        });
+    });
+}

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { BIBLE_BOOKS } from './bibleBooks';
-import { forVoice, getChapterChunks, getDailyReadingChunks, placeIn } from './bibleParser';
+import { chapterNameForVoice, forVoice, getChapterChunks, getDailyReadingChunks, placeIn } from './bibleParser';
 import { paragraphsOf, plainText, type BibleBookText } from './biblePassage';
 
 describe('the response of a psalm', () => {
@@ -13,6 +13,13 @@ describe('the response of a psalm', () => {
     it('words in brackets are said', () => {
         expect(getDailyReadingChunks('R. (or) Alleluia.', 'en')).toEqual(['Response. (or) Alleluia.']);
     });
+});
+
+describe('the name of a chapter for the voice', () => {
+    it.each([
+        ['Acts 1', 'en', 'Acts, 1'], ['1 Corinthians Chapter 13', 'en', '1 Corinthians, 13'], ['Proverbs 26:24-26', 'en', 'Proverbs, 26, verses 24 to 26'], ['Proverbs 3:5', 'en', 'Proverbs, 3, verse 5'],
+        ['Josué Capítulo 1', 'es', 'Josué, 1'], ['Proverbios 26:24-26', 'es', 'Proverbios, 26, versículos 24 al 26'], ['Salmo 3:5', 'es', 'Salmo, 3, versículo 5'],
+    ])('%s (%s) is said as "%s"', (title, language, said) => expect(chapterNameForVoice(title, language)).toBe(said));
 });
 
 describe('a chapter of the Bible in parts for the voice', () => {

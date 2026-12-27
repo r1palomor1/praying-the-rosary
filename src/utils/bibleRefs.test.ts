@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { chapterNameForVoice } from './bibleParser';
 import { describe, expect, it } from 'vitest';
 import biblePlan from '../data/bibleInYearPlan.json';
 import { BIBLE_BOOKS, bibleBookNames, bookNamed } from './bibleBooks';
@@ -65,6 +66,7 @@ describe('a citation', () => {
             }
             const titles = refs.map((ref) => titleOf(ref, language));
             expect(new Set(titles).size).toBe(titles.length);
+            for (const title of titles) expect(chapterNameForVoice(title, language), title).toMatch(/^(\d )?[\p{L} ]+, \d+(, (verse|versículo) \d+|, verses \d+ to \d+|, versículos \d+ al \d+)?$/u);
         }
     });
 });

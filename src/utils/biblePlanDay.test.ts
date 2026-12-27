@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import biblePlan from '../data/bibleInYearPlan.json';
-import { PLAN_DAYS, getPlanDay, isYearRead } from './biblePlanDay';
+import { PLAN_DAYS, dateOfPlanDay, getPlanDay, isYearRead } from './biblePlanDay';
 import { addDays } from './dates';
 
 const TODAY = '2026-12-26';
@@ -58,6 +58,21 @@ describe('the day of the Bible plan', () => {
                 expect(day).toBeLessThanOrEqual(PLAN_DAYS);
             }
         }
+    });
+});
+
+describe('the date of a day', () => {
+    it('is counted from the start, also over the end of a year and a leap day', () => {
+        expect([1, 328, 330, 365].map((day) => dateOfPlanDay('2026-02-01', day, TODAY))).toEqual(['2026-02-01', '2026-12-25', '2026-12-27', '2027-01-31']);
+        expect(dateOfPlanDay('2028-02-28', 2, TODAY)).toBe('2028-02-29');
+    });
+
+    it('fits the day that the calendar asks for', () => {
+        for (let daysAgo = 0; daysAgo < PLAN_DAYS; daysAgo++) expect(dateOfPlanDay(addDays(TODAY, -daysAgo), daysAgo + 1, TODAY)).toBe(TODAY);
+    });
+
+    it('without a start, or with one that cannot be read, it is today', () => {
+        for (const start of [null, '', 'yesterday']) expect(dateOfPlanDay(start, 1, TODAY)).toBe(TODAY);
     });
 });
 

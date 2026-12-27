@@ -17,8 +17,10 @@ import { speakerFor } from '../audio/audioOwner';
 import { useBibleProgress } from '../hooks/useBibleProgress';
 import { killBiblePlayback, getBiblePlaying, getBiblePlayingId, getBibleActiveChapterId, getBibleActiveChapterTitle, getBibleActiveChunkIndex } from '../hooks/useBiblePlayback';
 import biblePlan from '../data/bibleInYearPlan.json';
-import { chunksOfParagraph, forVoice, getChapterChunks, placeIn, type Chapter } from '../utils/bibleParser';
+import { chapterNameForVoice, chunksOfParagraph, forVoice, getChapterChunks, placeIn, type Chapter } from '../utils/bibleParser';
 import { chaptersOf, isWhole, loadBibleDay, loadBibleReading, nameOfReading, partsOf, progressOfDay, type BibleDay, type BibleReading } from '../utils/bibleReadings';
+import { dateOfPlanDay } from '../utils/biblePlanDay';
+import { localISODate, parseLocalDate } from '../utils/dates';
 import { BibleProgressModal } from './BibleProgressModal';
 import { SettingsModalV2 as SettingsModal } from './settings/SettingsModalV2';
 import { useAI } from '../context/AIContext';
@@ -335,7 +337,7 @@ export default function BibleInYearScreen({ onBack, keepsReading = false }: Prop
 
     const lastPartHeard = ({ title, text }: Chapter) => placeIn(text, getChapterChunkProgress(currentDay, title));
 
-    const buildSegmentsForChapters = (readingTitle: string, readingCitation: string, chapters: Chapter[]) => {
+    const buildSegmentsForChapters = (readingTitle: string, chapters: Chapter[]) => {
         const segments: any[] = [];
 
         const firstChapter = chapters[0];
@@ -353,31 +355,18 @@ export default function BibleInYearScreen({ onBack, keepsReading = false }: Prop
             const savedProgress = lastPartHeard(chapter);
             const isResumingThisChapter = savedProgress >= 0;
 
-            // Chapter Title
-            if (chapter.title !== readingTitle && chapter.title !== readingCitation) {
-                if (!isResumingThisChapter) {
-                    let pgTitle = chapter.title.replace(/(Chapter|Capítulo)\s*/gi, '').trim();
-                    pgTitle = pgTitle.replace(/([a-zA-Z])\s+(\d)/, '$1, $2');
-
-                    if (language === 'en') {
-                        pgTitle = pgTitle.replace(/:(\d+)-(\d+)/, ', verses $1 to $2');
-                        pgTitle = pgTitle.replace(/:(\d+)/, ', verse $1');
-                    } else {
-                        pgTitle = pgTitle.replace(/:(\d+)-(\d+)/, ', versículos $1 al $2');
-                        pgTitle = pgTitle.replace(/:(\d+)/, ', versículo $1');
+            // The book and the chapter, also when they are the whole reading
+            if (!isResumingThisChapter) {
+                segments.push({
+                    text: chapterNameForVoice(chapter.title, language),
+                    gender: 'female' as const,
+                    postPause: 400,
+                    onStart: () => {
+                        setActiveChapterId(chapter.title);
+                        window.dispatchEvent(new CustomEvent('bible:chapterActive', { detail: { id: chapter.title } }));
+                        window.dispatchEvent(new CustomEvent('bible:chunkActive', { detail: { chapterTitle: null, chunkIndex: null } }));
                     }
-
-                    segments.push({
-                        text: pgTitle,
-                        gender: 'female' as const,
-                        postPause: 400,
-                        onStart: () => {
-                            setActiveChapterId(chapter.title);
-                            window.dispatchEvent(new CustomEvent('bible:chapterActive', { detail: { id: chapter.title } }));
-                            window.dispatchEvent(new CustomEvent('bible:chunkActive', { detail: { chapterTitle: null, chunkIndex: null } }));
-                        }
-                    });
-                }
+                });
             }
 
             // Body
@@ -486,7 +475,7 @@ export default function BibleInYearScreen({ onBack, keepsReading = false }: Prop
             const chapters = chaptersOf(r);
             const chaptersToPlay = allDayCompleted ? chapters : chapters.filter(c => !isChapterComplete(currentDay, c.title));
             if (chaptersToPlay.length > 0) {
-                segments.push(...buildSegmentsForChapters(r.title, r.citation, chaptersToPlay));
+                segments.push(...buildSegmentsForChapters(r.title, chaptersToPlay));
                 segments.push({ text: ' ', gender: 'female' as const, postPause: 1000 });
             }
         });
@@ -538,7 +527,7 @@ export default function BibleInYearScreen({ onBack, keepsReading = false }: Prop
 
         if (chaptersToPlay.length === 0) return;
 
-        const segments = buildSegmentsForChapters(reading.title, reading.citation, chaptersToPlay);
+        const segments = buildSegmentsForChapters(reading.title, chaptersToPlay);
 
         if (checkWillCompleteDay(chaptersToPlay)) {
             segments.push({ text: ' ', gender: 'female' as const, postPause: 800 });
@@ -573,7 +562,7 @@ export default function BibleInYearScreen({ onBack, keepsReading = false }: Prop
         }
 
         // Always play just this chapter, explicit override
-        const segments = buildSegmentsForChapters(reading.title, reading.citation, [chapter]);
+        const segments = buildSegmentsForChapters(reading.title, [chapter]);
 
         if (checkWillCompleteDay([chapter])) {
             segments.push({ text: ' ', gender: 'female' as const, postPause: 800 });
@@ -696,11 +685,7 @@ export default function BibleInYearScreen({ onBack, keepsReading = false }: Prop
 
                     <div className="date-row">
                         <span className="date-text">
-                            {/* Dynamic Date based on current Day? Or Today? Wireframe says "January 15". */}
-                            {/* We should probably show the DATE associated with the PLAN day if possible, or just Today. */}
-                            {/* Implementation Plan says: [Date] < Day X of 365 >. */}
-                            {/* I will use the current date for now as per wireframe text "January 15 • Day 15" */}
-                            {new Date().toLocaleDateString(language === 'es' ? 'es-ES' : 'en-US', { month: 'long', day: 'numeric' })}
+                            {parseLocalDate(dateOfPlanDay(bibleStartDate, currentDay, localISODate())).toLocaleDateString(language === 'es' ? 'es-ES' : 'en-US', { month: 'long', day: 'numeric' })}
                             {' • '}
                             {t.day} {currentDay}
                         </span>

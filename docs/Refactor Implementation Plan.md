@@ -1814,7 +1814,7 @@ Tick a task only when its "Done when" is met. Tick a phase only when its exit ch
 - [ ] **O-3** Free Groq account and key (before Phase 5.1)
 - [ ] **O-4** Add the keys in Vercel (before Phase 5.1)
 - [x] **O-5** Choose the prayer voices (English and Spanish) (before Task T2.2.2)
-- [ ] **O-6** Approve the Bible editions (before Task T4.2.1)
+- [x] **O-6** Approve the Bible editions (before Task T4.2.1)
 - [ ] **O-7** Approve the daily source check (before Task T4.1.5)
 - [ ] **O-8** Create and store the Android signing key (before Task T7.4.5)
 
@@ -1942,11 +1942,11 @@ Tick a task only when its "Done when" is met. Tick a phase only when its exit ch
 
 ### Phase 4.2 — The Bible, inside the app
 
-- [ ] **T4.2.1** Choose the editions · Change
-- [ ] **T4.2.2** Import script and data files · Enhance
-- [ ] **T4.2.3** Understand every citation in the plan · Fix
-- [ ] **T4.2.4** Bible service with offline reading · Enhance
-- [ ] **T4.2.5** Keep the old route working · Fix
+- [x] **T4.2.1** Choose the editions · Change
+- [x] **T4.2.2** Import script and data files · Enhance
+- [x] **T4.2.3** Understand every citation in the plan · Fix
+- [x] **T4.2.4** Bible service with offline reading · Enhance
+- [x] **T4.2.5** Keep the old route working · Fix
 - [ ] **Phase 4.2 exit check passed and confirmed by the owner**
 
 ### Phase 4.3 — Daily Readings that repair themselves

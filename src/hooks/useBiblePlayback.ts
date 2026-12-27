@@ -2,7 +2,7 @@ import { useState, useRef, useCallback, useEffect, useMemo } from 'react';
 import { useApp } from '../context/AppContext';
 import { useBibleProgress } from './useBibleProgress';
 import biblePlan from '../data/bibleInYearPlan.json';
-import { forVoice, getChapterChunks, placeIn, type Chapter } from '../utils/bibleParser';
+import { chapterNameForVoice, forVoice, getChapterChunks, placeIn, type Chapter } from '../utils/bibleParser';
 import { chaptersOf, isWhole, loadBibleDay, progressOfDay, type BibleDay, type BibleReading } from '../utils/bibleReadings';
 import { localISODate } from '../utils/dates';
 import { getLiturgicalColorHex } from '../utils/liturgicalCalendar';
@@ -246,28 +246,13 @@ export function useBiblePlayback(
                 const savedProgress = lastPartHeard(chapter);
                 const isResumingThisChapter = savedProgress >= 0;
 
-                // Chapter title (if different from reading title)
-                if (chapter.title !== reading.title && chapter.title !== reading.citation) {
-                    if (!isResumingThisChapter) {
-                        let chTitle = chapter.title.replace(/(Chapter|Capítulo)\s*/gi, '').trim();
-                        chTitle = chTitle.replace(/([a-zA-Z])\s+(\d)/, '$1, $2');
-
-                        if (language === 'en') {
-                            chTitle = chTitle.replace(/:(\d+)-(\d+)/, ', verses $1 to $2');
-                            chTitle = chTitle.replace(/:(\d+)/, ', verse $1');
-                        } else {
-                            chTitle = chTitle.replace(/:(\d+)-(\d+)/, ', versículos $1 al $2');
-                            chTitle = chTitle.replace(/:(\d+)/, ', versículo $1');
-                        }
-
-                        segments.push({
-                            text: chTitle,
-                            pause: 400,
-                            chapterTitle: chapter.title,
-                            subtitle: `${reading.title} • ${chapter.title}`
-                        });
-                    }
-                }
+                // The book and the chapter, also when they are the whole reading
+                if (!isResumingThisChapter) segments.push({
+                    text: chapterNameForVoice(chapter.title, language),
+                    pause: 400,
+                    chapterTitle: chapter.title,
+                    subtitle: `${reading.title} • ${chapter.title}`
+                });
 
                 // Chapter text
                 const chunks = getChapterChunks(chapter.text);

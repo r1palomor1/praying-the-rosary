@@ -36,6 +36,15 @@ export const chunksOfParagraph = (paragraph: string): string[] => chunkBibleText
 /** Square brackets stand around the additions to Esther. The voice leaves them out. */
 export const forVoice = (chunk: string): string => chunk.replace(/[[\]]/g, '');
 
+/** What the voice says before a chapter: "Acts, 1", "Proverbs, 26, verses 24 to 26". */
+export const chapterNameForVoice = (title: string, language: string): string => {
+    const [verses, to, verse] = language === 'es' ? ['versículos', 'al', 'versículo'] : ['verses', 'to', 'verse'];
+    return title.replace(/(Chapter|Capítulo)\s*/gi, '').trim()
+        .replace(/(\p{L})\s+(\d)/u, '$1, $2')
+        .replace(/:(\d+)-(\d+)/, `, ${verses} $1 ${to} $2`)
+        .replace(/:(\d+)/, `, ${verse} $1`);
+};
+
 export const getChapterChunks = (text: string): string[] => {
     const paragraphs = text.split('\n').filter(p => p.trim() !== '');
     const chunks: string[] = [];
