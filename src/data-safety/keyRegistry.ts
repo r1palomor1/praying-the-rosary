@@ -119,11 +119,13 @@ export const KEY_REGISTRY: readonly KeyEntry[] = [
     { key: 'bible_start_date', group: 'bible', kind: 'text', includeInBackup: true, merge: 'bible-journey', label: { en: 'Bible start date', es: 'Fecha de inicio de la Biblia' } },
     { key: 'bible_completed_days', group: 'bible', kind: 'json', includeInBackup: true, merge: 'bible-journey', label: { en: 'Completed Bible days', es: 'Días de la Biblia completados' } },
     { key: 'bible_completed_chapters', group: 'bible', kind: 'json', includeInBackup: true, merge: 'bible-journey', label: { en: 'Completed Bible chapters', es: 'Capítulos de la Biblia completados' } },
+    { key: 'bible_plan', group: 'bible', kind: 'text', includeInBackup: true, merge: 'bible-journey', label: { en: 'Plan of the Bible in a Year', es: 'Plan de la Biblia en un Año' } },
     { key: 'bible_completion_history', group: 'bible', kind: 'json', includeInBackup: true, merge: 'union-bible-history', label: { en: 'Finished Bible journeys', es: 'Recorridos bíblicos terminados' } },
     { key: JOURNEY_ARCHIVE_KEY, group: 'bible', kind: 'json', includeInBackup: true, merge: 'union-journeys', label: { en: 'Past Bible journeys', es: 'Recorridos bíblicos anteriores' } },
     { key: 'bible_backup_days', group: 'bible', kind: 'json', includeInBackup: true, merge: 'keep-device', label: { en: 'Bible days before the last reset', es: 'Días de la Biblia antes del último reinicio' } },
     { key: 'bible_backup_chapters', group: 'bible', kind: 'json', includeInBackup: true, merge: 'keep-device', label: { en: 'Bible chapters before the last reset', es: 'Capítulos de la Biblia antes del último reinicio' } },
     { key: 'bible_backup_start_date', group: 'bible', kind: 'text', includeInBackup: true, merge: 'keep-device', label: { en: 'Bible start date before the last reset', es: 'Fecha de inicio de la Biblia antes del último reinicio' } },
+    { key: 'bible_backup_plan', group: 'bible', kind: 'text', includeInBackup: true, merge: 'keep-device', label: { en: 'Bible plan before the last reset', es: 'Plan de la Biblia antes del último reinicio' } },
     { key: 'bible_backup_timestamp', group: 'bible', kind: 'text', includeInBackup: true, merge: 'keep-device', label: { en: 'Time of the last Bible reset', es: 'Momento del último reinicio de la Biblia' } },
     { key: 'bible_chapter_chunk_progress', group: 'progress', kind: 'json', includeInBackup: false, merge: 'none', label: { en: 'Bible chapter in progress', es: 'Capítulo de la Biblia en curso' } },
 

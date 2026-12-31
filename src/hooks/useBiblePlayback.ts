@@ -1,9 +1,9 @@
 import { useState, useRef, useCallback, useEffect, useMemo } from 'react';
 import { useApp } from '../context/AppContext';
 import { useBibleProgress } from './useBibleProgress';
-import biblePlan from '../data/bibleInYearPlan.json';
 import { chapterNameForVoice, forVoice, getChapterChunks, placeIn, type Chapter } from '../utils/bibleParser';
-import { chaptersOf, isWhole, loadBibleDay, progressOfDay, type BibleDay, type BibleReading } from '../utils/bibleReadings';
+import { chaptersOf, isWhole, loadBibleDay, progressOfDay, type BibleReading } from '../utils/bibleReadings';
+import { dayOfPlan, periodName } from '../utils/biblePlans';
 import { localISODate } from '../utils/dates';
 import { getLiturgicalColorHex } from '../utils/liturgicalCalendar';
 import { useLiturgicalDay } from './useLiturgicalDay';
@@ -91,6 +91,7 @@ export function useBiblePlayback(
     const { language, playAudio, stopAudio } = useApp();
     const { onComplete } = options;
     const { 
+        plan,
         markChapterComplete, 
         isChapterComplete, 
         isDayComplete, 
@@ -124,35 +125,13 @@ export function useBiblePlayback(
         : 'The reading for the day is now complete. May God bless you for your faithful devotion to his word.', [language]);
 
     const t = useMemo(() => language === 'es'
-        ? { day: 'Día', phase: 'Etapa', firstReading: 'Primera Lectura', secondReading: 'Segunda Lectura', psalmProverbs: 'Salmo o Proverbio' }
-        : { day: 'Day', phase: 'Phase', firstReading: 'First Reading', secondReading: 'Second Reading', psalmProverbs: 'Psalm or Proverbs' }, [language]);
-
-    const translatePeriod = useCallback((period: string): string => {
-        if (language === 'es') {
-            const periodMap: Record<string, string> = {
-                'Early World': 'El Mundo Antiguo',
-                'Patriarchs': 'Los Patriarcas',
-                'Egypt and Exodus': 'Egipto y el Éxodo',
-                'Desert Wanderings': 'Las Peregrinaciones por el Desierto',
-                'Conquest and Judges': 'La Conquista y los Jueces',
-                'Royal Kingdom': 'El Reino Real',
-                'Divided Kingdom': 'El Reino Dividido',
-                'Exile': 'El Exilio',
-                'Return': 'El Retorno',
-                'Maccabean Revolt': 'La Revuelta Macabea',
-                'Messianic Checkpoint': 'Control Mesiánico',
-                'Messianic Fulfillment': 'El Cumplimiento Mesiánico',
-                'The Church': 'La Iglesia'
-            };
-            return periodMap[period] || period;
-        }
-        return period;
-    }, [language]);
+        ? { day: 'Día', phase: 'Etapa', firstReading: 'Primera Lectura', secondReading: 'Segunda Lectura', psalmProverbs: 'Salmo o Proverbio', gospel: 'Evangelio' }
+        : { day: 'Day', phase: 'Phase', firstReading: 'First Reading', secondReading: 'Second Reading', psalmProverbs: 'Psalm or Proverbs', gospel: 'Gospel' }, [language]);
 
     // The text itself. Home shows how far a day is once it was begun, and that takes the text; otherwise it waits for a tap.
-    const dayData: BibleDay = biblePlan[currentDay - 1];
+    const dayData = dayOfPlan(plan, currentDay);
     const { text, isLoading, getText, stopLoading } = useTextOnDemand(
-        `bible|${currentDay}|${language}`,
+        `bible|${plan}|${currentDay}|${language}`,
         () => loadSomeOfDay(dayData, language, t),
         isWhole,
         isDayStarted(currentDay),
@@ -210,7 +189,7 @@ export function useBiblePlayback(
 
         // Add intro
         if (!skipDayIntro) {
-            const periodString = translatePeriod(dayData.period);
+            const periodString = periodName(dayData.period, language);
             const introText = `${t.day} ${currentDay}. ${t.phase}: ${periodString}.`;
             segments.push({ text: introText, pause: 800, subtitle: `${t.day} ${currentDay} • ${periodString}` });
         }

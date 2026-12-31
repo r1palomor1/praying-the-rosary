@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import { AlertTriangle, Archive } from 'lucide-react';
+import type { BibleJourney } from '../../data-safety/bibleJourney';
 import { useDataVersion } from '../../data-safety/dataEvents';
 import { currentJourney, makeCurrentJourney, pastJourneys } from '../../services/bibleJourneys';
 import { Button } from '../ui/Button';
 import { EmptyState } from '../ui/EmptyState';
 import { DataWindow } from './DataWindow';
+import { biblePlanName } from './biblePlanText';
 import { journeyText, momentText, type Language } from './dataText';
 
 const text = {
@@ -28,8 +30,8 @@ const text = {
     },
 };
 
-const summary = (journey: { start_date: string; completed_days: number[] }, language: Language) =>
-    journeyText({ startDate: journey.start_date, days: journey.completed_days.length }, language);
+const summary = (journey: BibleJourney, language: Language) =>
+    journeyText({ startDate: journey.start_date, days: journey.completed_days.length }, language) + (journey.plan ? ` · ${biblePlanName(journey.plan, language)}` : '');
 
 export function PastJourneys({ onClose, language }: { onClose: () => void; language: Language }) {
     useDataVersion(['bible']);

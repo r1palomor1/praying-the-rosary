@@ -9,14 +9,7 @@ import type { Language } from '../types';
 import { bibleBookNames } from './bibleBooks';
 import { getChapterChunks, placeIn, type Chapter } from './bibleParser';
 import { plainText } from './biblePassage';
-
-export interface BibleDay {
-    day: number;
-    period: string;
-    first_reading: string;
-    second_reading: string | null;
-    psalm_proverbs: string;
-}
+import type { BibleDay } from './biblePlans';
 
 interface AskedReading {
     title: string;
@@ -57,12 +50,13 @@ export async function loadBibleReading({ title, citation }: AskedReading, langua
 }
 
 export function loadBibleDay(
-    day: BibleDay, language: Language, titles: { firstReading: string; secondReading: string; psalmProverbs: string },
+    day: BibleDay, language: Language, titles: { firstReading: string; secondReading: string; psalmProverbs: string; gospel: string },
 ): Promise<BibleReading[]> {
     const asked = [
         { title: titles.firstReading, citation: day.first_reading },
         ...(day.second_reading ? [{ title: titles.secondReading, citation: day.second_reading }] : []),
         { title: titles.psalmProverbs, citation: day.psalm_proverbs },
+        ...(day.gospel ? [{ title: titles.gospel, citation: day.gospel }] : []),
     ];
     return Promise.all(asked.map((reading) => loadBibleReading(reading, language)));
 }

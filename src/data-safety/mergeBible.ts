@@ -1,6 +1,6 @@
 /** The Bible section of an import: the current journey, past ones, and the copy from the last reset. Pure. */
 import {
-    addToArchive, hasProgress, isCoveredBy, journeyWrites, missingFrom, readArchive, readJourney, toArchive, toJourney, uniteJourneys,
+    addToArchive, changePlan, hasProgress, isCoveredBy, journeyWrites, missingFrom, readArchive, readJourney, toArchive, toJourney, uniteJourneys,
     JOURNEY_KEYS, RESET_COPY_KEYS, type ArchivedJourney, type BibleJourney,
 } from './bibleJourney';
 import { isFields } from './counts';
@@ -14,7 +14,7 @@ const isEqual = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify
 const info = (journey: BibleJourney): JourneyInfo => ({ startDate: journey.start_date, days: journey.completed_days.length });
 
 /** The same journey, as the file has it. What the file leaves out stays. */
-const replaceJourney = (device: BibleJourney, file: BibleJourney): BibleJourney => ({
+const replaceJourney = (onDevice: BibleJourney, file: BibleJourney, device = changePlan(onDevice, file.plan)): BibleJourney => ({
     ...device,
     start_date: file.start_date || device.start_date,
     completed_days: file.completed_days.length > 0 ? file.completed_days : device.completed_days,
@@ -28,7 +28,7 @@ export function planBible(ctx: Context, choice: ImportChoices['bible']): Section
     const archivedAt = new Date(ctx.now).toISOString();
 
     const device = readJourney(current);
-    const file = toJourney({ start: data[JOURNEY_KEYS.start], days: data[JOURNEY_KEYS.days], chapters: data[JOURNEY_KEYS.chapters] });
+    const file = toJourney({ start: data[JOURNEY_KEYS.start], days: data[JOURNEY_KEYS.days], chapters: data[JOURNEY_KEYS.chapters], plan: data[JOURNEY_KEYS.plan] });
     const differ = device.start_date !== '' && file.start_date !== '' && device.start_date !== file.start_date;
     const needsChoice = !replace && differ && hasProgress(file);
 
@@ -37,7 +37,7 @@ export function planBible(ctx: Context, choice: ImportChoices['bible']): Section
     let after = device;
 
     if (!hasProgress(file)) {
-        if (file.start_date && (device.start_date === '' || (replace && !hasProgress(device)))) after = { ...device, start_date: file.start_date };
+        if (file.start_date && (device.start_date === '' || (replace && !hasProgress(device)))) after = { ...changePlan(device, hasProgress(device) ? device.plan : file.plan), start_date: file.start_date };
     } else if (!differ) {
         after = replace ? replaceJourney(device, file) : uniteJourneys(device, file);
     } else if (replace || choice === 'backup') {
@@ -54,7 +54,7 @@ export function planBible(ctx: Context, choice: ImportChoices['bible']): Section
 
     // The copy from the last Bible reset is taken as a whole, or not at all. The other one becomes a past journey.
     const deviceCopy = readJourney(current, RESET_COPY_KEYS);
-    const fileCopy = toJourney({ start: data[RESET_COPY_KEYS.start], days: data[RESET_COPY_KEYS.days], chapters: data[RESET_COPY_KEYS.chapters] });
+    const fileCopy = toJourney({ start: data[RESET_COPY_KEYS.start], days: data[RESET_COPY_KEYS.days], chapters: data[RESET_COPY_KEYS.chapters], plan: data[RESET_COPY_KEYS.plan] });
     if (hasProgress(fileCopy) && !isCoveredBy(fileCopy, deviceCopy)) {
         const takeCopy = replace || !hasProgress(deviceCopy);
         const madeAt = data[RESET_COPY_KEYS.timestamp];
@@ -63,6 +63,7 @@ export function planBible(ctx: Context, choice: ImportChoices['bible']): Section
             changes[RESET_COPY_KEYS.days] = JSON.stringify(fileCopy.completed_days);
             changes[RESET_COPY_KEYS.chapters] = JSON.stringify(fileCopy.completed_chapters);
             changes[RESET_COPY_KEYS.timestamp] = typeof madeAt === 'string' ? madeAt : null;
+            changes[RESET_COPY_KEYS.plan] = fileCopy.plan ?? null;
         }
         const other = takeCopy ? deviceCopy : fileCopy;
         if (!isCoveredBy(other, after)) past = addToArchive(past, other, archivedAt);
@@ -76,6 +77,7 @@ export function planBible(ctx: Context, choice: ImportChoices['bible']): Section
             delete changes[JOURNEY_KEYS.chunks];
             if (isEqual(after.completed_days, device.completed_days)) delete changes[JOURNEY_KEYS.days];
             if (isEqual(after.completed_chapters, device.completed_chapters)) delete changes[JOURNEY_KEYS.chapters];
+            if (after.plan === device.plan) delete changes[JOURNEY_KEYS.plan];
         }
     }
     if (!isEqual(past, pastBefore)) changes[JOURNEY_ARCHIVE_KEY] = JSON.stringify(past);

@@ -20,6 +20,12 @@ Neither is the text that is read at Mass.
 3. `npm test`. `src/utils/bibleFiles.test.ts` checks the files.
 4. Devices keep the files they have. So write the new ones to `v2`, here and in `src/services/bibleText.ts`.
 
+## The plan "A Gospel every day"
+
+`node scripts/bible/make-gospel-plan.mjs` makes `src/data/biblePlanGospel2027.json`. The dates in it are the feasts of
+2027. Do not change a plan that people already follow: progress is saved by its day numbers. A plan for another year is a
+new file and a new name in `src/utils/biblePlans.ts`, whose tests check that every verse is read.
+
 ## What a file looks like
 
 ```json

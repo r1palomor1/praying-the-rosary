@@ -17,13 +17,13 @@ type Language = 'en' | 'es';
 const WORDS = {
     en: {
         settings: 'Settings', data: 'Data Management', import: 'Import Data Backup', restore: 'Restore points', journeys: 'Past journeys',
-        textSize: 'Text Size', announcement: 'Mystery Announcement', voices: 'Voices', offline: 'Download prayers for offline', offlineBible: 'Download the whole Bible', dates: 'EDIT',
+        textSize: 'Text Size', announcement: 'Mystery Announcement', voices: 'Voices', offline: 'Download prayers for offline', offlineBible: 'Download the whole Bible', biblePlan: 'Bible in a Year plan', dates: 'EDIT',
         version: 'View version information', learnMore: 'Learn More', reflection: 'Reflection', aiTab: 'AI Chat', ai: 'Ask AI Companion', saved: 'Saved',
         clearAll: 'Clear All Progress', bibleProgress: 'View Progress', progress: 'Progress', pray: 'Pray', play: 'Play', mysteries: 'Mysteries', silence: 'Silence for meditation',
     },
     es: {
         settings: 'Configuración', data: 'Gestión de Datos', import: 'Importar Datos', restore: 'Puntos de restauración', journeys: 'Recorridos anteriores',
-        textSize: 'Tamaño de Texto', announcement: 'Anuncio del Misterio', voices: 'Voces', offline: 'Descargar oraciones sin conexión', offlineBible: 'Descargar toda la Biblia', dates: 'EDITAR',
+        textSize: 'Tamaño de Texto', announcement: 'Anuncio del Misterio', voices: 'Voces', offline: 'Descargar oraciones sin conexión', offlineBible: 'Descargar toda la Biblia', biblePlan: 'Plan de la Biblia en un Año', dates: 'EDITAR',
         version: 'Ver información de la versión', learnMore: 'Profundizar', reflection: 'Reflexión', aiTab: 'Chat IA', ai: 'Preguntar al Compañero IA', saved: 'Guardado',
         clearAll: 'Borrar Todo el Progreso', bibleProgress: 'Ver progreso', progress: 'Progreso', pray: 'Rezar', play: 'Reproducir', mysteries: 'Misterios', silence: 'Silencio para meditar',
     },
@@ -229,6 +229,7 @@ const VIEWS: Record<string, View> = {
     'settings-dates': inSettings('dates'),
     'settings-voices': inSettings('voices'),
     'settings-offline': inSettings('offline'),
+    'settings-bible-plan': { ...inSettings('biblePlan'), data: { bible_plan: 'gospel-2027' } },
     'settings-offline-bible': { ...inSettings('offlineBible'), sizes: PHONE },
     'settings-version': inSettings('version'),
     'settings-import': inData('import'),

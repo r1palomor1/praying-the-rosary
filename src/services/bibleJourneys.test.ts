@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadIntoStorage, readAllStorage, storageDumps } from '../test/fixtures';
 import type { MemoryStorage } from '../test/memoryStorage';
-import { currentJourney, makeCurrentJourney, pastJourneys, restoreBibleBackup } from './bibleJourneys';
+import { archiveAndRestartBible, resetBibleProgress } from '../hooks/useBibleProgress';
+import { choosePlan, currentJourney, makeCurrentJourney, pastJourneys, restoreBibleBackup } from './bibleJourneys';
 
 const stored = (key: string) => JSON.parse(localStorage.getItem(key) ?? 'null');
 const days = (last: number, first = 1) => Array.from({ length: last - first + 1 }, (_, index) => first + index);
@@ -104,5 +105,69 @@ describe('past journeys', () => {
         ['bible-progress-updated', 'bible-start-date-changed'].forEach((name) => window.addEventListener(name, listen, { once: true }));
         restoreBibleBackup();
         expect(heard).toEqual(['bible-progress-updated 2026-08-01', 'bible-start-date-changed 2026-08-01']);
+    });
+});
+
+describe('choosing a plan', () => {
+    const onlyTheBible = () => Object.fromEntries(Object.entries(readAllStorage()).filter(([key]) => key.startsWith('bible_')).sort());
+    const begin = (last: number) => loadIntoStorage({ bible_start_date: '2027-01-01', bible_completed_days: JSON.stringify(days(last)), bible_completed_chapters: '{"41":["Genesis 1"]}', bible_chapter_chunk_progress: '{"41_Genesis 2":3}' });
+
+    it('keeps the first nine days, the start date and the place in a chapter', () => {
+        begin(9);
+        expect(choosePlan('gospel-2027')).toBe(true);
+        expect(localStorage.getItem('bible_plan')).toBe('gospel-2027');
+        expect(currentJourney()).toMatchObject({ start_date: '2027-01-01', completed_days: days(9), chunk_progress: { '41_Genesis 2': 3 } });
+        expect(pastJourneys()).toEqual([]);
+    });
+
+    it('the first plan is saved as before there was a choice, and no day of it is lost', () => {
+        begin(60);
+        choosePlan('gospel-2027');
+        expect(currentJourney().completed_days).not.toEqual(days(60));
+        choosePlan('first');
+        expect(localStorage.getItem('bible_plan')).toBeNull();
+        expect(currentJourney().completed_days).toEqual(days(60));
+    });
+
+    it('choosing the same plan again changes nothing', () => {
+        loadIntoStorage(storageDumps.heavyUser);
+        const before = onlyTheBible();
+        choosePlan('first');
+        expect(onlyTheBible()).toEqual(before);
+    });
+
+    it('changes nothing when storage is full', () => {
+        begin(60);
+        const before = readAllStorage();
+        (localStorage as MemoryStorage).quota = Object.entries(before).reduce((total, [key, value]) => total + key.length + value.length, 0);
+        expect(choosePlan('gospel-2027')).toBe(false);
+        expect(readAllStorage()).toEqual(before);
+    });
+
+    it('stays chosen after a reset, and the days from before come back in their own plan', () => {
+        begin(9);
+        choosePlan('gospel-2027');
+        localStorage.setItem('bible_completed_days', JSON.stringify(days(30)));
+        resetBibleProgress();
+        expect(currentJourney()).toMatchObject({ completed_days: [], plan: 'gospel-2027' });
+        choosePlan('first');
+        restoreBibleBackup();
+        expect(currentJourney()).toMatchObject({ start_date: '2027-01-01', completed_days: days(30), plan: 'gospel-2027' });
+        expect(Object.keys(readAllStorage()).filter((key) => key.startsWith('bible_backup_'))).toEqual([]);
+    });
+
+    it('a finished year can be opened again in its plan', () => {
+        begin(365);
+        localStorage.setItem('bible_plan', 'gospel-2027');
+        archiveAndRestartBible();
+        choosePlan('first');
+        restoreBibleBackup();
+        expect(currentJourney()).toMatchObject({ completed_days: days(365), plan: 'gospel-2027' });
+        localStorage.setItem('bible_start_date', '2027-01-01');
+        makeCurrentJourney({ start_date: '2025-01-01', completed_days: [1], completed_chapters: {}, archived_at: '' });
+        expect(currentJourney().plan).toBeUndefined();
+        expect(pastJourneys()).toMatchObject([{ start_date: '2027-01-01', plan: 'gospel-2027' }]);
+        makeCurrentJourney(pastJourneys()[0]);
+        expect(currentJourney()).toMatchObject({ completed_days: days(365), plan: 'gospel-2027' });
     });
 });

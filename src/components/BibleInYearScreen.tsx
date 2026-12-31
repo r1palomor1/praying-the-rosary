@@ -16,9 +16,9 @@ import { useApp } from '../context/AppContext';
 import { prepareReadingVoice, speakerFor } from '../audio/audioOwner';
 import { useBibleProgress } from '../hooks/useBibleProgress';
 import { killBiblePlayback, getBiblePlaying, getBiblePlayingId, getBibleActiveChapterId, getBibleActiveChapterTitle, getBibleActiveChunkIndex } from '../hooks/useBiblePlayback';
-import biblePlan from '../data/bibleInYearPlan.json';
 import { chapterNameForVoice, chunksOfParagraph, forVoice, getChapterChunks, placeIn, type Chapter } from '../utils/bibleParser';
-import { chaptersOf, isWhole, loadBibleDay, loadBibleReading, nameOfReading, partsOf, progressOfDay, type BibleDay, type BibleReading } from '../utils/bibleReadings';
+import { chaptersOf, isWhole, loadBibleDay, loadBibleReading, nameOfReading, partsOf, progressOfDay, type BibleReading } from '../utils/bibleReadings';
+import { dayOfPlan, periodName, type BiblePlanId } from '../utils/biblePlans';
 import { dateOfPlanDay } from '../utils/biblePlanDay';
 import { localISODate, parseLocalDate } from '../utils/dates';
 import { BibleProgressModal } from './BibleProgressModal';
@@ -56,6 +56,7 @@ export default function BibleInYearScreen({ onBack, keepsReading = false }: Prop
         planDay,
         isYearComplete,
         bibleStartDate,
+        plan,
         markChapterComplete,
         isChapterComplete,
         completedChapters,
@@ -66,9 +67,9 @@ export default function BibleInYearScreen({ onBack, keepsReading = false }: Prop
     const [currentDay, setCurrentDay] = useState(planDay);
     const [isCelebrationClosed, setIsCelebrationClosed] = useState(keepsReading);
 
-    // Kept with the day they belong to: an answer that comes late must not stand under another day
-    const [loaded, setLoaded] = useState<{ day: number; language: string; readings: BibleReading[] } | null>(null);
-    const isLoaded = loaded?.day === currentDay && loaded.language === language;
+    // Kept with the day and the plan they belong to: an answer that comes late must not stand under another day
+    const [loaded, setLoaded] = useState<{ plan: BiblePlanId; day: number; language: string; readings: BibleReading[] } | null>(null);
+    const isLoaded = loaded?.plan === plan && loaded.day === currentDay && loaded.language === language;
     const readings = isLoaded ? loaded.readings : NO_READINGS;
     const [reloading, setReloading] = useState<string | null>(null);
     const [isAskingToMark, setIsAskingToMark] = useState(false);
@@ -234,15 +235,15 @@ export default function BibleInYearScreen({ onBack, keepsReading = false }: Prop
 
     // --- Hooks & Logic (Identical to previous, ported over) ---
 
-    // A new start date asks for another day. Nothing else moves the page to another day while someone reads.
-    const shownStartDate = useRef(bibleStartDate);
+    // A new start date or another plan asks for another day. Nothing else moves the page to another day while someone reads.
+    const shownJourney = useRef(`${bibleStartDate}|${plan}`);
     useEffect(() => {
-        if (shownStartDate.current === bibleStartDate) return;
-        shownStartDate.current = bibleStartDate;
+        if (shownJourney.current === `${bibleStartDate}|${plan}`) return;
+        shownJourney.current = `${bibleStartDate}|${plan}`;
         if (!isPlaying) setCurrentDay(planDay);
-    }, [bibleStartDate, planDay, isPlaying]);
+    }, [bibleStartDate, plan, planDay, isPlaying]);
 
-    const dayData: BibleDay = (biblePlan as BibleDay[])[currentDay - 1];
+    const dayData = dayOfPlan(plan, currentDay);
 
     const dayProgressPercentage = isDayComplete(currentDay) ? 100
         : progressOfDay(readings, (title) => isChapterComplete(currentDay, title), (title) => getChapterChunkProgress(currentDay, title));
@@ -256,6 +257,7 @@ export default function BibleInYearScreen({ onBack, keepsReading = false }: Prop
             firstReading: 'First Reading',
             secondReading: 'Second Reading',
             psalmProverbs: 'Psalms & Proverbs',
+            gospel: 'Gospel',
             markComplete: 'Mark as Complete',
             completed: 'Completed',
             amen: 'Amen',
@@ -272,6 +274,7 @@ export default function BibleInYearScreen({ onBack, keepsReading = false }: Prop
             firstReading: 'Primera Lectura',
             secondReading: 'Segunda Lectura',
             psalmProverbs: 'Salmos y Proverbios',
+            gospel: 'Evangelio',
             markComplete: 'Marcar como Completado',
             completed: 'Completado',
             amen: 'Amén',
@@ -284,25 +287,6 @@ export default function BibleInYearScreen({ onBack, keepsReading = false }: Prop
 
     const t = translationsObj[language as keyof typeof translationsObj];
 
-    // Period name translations (data source is English-only)
-    const periodTranslations: Record<string, string> = language === 'es' ? {
-        'Early World': 'El Mundo Antiguo',
-        'Patriarchs': 'Los Patriarcas',
-        'Egypt and Exodus': 'Egipto y el Éxodo',
-        'Desert Wanderings': 'Las Peregrinaciones por el Desierto',
-        'Conquest and Judges': 'La Conquista y los Jueces',
-        'Royal Kingdom': 'El Reino Real',
-        'Divided Kingdom': 'El Reino Dividido',
-        'Exile': 'El Exilio',
-        'Return': 'El Retorno',
-        'Maccabean Revolt': 'La Revuelta Macabea',
-        'Messianic Checkpoint': 'Control Mesiánico',
-        'Messianic Fulfillment': 'El Cumplimiento Mesiánico',
-        'The Church': 'La Iglesia'
-    } : {};
-
-    const translatePeriod = (p: string) => periodTranslations[p] ?? p;
-
     useEffect(() => {
         // Only stop if this screen itself started audio. Support background global handoff.
         if (isPlaying) {
@@ -312,17 +296,17 @@ export default function BibleInYearScreen({ onBack, keepsReading = false }: Prop
         }
         let isCurrent = true;
         loadBibleDay(dayData, language, t).then((readings) => {
-            if (isCurrent) setLoaded({ day: currentDay, language, readings });
+            if (isCurrent) setLoaded({ plan, day: currentDay, language, readings });
         });
         return () => { isCurrent = false; };
-    }, [currentDay, language]);
+    }, [currentDay, language, plan]);
 
     /** Asks once more for one reading. The others stay as they are. */
     const loadAgain = async (reading: BibleReading) => {
         setReloading(reading.citation);
         const again = await loadBibleReading(reading, language);
         setReloading(null);
-        setLoaded((now) => now && now.day === currentDay && now.language === language
+        setLoaded((now) => now && now.plan === plan && now.day === currentDay && now.language === language
             ? { ...now, readings: now.readings.map((one) => (one === reading ? again : one)) } : now);
     };
 
@@ -457,7 +441,7 @@ export default function BibleInYearScreen({ onBack, keepsReading = false }: Prop
 
         if (!skipDayIntro) {
             // Add intro (play it for standard play and replays)
-            const periodString = translatePeriod(dayData?.period || '');
+            const periodString = periodName(dayData.period, language);
             const introText = `${t.day} ${currentDay}. ${t.phase}: ${periodString}.`;
 
             segments.push({
@@ -716,7 +700,7 @@ export default function BibleInYearScreen({ onBack, keepsReading = false }: Prop
                     <div className="controls-row" style={{ justifyContent: 'center', position: 'relative' }}>
                         <div className="phase-tag">
                             <Icon name="church" size={14} />
-                            <span>{translatePeriod(dayData.period)}</span>
+                            <span>{periodName(dayData.period, language)}</span>
                         </div>
 
                         <span className="day-counter-small" style={{ display: 'flex', alignItems: 'center', gap: '4px', position: 'absolute', right: 0 }}>

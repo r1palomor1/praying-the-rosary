@@ -19,6 +19,8 @@ import { DateEditModal } from './DateEditModal';
 import { ImportBackupModal } from './ImportBackupModal';
 import { RestorePoints } from './RestorePoints';
 import { PastJourneys } from './PastJourneys';
+import { BiblePlanSettings } from './BiblePlanSettings';
+import { biblePlanName, biblePlanText } from './biblePlanText';
 import { GeneralSection } from './GeneralSection';
 import { AISection } from './AISection';
 import { ProgressTrackingSection } from './ProgressTrackingSection';
@@ -31,7 +33,7 @@ import { silenceName } from './silenceText';
 import { OfflineDownloads } from './OfflineDownloads';
 import { VoiceSettings } from './VoiceSettings';
 import { voiceName } from './voiceText';
-import { resetBibleProgress, hasBibleBackup } from '../../hooks/useBibleProgress';
+import { resetBibleProgress, hasBibleBackup, useBibleProgress } from '../../hooks/useBibleProgress';
 import './SettingsV2.css';
 
 interface SettingsModalV2Props {
@@ -47,6 +49,7 @@ export function SettingsModalV2({ isOpen, onClose, currentMysteryName: _currentM
     const [rosaryStartDate, setRosaryStartDateState] = useState<string>('');
     const [sacredStartDate, setSacredStartDateState] = useState<string>('');
     const [bibleStartDate, setBibleStartDateState] = useState<string>('');
+    const { plan: biblePlan } = useBibleProgress();
     const [rosaryReminder, setRosaryReminder] = useState(() => {
         return localStorage.getItem('rosary_reminder_enabled') === 'true';
     });
@@ -58,7 +61,7 @@ export function SettingsModalV2({ isOpen, onClose, currentMysteryName: _currentM
     const [showConfirmReset, setShowConfirmReset] = useState(false);
     const [showConfirmBibleReset, setShowConfirmBibleReset] = useState(false);
     const [showVersionModal, setShowVersionModal] = useState(false);
-    const [dataWindow, setDataWindow] = useState<'import' | 'restore-points' | 'past-journeys' | 'silence' | 'voices' | 'offline' | 'offline-bible' | null>(null);
+    const [dataWindow, setDataWindow] = useState<'import' | 'restore-points' | 'past-journeys' | 'silence' | 'voices' | 'offline' | 'offline-bible' | 'bible-plan' | null>(null);
     const [bibleRestoreFailed, setBibleRestoreFailed] = useState(false);
     const [bibleResetFailed, setBibleResetFailed] = useState(false);
     const [exportFailed, setExportFailed] = useState(false);
@@ -115,6 +118,7 @@ export function SettingsModalV2({ isOpen, onClose, currentMysteryName: _currentM
             silence: 'Silence for meditation',
             voices: 'Voices',
             offline: 'Download prayers for offline',
+            biblePlan: biblePlanText.en.title,
             offlineBible: 'Download the whole Bible',
             keepScreenOn: 'Keep screen on while praying',
             beadVibration: 'Bead vibration',
@@ -151,6 +155,7 @@ export function SettingsModalV2({ isOpen, onClose, currentMysteryName: _currentM
             silence: 'Silencio para meditar',
             voices: 'Voces',
             offline: 'Descargar oraciones sin conexión',
+            biblePlan: biblePlanText.es.title,
             offlineBible: 'Descargar toda la Biblia',
             keepScreenOn: 'Mantener la pantalla encendida al rezar',
             beadVibration: 'Vibración en las cuentas',
@@ -247,7 +252,7 @@ export function SettingsModalV2({ isOpen, onClose, currentMysteryName: _currentM
             <div className="settings-content">
                 {/* Sections */}
                 <div className="settings-sections">
-                    <GeneralSection language={language} onLanguageChange={setLanguage} onResetClick={handleResetClick} showConfirmReset={showConfirmReset} onResetBibleClick={handleResetBibleClick} showConfirmBibleReset={showConfirmBibleReset} hasBibleBackupFlag={hasBibleBackupFlag} onRestoreBibleClick={handleRestoreBibleClick} onExportDataClick={() => handleExport(exportBackup)} onSaveFileClick={canShareBackup() ? () => handleExport(saveBackupFile) : undefined} exportFailed={exportFailed} onImportDataClick={() => setDataWindow('import')} onRestorePointsClick={() => setDataWindow('restore-points')} onPastJourneysClick={() => setDataWindow('past-journeys')} onOfflineBibleClick={() => setDataWindow('offline-bible')} bibleRestoreFailed={bibleRestoreFailed} bibleResetFailed={bibleResetFailed} translations={t} currentLanguage={currentLanguage} />
+                    <GeneralSection language={language} onLanguageChange={setLanguage} onResetClick={handleResetClick} showConfirmReset={showConfirmReset} onResetBibleClick={handleResetBibleClick} showConfirmBibleReset={showConfirmBibleReset} hasBibleBackupFlag={hasBibleBackupFlag} onRestoreBibleClick={handleRestoreBibleClick} onExportDataClick={() => handleExport(exportBackup)} onSaveFileClick={canShareBackup() ? () => handleExport(saveBackupFile) : undefined} exportFailed={exportFailed} onImportDataClick={() => setDataWindow('import')} onRestorePointsClick={() => setDataWindow('restore-points')} onPastJourneysClick={() => setDataWindow('past-journeys')} onBiblePlanClick={() => setDataWindow('bible-plan')} biblePlanLabel={biblePlanName(biblePlan, language)} onOfflineBibleClick={() => setDataWindow('offline-bible')} bibleRestoreFailed={bibleRestoreFailed} bibleResetFailed={bibleResetFailed} translations={t} currentLanguage={currentLanguage} />
 
                     <AISection translations={t} currentLanguage={language} />
 
@@ -370,6 +375,7 @@ export function SettingsModalV2({ isOpen, onClose, currentMysteryName: _currentM
             {dataWindow === 'silence' && <SilenceModal onClose={() => setDataWindow(null)} current={meditationSilence} onSelect={setMeditationSilence} language={language} />}
             {dataWindow === 'voices' && <VoiceSettings onClose={() => setDataWindow(null)} language={language} />}
             {dataWindow === 'offline' && <OfflineDownloads what="prayers" onClose={() => setDataWindow(null)} language={language} />}
+            {dataWindow === 'bible-plan' && <BiblePlanSettings onClose={() => setDataWindow(null)} language={language} />}
             {dataWindow === 'offline-bible' && <OfflineDownloads what="bible" onClose={() => setDataWindow(null)} language={language} />}
             {dataWindow === 'import' && <ImportBackupModal onClose={() => setDataWindow(null)} language={language} />}
             {dataWindow === 'restore-points' && <RestorePoints onClose={() => setDataWindow(null)} onRestored={handleRestored} language={language} />}

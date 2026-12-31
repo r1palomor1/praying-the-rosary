@@ -1204,6 +1204,21 @@ The owner's wish of December 27, 2026: Bible in a Year, Daily Readings and the A
 
 ---
 
+## Phase 4.7 — A choice of Bible plans
+
+The owner's wish of December 27, 2026, built on December 31, 2026: a better plan for Bible in a Year, as a choice in **Settings → Bible in a Year plan**.
+
+**"A Gospel every day" (2027):** days 1 to 9 are those of the first plan, so nobody begins again. From January 10 each day has a part of the story, a psalm or words of wisdom, and a Gospel. It goes with Lent, Easter, Advent and Christmas of 2027. It takes as long as the first plan, about 16 minutes a day, and reads every verse; the first plan leaves out Proverbs 17:25-28.
+
+- **Files:** `scripts/bible/make-gospel-plan.mjs` makes `src/data/biblePlanGospel2027.json`; `src/utils/biblePlans.ts`; `src/components/settings/BiblePlanSettings.tsx`.
+- **Progress:** it is saved by day number, so changing the plan changes the days. A chapter counts in the other plan when every verse of it was read, and going back gives every day back. New keys: `bible_plan` and `bible_backup_plan`. The first plan is saved as nothing at all, as before there was a choice.
+- **Known limit:** a version of the app without this choice imports a backup of the new plan, but counts its days as days of the first plan.
+- **Next year:** the dates are those of 2027. The plan for 2028 needs its own dates and its own file, from November 2027.
+
+**Phase 4.7 exit check:** the owner chooses the new plan and goes back to the first one, on the phone and in both languages, and no day is lost.
+
+---
+
 # Category 5 — AI features
 
 Goal: AI that works again for free, tells the truth, and is always optional. Prayer never depends on it.
@@ -2037,6 +2052,11 @@ Tick a task only when its "Done when" is met. Tick a phase only when its exit ch
 - [x] **T4.6.3** The voices speak in the app · Enhance
 - [x] **T4.6.4** Choose and download a voice in Settings · Enhance
 - [x] **Phase 4.6 exit check passed and confirmed by the owner** — *December 30, 2026. The AI answers use the same voices, but can only be heard once the AI works again (Phase 5.1)*
+
+### Phase 4.7 — A choice of Bible plans
+
+- [ ] The plan "A Gospel every day" and the choice in Settings
+- [ ] **Phase 4.7 exit check passed and confirmed by the owner**
 
 ## Category 5 — AI features
 

@@ -24,6 +24,7 @@ const WINDOWS: Record<string, Opened> = {
     version: { address: 'home', open: fromSettings(/^(View version|Ver información)/) },
     voices: { address: 'home', open: fromSettings(/^(Voices|Voces)/), staysOpen: true },
     'prayers for offline': { address: 'home', open: fromSettings(/^(Download prayers|Descargar oraciones)/), staysOpen: true, looksFirst: true },
+    'the Bible plan': { address: 'home', open: fromSettings(/^(Bible in a Year plan|Plan de la Biblia)/), staysOpen: true },
     'the Bible for offline': { address: 'home', open: fromSettings(/^(Download the whole|Descargar toda)/), staysOpen: true, looksFirst: true },
     import: { address: 'home', open: fromSettings(DATA, /^(Import Data|Importar Datos)/), staysOpen: true },
     'restore points': { address: 'home', open: fromSettings(DATA, /^(Restore points|Puntos de)/), staysOpen: true, looksFirst: true },

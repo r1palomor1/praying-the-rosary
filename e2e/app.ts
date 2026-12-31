@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { test as base, expect, type BrowserContext, type Page } from '@playwright/test';
 import biblePlan from '../src/data/bibleInYearPlan.json' with { type: 'json' };
+import gospelPlan from '../src/data/biblePlanGospel2027.json' with { type: 'json' };
 import { bookOf } from '../src/utils/bibleBooks.js';
 import { parseCitation } from '../src/utils/bibleRefs.js';
 import { APP_URL } from './app-url';
@@ -41,7 +42,7 @@ const API_REPLIES: Record<string, unknown> = {
 export const BIBLE_BOOK = /\/bible\/v1\/(?:en|es)\/([0-9A-Z]{3})\.json$/;
 /** Where the readings of the plan begin: "PSA 119" has 1 and 89. */
 const beginnings = new Map<string, Set<number>>();
-for (const day of biblePlan) for (const citation of [day.first_reading, day.second_reading, day.psalm_proverbs]) {
+for (const day of [...biblePlan, ...gospelPlan]) for (const citation of [day.first_reading, day.second_reading, day.psalm_proverbs, (day as { gospel?: string }).gospel]) {
     for (const { book, chapter, fromVerse = 1 } of citation ? parseCitation(citation) : []) {
         const key = `${book} ${chapter}`;
         beginnings.set(key, (beginnings.get(key) ?? new Set()).add(fromVerse));

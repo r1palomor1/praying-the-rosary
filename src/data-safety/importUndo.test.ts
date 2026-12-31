@@ -156,3 +156,60 @@ describe('the Bible', () => {
         expect(past(undone)).toMatchObject([{ start_date: '2025-01-01', completed_days: [1, 2] }]);
     });
 });
+
+describe('backups with another Bible plan', () => {
+    const upTo = (last: number) => Array.from({ length: last }, (_, index) => index + 1);
+    const inFile = (last: number, plan?: string) => ({ bible_start_date: '2027-01-01', bible_completed_days: upTo(last), bible_completed_chapters: {}, ...(plan && { bible_plan: plan }) });
+    const bible = (last: number, plan?: string) => store(inFile(last, plan));
+    const [first, gospel] = [undefined, 'gospel-2027'];
+
+    it('an older file adds its days, and the plan of this device stays', () => {
+        const device = bible(9, gospel);
+        const { imported, undone, again } = importThenUndo(device, inFile(40), { bible: 'device' });
+        expect(imported.bible_plan).toBe(gospel);
+        expect(read(imported, 'bible_completed_days')).toEqual(upTo(9)); // The Gospel of the next days is still to be read
+        expect(Object.keys(read(imported, 'bible_completed_chapters')).length).toBeGreaterThan(20);
+        expect(undone).toEqual(device);
+        expect(again).toEqual({});
+    });
+
+    it('a file of the new plan adds its days to a device with the first one', () => {
+        const device = bible(9);
+        const { imported, undone } = importThenUndo(device, inFile(40, gospel), { bible: 'device' });
+        expect(imported.bible_plan).toBeUndefined();
+        expect(read(imported, 'bible_completed_days')).toEqual(expect.arrayContaining(upTo(9)));
+        expect(undone).toEqual(device);
+    });
+
+    it('an empty device takes the plan of the file, also on "Replace"', () => {
+        for (const mode of ['merge', 'replace'] as const) for (const plan of [first, gospel]) {
+            const { imported, undone } = importThenUndo({}, inFile(40, plan), { mode });
+            expect(imported.bible_plan, mode).toBe(plan);
+            expect(read(imported, 'bible_completed_days')).toEqual(upTo(40));
+            expect(undone.bible_plan).toBeUndefined();
+        }
+    });
+
+    it('a plan that was chosen before anything was read comes with the file', () => {
+        const { imported, undone } = importThenUndo({}, { bible_start_date: '2027-01-01', bible_plan: gospel }, {});
+        expect(imported).toMatchObject({ bible_start_date: '2027-01-01', bible_plan: gospel });
+        expect(undone).toEqual({});
+    });
+
+    it('"Replace" gives exactly the days and the plan of the file, and the undo the ones of before', () => {
+        for (const [mine, theirs] of [[first, gospel], [gospel, first]]) {
+            const device = bible(60, mine);
+            const { imported, undone } = importThenUndo(device, inFile(20, theirs), { mode: 'replace', bible: 'backup' });
+            expect(imported.bible_plan).toBe(theirs);
+            expect(read(imported, 'bible_completed_days')).toEqual(upTo(20));
+            expect(undone).toEqual(device);
+        }
+    });
+
+    it('what was read after the import stays after the undo, in the plan of before', () => {
+        const { undone } = importThenUndo(bible(9), inFile(20, gospel), { mode: 'replace', bible: 'backup' }, change('bible_completed_days', (days: number[]) => [...days, 21]));
+        expect(undone.bible_plan).toBeUndefined();
+        expect(read(undone, 'bible_completed_days')).toEqual(upTo(9));
+        expect(JSON.stringify(read(undone, 'bible_completed_chapters'))).toMatch(/Exodus|Genesis|Job/);
+    });
+});

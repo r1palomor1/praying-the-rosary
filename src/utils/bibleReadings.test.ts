@@ -1,8 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import biblePlan from '../data/bibleInYearPlan.json';
+import firstPlan from '../data/bibleInYearPlan.json';
+import gospelPlan from '../data/biblePlanGospel2027.json';
 import { installFakeBible } from '../test/fakeBible';
 import type { Language } from '../types';
 import { bibleBookNames } from './bibleBooks';
+import { citationsOf } from './biblePlans';
 import { chaptersOf, isWhole, nameOfReading, partsOf, progressOfDay, type BibleReading } from './bibleReadings';
 
 const ok = (...chapters: { title: string; text: string }[]): BibleReading => ({ status: 'ok', title: 'First Reading', citation: 'Genesis 1-2', chapters });
@@ -10,7 +12,7 @@ const failed: BibleReading = { status: 'failed', title: 'First Reading', citatio
 const one = { title: 'Genesis 1', text: '[1] One.' };
 const two = { title: 'Genesis 2', text: '[1] Two.' };
 const DAY = { day: 1, period: 'Early World', first_reading: 'Genesis 1-2', second_reading: 'Tobit 1', psalm_proverbs: 'Psalm 19' };
-const TITLES = { firstReading: 'First', secondReading: 'Second', psalmProverbs: 'Psalm' };
+const TITLES = { firstReading: 'First', secondReading: 'Second', psalmProverbs: 'Psalm', gospel: 'Gospel' };
 
 describe('the parts of a reading', () => {
     it('are its chapters', () => {
@@ -86,12 +88,12 @@ describe('how far a day is', () => {
 });
 
 describe('the name of a reading', () => {
-    it('is in Spanish too, for every reading of the plan', () => {
+    it('is in Spanish too, for every reading of the plans', () => {
         const spanish = new Set(Object.values(bibleBookNames));
-        const names = biblePlan.flatMap((day) => [day.first_reading, day.second_reading ?? '', day.psalm_proverbs]).filter(Boolean);
+        const names = [...firstPlan, ...gospelPlan].flatMap(citationsOf);
         for (const name of names) {
             expect(nameOfReading(name, 'en')).toBe(name);
-            const books = nameOfReading(name, 'es').split(/,\s*(?=[123] )/).map((part) => part.replace(/\s+\d[\d:,\s-]*$/, '').replace(/,$/, ''));
+            const books = nameOfReading(name, 'es').split(/,\s*(?=[123] |\p{Lu})/u).map((part) => part.replace(/\s+\d[\d:,\s-]*$/, '').replace(/,$/, ''));
             for (const book of books) expect(spanish, name).toContain(book);
         }
         expect(nameOfReading('2 Kings 4', 'es')).toBe('2 Reyes 4');

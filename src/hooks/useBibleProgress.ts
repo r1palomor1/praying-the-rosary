@@ -6,6 +6,7 @@ import { readJson } from '../data-safety/safeStorage';
 import { readEverything, storeAll } from '../data-safety/storeAll';
 import { chapterId as idOf, hasChapter } from '../utils/bibleChapterId';
 import { getPlanDay, isYearRead } from '../utils/biblePlanDay';
+import { BIBLE_PLAN_KEY, currentPlan, type BiblePlanId } from '../utils/biblePlans';
 import { chaptersOf, isWhole, type BibleReading } from '../utils/bibleReadings';
 import { diffDays, localISODate } from '../utils/dates';
 
@@ -18,6 +19,7 @@ export const BIBLE_BACKUP_DAYS_KEY = 'bible_backup_days';
 export const BIBLE_BACKUP_CHAPTERS_KEY = 'bible_backup_chapters';
 export const BIBLE_BACKUP_START_DATE_KEY = 'bible_backup_start_date';
 export const BIBLE_BACKUP_TIMESTAMP_KEY = 'bible_backup_timestamp';
+export const BIBLE_BACKUP_PLAN_KEY = 'bible_backup_plan';
 export const BIBLE_COMPLETION_HISTORY_KEY = 'bible_completion_history';
 
 export const hasBibleBackup = (): boolean => {
@@ -58,6 +60,8 @@ export const resetBibleProgress = (alsoStore: Record<string, string> = {}): bool
         changes[BIBLE_BACKUP_CHAPTERS_KEY] = stored[BIBLE_COMPLETED_CHAPTERS_KEY] ?? null;
         changes[BIBLE_BACKUP_START_DATE_KEY] = stored[BIBLE_START_DATE_KEY] ?? null;
         changes[BIBLE_BACKUP_TIMESTAMP_KEY] = now.toISOString();
+        // The chosen plan stays. The copy has to know with which plan its days were counted.
+        changes[BIBLE_BACKUP_PLAN_KEY] = stored[BIBLE_PLAN_KEY] ?? null;
     }
 
     try {
@@ -84,6 +88,8 @@ export const archiveAndRestartBible = (): boolean => {
 
 export interface BibleProgress {
     bibleStartDate: string | null; // ISO Date string (YYYY-MM-DD)
+    /** The plan that says what is read on a day. */
+    plan: BiblePlanId;
     completedDays: number[]; // Array of day numbers (1-365)
     completedChapters: Record<number, string[]>; // Map of day -> array of completed chapter titles, each in the language in which it was read
     missedDays: number[]; // Array of missed day numbers based on start date
@@ -124,6 +130,8 @@ export function useBibleProgress(): BibleProgress {
         const parsed = saved ? JSON.parse(saved) : {};
         return parsed;
     });
+
+    const [plan, setPlan] = useState(currentPlan);
 
     // Read again each time, so that it is right after midnight too
     const today = localISODate();
@@ -180,6 +188,7 @@ export function useBibleProgress(): BibleProgress {
             } else {
                 setCompletedChaptersState({});
             }
+            setPlan(currentPlan());
         };
 
         const handleVisibilityChange = () => {
@@ -319,6 +328,7 @@ export function useBibleProgress(): BibleProgress {
 
     return {
         bibleStartDate,
+        plan,
         completedDays,
         completedChapters,
         missedDays,

@@ -4,7 +4,7 @@
  * back. Pure: works on the values it is given and touches no storage.
  */
 import {
-    addToArchive, hasProgress, isCoveredBy, journeyWrites, missingFrom, readArchive, readJourney, toArchive, toChapters, toDays,
+    addToArchive, changePlan, hasProgress, isCoveredBy, journeyWrites, missingFrom, readArchive, readJourney, toArchive, toChapters, toDays,
     JOURNEY_KEYS, RESET_COPY_KEYS, type BibleJourney,
 } from './bibleJourney';
 import { isFields } from './counts';
@@ -92,18 +92,23 @@ function undoValue(key: string, before: string | null, after: string | null, now
 // ─── Bible ─────────────────────────────────────────────────────────────────
 
 /** The same journey went on after the import: only the days and chapters that came from the file are taken out. */
-function undoDays(before: BibleJourney, after: BibleJourney, now: BibleJourney): BibleJourney {
+function undoDays(old: BibleJourney, imported: BibleJourney, now: BibleJourney): BibleJourney {
+    // Days can only be compared in one plan: the one in which something was read since
+    const [before, after] = [old, imported].map((journey) => changePlan(journey, now.plan));
     const chapters: Record<string, string[]> = {};
     for (const day of Object.keys({ ...before.completed_chapters, ...now.completed_chapters })) {
         const [then, imported, current] = [before, after, now].map((journey) => journey.completed_chapters[day] ?? []);
         chapters[day] = undoItems(then, imported, current, 'union-values') as string[];
     }
-    return {
+    const undone = {
         start_date: now.start_date === after.start_date ? before.start_date : now.start_date,
         completed_days: toDays(undoItems(before.completed_days, after.completed_days, now.completed_days, 'union-values')),
         completed_chapters: toChapters(chapters),
         ...(now.chunk_progress && { chunk_progress: now.chunk_progress }),
+        ...(now.plan && { plan: now.plan }),
     };
+    // The import can have brought its plan with it. A plan that was chosen since stays.
+    return changePlan(undone, now.plan === imported.plan ? old.plan : now.plan);
 }
 
 function undoBible(record: ImportUndoRecord, current: Values, now: number): Values {

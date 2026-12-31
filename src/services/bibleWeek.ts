@@ -1,8 +1,8 @@
 /** The readings of the next days are on the device before they are needed, so that they open without internet. */
-import biblePlan from '../data/bibleInYearPlan.json';
 import { readJson } from '../data-safety/safeStorage';
 import type { Language } from '../types';
-import { getPlanDay, isYearRead } from '../utils/biblePlanDay';
+import { PLAN_DAYS, getPlanDay, isYearRead } from '../utils/biblePlanDay';
+import { citationsOf, currentPlan, dayOfPlan } from '../utils/biblePlans';
 import { localISODate } from '../utils/dates';
 import { keepBooksOf } from './bibleText';
 import { savesData, usesMobileData } from './keptFiles';
@@ -17,7 +17,8 @@ export async function keepWeekOfBible(language: Language): Promise<void> {
     const hasBegun = startDate || completedDays.length > 0 || Object.keys(readJson<Record<string, string[]>>('bible_completed_chapters', {})).length > 0;
     if (!hasBegun || isYearRead(completedDays)) return;
     const first = getPlanDay({ startDate, completedDays, today: localISODate() });
-    const citations = biblePlan.slice(first - 1, first + DAYS_AHEAD)
-        .flatMap((day) => [day.first_reading, day.second_reading, day.psalm_proverbs]).filter((citation) => citation !== null);
+    const plan = currentPlan();
+    const citations: string[] = [];
+    for (let day = first; day <= Math.min(first + DAYS_AHEAD, PLAN_DAYS); day++) citations.push(...citationsOf(dayOfPlan(plan, day)));
     await keepBooksOf(citations, language);
 }

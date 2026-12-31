@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Languages, Database, ChevronRight, ChevronDown, Download, RefreshCw, BookOpen, Trash2, History, Archive, FileDown } from 'lucide-react';
+import { Languages, Database, ChevronRight, ChevronDown, Download, RefreshCw, BookOpen, Trash2, History, Archive, FileDown, CalendarDays } from 'lucide-react';
 import { Card } from '../ui/Card';
 import { getBibleBackupDate } from '../../hooks/useBibleProgress';
 import { BackupReminder } from './BackupReminder';
@@ -22,8 +22,11 @@ interface GeneralSectionProps {
     onImportDataClick: () => void;
     onRestorePointsClick: () => void;
     onPastJourneysClick: () => void;
+    onBiblePlanClick: () => void;
+    biblePlanLabel: string;
     onOfflineBibleClick: () => void;
     translations: {
+        biblePlan: string;
         general: string;
         language: string;
         offlineBible: string;
@@ -50,6 +53,8 @@ export function GeneralSection({
     onImportDataClick,
     onRestorePointsClick,
     onPastJourneysClick,
+    onBiblePlanClick,
+    biblePlanLabel,
     onOfflineBibleClick,
     translations,
     currentLanguage
@@ -85,6 +90,23 @@ export function GeneralSection({
                     </div>
                     <div className="settings-item-right">
                         <span className="settings-item-value">{currentLanguage}</span>
+                    </div>
+                </button>
+
+                <button
+                    className="settings-list-item"
+                    onClick={onBiblePlanClick}
+                    style={{ borderBottom: '1px solid var(--hairline)' }}
+                >
+                    <div className="settings-item-left">
+                        <CalendarDays className="settings-icon" size={20} />
+                        <span className="settings-item-text">
+                            <span className="settings-item-label">{translations.biblePlan}</span>
+                            <span className="settings-item-desc">{biblePlanLabel}</span>
+                        </span>
+                    </div>
+                    <div className="settings-item-right">
+                        <ChevronRight className="settings-chevron" size={20} />
                     </div>
                 </button>
 
