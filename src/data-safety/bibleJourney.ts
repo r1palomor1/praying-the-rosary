@@ -3,6 +3,7 @@
  * chapters read since. Two journeys with the same start date are the same
  * journey. Everything here works on plain values and touches no storage.
  */
+import { hasChapter } from '../utils/bibleChapterId';
 import { isDay, isFields } from './counts';
 import { JOURNEY_ARCHIVE_KEY } from './keyRegistry';
 
@@ -117,7 +118,7 @@ export function missingFrom(journey: BibleJourney, other: BibleJourney): { days:
     let chapters = 0;
     for (const [day, titles] of Object.entries(journey.completed_chapters)) {
         if (other.completed_days.includes(Number(day)) || days.includes(Number(day))) continue;
-        chapters += titles.filter((title) => !other.completed_chapters[day]?.includes(title)).length;
+        chapters += titles.filter((title) => !hasChapter(other.completed_chapters[day], title)).length;
     }
     return { days: days.length, chapters };
 }

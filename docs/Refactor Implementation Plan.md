@@ -1097,6 +1097,7 @@ Fixes B-07, B-08 and the screen half of B-12. If Phase 6.1 is not finished, do t
   5. Mark a chapter complete when its last part has **finished**, not when it starts (`BibleInYearScreen.tsx:495-505`, `useBiblePlayback.ts:350`).
   6. Fix the button text `'Marcar como le�do'` at line 1062 to "Marcar como leído".
 - **Done when:** half a day read in English shows as half done after switching to Spanish, and running the migration twice changes nothing.
+- **Points 1 to 4 built on December 31, 2026, in a safer way:** there is no new key and no migration. The saved names stay as they are, in the language in which they were read, and `src/utils/bibleChapterId.ts` knows that "Genesis 1" and "Génesis 1" are the same chapter. So nothing can be lost, every old and new backup works, and an older version of the app reads the marks as before. A place inside a chapter stays with its own language, because the texts have different lengths.
 
 #### T4.4.4 — A beautiful Bible page [Enhance]
 

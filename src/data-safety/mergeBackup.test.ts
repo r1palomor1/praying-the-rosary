@@ -228,6 +228,13 @@ describe('the Bible journey', () => {
         expect(past(result)).toBeNull();
     });
 
+    it('a chapter that was read in the other language is not a loss, and both names stay', () => {
+        const spanish = store(journey('2026-10-01', [1], { 2: ['Génesis 3', 'Salmos 104'] }));
+        const file = journey('2026-10-01', [1], { 2: ['Genesis 3', 'Psalms 104'] });
+        expect(plan(spanish, file, { ...merge, mode: 'replace' }).summary.bible.lostChapters).toBe(0);
+        expect(read(after(spanish, file), 'bible_completed_chapters')).toEqual({ 2: ['Génesis 3', 'Salmos 104', 'Genesis 3', 'Psalms 104'] });
+    });
+
     it('one side without a start date: the same journey', () => {
         const file = journey('2026-10-01', [3]);
         expect(after(store({ bible_completed_days: [1] }), file)).toMatchObject({ bible_start_date: '2026-10-01', bible_completed_days: '[1,3]' });

@@ -147,6 +147,38 @@ test.describe('T4.4.3: a chapter counts when its last part has finished', () => 
     });
 });
 
+for (const [read, other, saved, rest] of [
+    ['en', 'es', 'Genesis 1', ['Génesis 2', 'Salmos 19']],
+    ['es', 'en', 'Génesis 1', ['Genesis 2', 'Psalms 19']],
+] as const) {
+    test(`T4.4.3: what was read in one language counts in the other, ${read} to ${other}`, async ({ page, context }) => {
+        const chapter = (name: string) => page.locator('.reading-card-sacred', { hasText: name });
+        const done = page.getByText(/^\d+%/);
+        await startBible(context, 0, [], read);
+        await inventBible(context, { 'GEN 1': ['Invented one.'], 'GEN 2': ['Invented two.'], 'PSA 19': ['Invented psalm.'] });
+        await page.goto('/#/bible-in-year');
+        await chapter(saved).click();
+        await page.locator('.mark-read-btn').click();
+        await expect(done).toHaveText(/33%/);
+
+        await page.evaluate((language) => localStorage.setItem('rosary_settings', JSON.stringify({ language })), other);
+        await page.reload();
+        await expect(chapter(rest[0])).toBeVisible();
+        await expect(done).toHaveText(/33%/);
+        expect(await stored(page, 'bible_completed_chapters'), 'the saved name stays').toEqual({ 1: [saved] });
+
+        // Quick play goes on with the second chapter, and then all of the day was read
+        const voice = await takeOverSpeech(page);
+        await button(page, other === 'es' ? 'Reproducir todo' : 'Play All').click();
+        await voice.finishUntil(/Invented/);
+        expect(await voice.now()).toMatch(/Invented two/);
+        await voice.finishUntil(/Invented psalm/);
+        await voice.finish();
+        expect(await stored(page, 'bible_completed_chapters')).toEqual({ 1: [saved, ...rest] });
+        expect(await stored(page, 'bible_completed_days')).toEqual([1]);
+    });
+}
+
 test('T4.4.3: "Mark as Read" has all its letters in Spanish', async ({ page, context }) => {
     await startBible(context, 0, [], 'es');
     await page.goto('/#/bible-in-year');

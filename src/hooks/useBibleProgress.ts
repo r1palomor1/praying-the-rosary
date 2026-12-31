@@ -4,6 +4,7 @@ import { JOURNEY_ARCHIVE_KEY } from '../data-safety/keyRegistry';
 import { copiesOfUnreadable } from '../data-safety/mergeLists';
 import { readJson } from '../data-safety/safeStorage';
 import { readEverything, storeAll } from '../data-safety/storeAll';
+import { chapterId as idOf, hasChapter } from '../utils/bibleChapterId';
 import { getPlanDay, isYearRead } from '../utils/biblePlanDay';
 import { chaptersOf, isWhole, type BibleReading } from '../utils/bibleReadings';
 import { diffDays, localISODate } from '../utils/dates';
@@ -84,7 +85,7 @@ export const archiveAndRestartBible = (): boolean => {
 export interface BibleProgress {
     bibleStartDate: string | null; // ISO Date string (YYYY-MM-DD)
     completedDays: number[]; // Array of day numbers (1-365)
-    completedChapters: Record<number, string[]>; // Map of day -> array of completed chapter titles
+    completedChapters: Record<number, string[]>; // Map of day -> array of completed chapter titles, each in the language in which it was read
     missedDays: number[]; // Array of missed day numbers based on start date
     /** The day to read, always 1 to 365. */
     planDay: number;
@@ -229,7 +230,7 @@ export function useBibleProgress(): BibleProgress {
         const saved = localStorage.getItem(BIBLE_COMPLETED_CHAPTERS_KEY);
         const prev = saved ? JSON.parse(saved) : {};
         const dayChapters = prev[day] || [];
-        if (dayChapters.includes(chapterId)) return;
+        if (hasChapter(dayChapters, chapterId)) return;
 
         const updated = { ...prev, [day]: [...dayChapters, chapterId] };
 
@@ -244,9 +245,9 @@ export function useBibleProgress(): BibleProgress {
         const saved = localStorage.getItem(BIBLE_COMPLETED_CHAPTERS_KEY);
         const prev = saved ? JSON.parse(saved) : {};
         const dayChapters = prev[day] || [];
-        if (!dayChapters.includes(chapterId)) return;
+        if (!hasChapter(dayChapters, chapterId)) return;
 
-        const updated = { ...prev, [day]: dayChapters.filter((id: string) => id !== chapterId) };
+        const updated = { ...prev, [day]: dayChapters.filter((title: string) => idOf(title) !== idOf(chapterId)) };
         localStorage.setItem(BIBLE_COMPLETED_CHAPTERS_KEY, JSON.stringify(updated));
         setCompletedChaptersState(updated);
         window.dispatchEvent(new Event('bible-progress-updated'));
@@ -256,14 +257,14 @@ export function useBibleProgress(): BibleProgress {
     const completeDayIfRead = (day: number, readings: readonly BibleReading[]) => {
         if (!isWhole(readings)) return;
         const read = readJson<Record<string, string[]> | null>(BIBLE_COMPLETED_CHAPTERS_KEY, null)?.[day] ?? [];
-        if (readings.flatMap(chaptersOf).every(({ title }) => read.includes(title))) markDayComplete(day);
+        if (readings.flatMap(chaptersOf).every(({ title }) => hasChapter(read, title))) markDayComplete(day);
     };
 
     const isDayComplete = (day: number) => completedDays.includes(day);
 
     // It's also complete if the day is fully complete, to avoid edge cases.
     const isChapterComplete = (day: number, chapterId: string) =>
-        isDayComplete(day) || (completedChapters[day] || []).includes(chapterId);
+        isDayComplete(day) || hasChapter(completedChapters[day], chapterId);
 
     const getMissedDaysCount = () => missedDays.length;
 
@@ -305,8 +306,10 @@ export function useBibleProgress(): BibleProgress {
             const saved = localStorage.getItem(BIBLE_CHAPTER_CHUNK_PROGRESS_KEY);
             if (!saved) return;
             const progress = JSON.parse(saved);
-            const key = `${day}_${chapterId}`;
-            delete progress[key];
+            // Its place in the other language too: a place is only right in its own text, but the chapter is the same
+            for (const key of Object.keys(progress)) {
+                if (key.startsWith(`${day}_`) && idOf(key.slice(`${day}_`.length)) === idOf(chapterId)) delete progress[key];
+            }
             localStorage.setItem(BIBLE_CHAPTER_CHUNK_PROGRESS_KEY, JSON.stringify(progress));
             window.dispatchEvent(new Event('bible-progress-updated'));
         } catch (e) {
