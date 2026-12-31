@@ -58,6 +58,11 @@ class UnifiedTTSManager {
         return window.speechSynthesis;
     }
 
+    /** What the app speaks now. The voices of the app follow it too: src/voices/readingVoice.ts. */
+    get spoken(): { language: Language; rate: number } {
+        return { language: this.language, rate: this.speechRate };
+    }
+
     get available(): boolean {
         return this.synth !== undefined;
     }

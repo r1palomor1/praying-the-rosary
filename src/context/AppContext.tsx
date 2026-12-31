@@ -1,6 +1,6 @@
 import { createContext, useContext, useState, useEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
-import type { Announcement, Language, MeditationSilence, MysterySetType, PrayerVoice, UserSession, VoiceNames } from '../types';
+import type { Announcement, Language, MeditationSilence, MysterySetType, PrayerVoice, ReadingVoices, UserSession, VoiceNames } from '../types';
 import { getTodaysMystery } from '../utils/mysterySelector';
 import { localISODate } from '../utils/dates';
 import { subscribeToData } from '../data-safety/dataEvents';
@@ -12,6 +12,7 @@ import { putAwayOtherMysteries } from '../utils/unfinishedRosary';
 import { requestAudio, stopAudioOf, type AudioOwner } from '../audio/audioOwner';
 import { ttsManager } from '../utils/ttsManager';
 import { allowScreenOn } from '../utils/wakeLock';
+import { readingVoice } from '../voices/readingVoice';
 import { PrayerFlowEngine } from '../utils/prayerFlowEngine';
 
 /** Who speaks, and what to do when something else begins to speak. */
@@ -42,6 +43,8 @@ interface AppContextType {
     setPrayerVoice: (voice: PrayerVoice) => void;
     voiceNames: VoiceNames;
     setVoiceNames: (names: VoiceNames) => void;
+    readingVoices: ReadingVoices;
+    setReadingVoices: (voices: ReadingVoices) => void;
     keepScreenOn: boolean;
     setKeepScreenOn: (keep: boolean) => void;
     beadVibration: boolean;
@@ -94,6 +97,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const [announcement, setAnnouncement] = useState(firstSettings.announcement);
     const [prayerVoice, setPrayerVoice] = useState(firstSettings.prayerVoice);
     const [voiceNames, setVoiceNames] = useState(firstSettings.voiceNames);
+    const [readingVoices, setReadingVoices] = useState(firstSettings.readingVoices);
     const [keepScreenOn, setKeepScreenOn] = useState(firstSettings.keepScreenOn);
     const [beadVibration, setBeadVibration] = useState(firstSettings.beadVibration);
     const [meditationSilence, setMeditationSilence] = useState(firstSettings.meditationSilence);
@@ -146,7 +150,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const [isPlaying, setIsPlaying] = useState(false);
     const [currentEngine, setCurrentEngine] = useState('initializing');
 
-    const settings: UsedSettings = { language, theme, audioEnabled, volume, speechRate, fontSize, mysteryLayout, announcement, prayerVoice, voiceNames, keepScreenOn, beadVibration, meditationSilence, readIntentions };
+    const settings: UsedSettings = { language, theme, audioEnabled, volume, speechRate, fontSize, mysteryLayout, announcement, prayerVoice, voiceNames, readingVoices, keepScreenOn, beadVibration, meditationSilence, readIntentions };
     const latestSettings = useRef(settings);
     useEffect(() => { latestSettings.current = settings; });
 
@@ -168,6 +172,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         setAnnouncement(stored.announcement);
         setPrayerVoice(stored.prayerVoice);
         setVoiceNames(stored.voiceNames);
+        setReadingVoices(stored.readingVoices);
         setKeepScreenOn(stored.keepScreenOn);
         setBeadVibration(stored.beadVibration);
         setMeditationSilence(stored.meditationSilence);
@@ -215,6 +220,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         ttsManager.setSpeechRate(speechRate);
     }, [language, volume, speechRate]);
     useEffect(() => ttsManager.setVoiceNames(voiceNames), [voiceNames]);
+    useEffect(() => readingVoice.setVoices(readingVoices), [readingVoices]);
     useEffect(() => allowScreenOn(keepScreenOn), [keepScreenOn]);
 
     // Apply font size to document whenever it changes
@@ -389,6 +395,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
         setPrayerVoice,
         voiceNames,
         setVoiceNames,
+        readingVoices,
+        setReadingVoices,
         keepScreenOn,
         setKeepScreenOn,
         beadVibration,

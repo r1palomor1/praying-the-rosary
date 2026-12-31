@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import { Icon } from './ui/Icon';
 import { useApp } from '../context/AppContext';
-import { speakerFor } from '../audio/audioOwner';
+import { prepareReadingVoice, speakerFor } from '../audio/audioOwner';
 import { useBibleProgress } from '../hooks/useBibleProgress';
 import { killBiblePlayback, getBiblePlaying, getBiblePlayingId, getBibleActiveChapterId, getBibleActiveChapterTitle, getBibleActiveChunkIndex } from '../hooks/useBiblePlayback';
 import biblePlan from '../data/bibleInYearPlan.json';
@@ -46,6 +46,7 @@ const speaker = speakerFor('bible', killBiblePlayback);
 
 export default function BibleInYearScreen({ onBack, keepsReading = false }: Props) {
     const { language } = useApp();
+    useEffect(prepareReadingVoice, []);
 
     const {
         markDayComplete,

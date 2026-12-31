@@ -58,3 +58,17 @@
     outline: 2px solid var(--accent-text);
     outline-offset: 2px;
 }
+
+.voice-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+}
+
+.voice-actions button {
+    flex: 1 1 auto;
+}
+
+.voice-actions button:last-child {
+    flex: 3 1 9.5rem;
+}

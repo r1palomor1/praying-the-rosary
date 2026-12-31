@@ -1,0 +1,18 @@
+{
+    "kristin": {
+        "language": "en", "gender": "female", "name": "Kristin", "marks": { ":": ";" }, "scales": [0.667, 1.1111, 0.8],
+        "from": "https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_US/kristin/medium", "licence": "Public domain (recordings of LibriVox)"
+    },
+    "john": {
+        "language": "en", "gender": "male", "name": "John", "marks": { ":": ";" }, "scales": [0.667, 1.1111, 0.8],
+        "from": "https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_US/john/medium", "licence": "Public domain (recordings of LibriVox)"
+    },
+    "claude": {
+        "language": "es", "gender": "female", "name": "Claude", "accent": "mexico", "marks": {}, "scales": [0.667, 1.1765, 0.8],
+        "from": "https://huggingface.co/rhasspy/piper-voices/tree/main/es/es_MX/claude/high", "licence": "Apache 2.0"
+    },
+    "davefx": {
+        "language": "es", "gender": "male", "name": "Davefx", "accent": "spain", "marks": { ";": "," }, "scales": [0.5, 1.1765, 0.333],
+        "from": "https://huggingface.co/rhasspy/piper-voices/tree/main/es/es_ES/davefx/medium", "licence": "CC0"
+    }
+}

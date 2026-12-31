@@ -1,6 +1,6 @@
 /** Combines settings, field by field. The file wins in both modes, and fields nobody knows are kept. Pure. */
 import { isFields, type Fields } from './counts';
-import { MEDITATION_SILENCES, isVoiceNames } from '../utils/storage';
+import { MEDITATION_SILENCES, isReadingVoices, isVoiceNames } from '../utils/storage';
 import { findKeyEntry } from './keyRegistry';
 import type { SectionSummary } from './mergeBackup';
 
@@ -19,6 +19,7 @@ const USABLE_FIELD: Record<string, (value: unknown) => boolean> = {
     announcement: oneOf('short', 'standard', 'full'),
     prayerVoice: oneOf('recorded', 'phone'),
     voiceNames: isVoiceNames,
+    readingVoices: isReadingVoices,
     keepScreenOn: oneOf(true, false),
     beadVibration: oneOf(true, false),
     meditationSilence: oneOf(...MEDITATION_SILENCES),

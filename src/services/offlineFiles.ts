@@ -1,66 +1,79 @@
 /**
- * "Download for offline": puts all files of one language on the device, and tells how far it is.
- * It goes on when the settings are closed. Used for the recorded prayers and for the Bible.
+ * "Download for offline": puts all files of one kind on the device, and tells how far it is.
+ * It goes on when the settings are closed. Used for the recorded prayers, the Bible and the voices.
  */
 import { useSyncExternalStore } from 'react';
-import type { Language } from '../types';
 import { fetchKept, openStore } from './keptFiles';
 
 export interface OfflineState {
     status: 'unknown' | 'unavailable' | 'incomplete' | 'complete' | 'downloading' | 'failed';
-    /** How many of the files are on the device. */
+    /** How much of it is on the device: the number of files, or their bytes when each size is known. */
     kept: number;
     total: number;
-    /** Of all files of this language together. */
+    /** Of all its files together. */
     bytes: number;
+}
+
+interface FileList {
+    urls: string[];
+    bytes: number;
+    /** Of each file, when they are very different. */
+    sizes?: number[];
 }
 
 const AT_ONCE = 6;
 const UNKNOWN: OfflineState = { status: 'unknown', kept: 0, total: 0, bytes: 0 };
 
-/** `listFiles` gives null when the list cannot be read now. */
-export function createOfflineFiles(store: string, listFiles: (language: Language) => Promise<{ urls: string[]; bytes: number } | null>) {
-    let states: Record<Language, OfflineState> = { en: UNKNOWN, es: UNKNOWN };
-    const listeners = new Set<() => void>();
-    const downloads = new Map<Language, AbortController>();
+const sumOf = (numbers: number[]) => numbers.reduce((sum, number) => sum + number, 0);
+const sizeOf = ({ sizes }: FileList, index: number) => sizes?.[index] ?? 1;
+const totalOf = (list: FileList) => sumOf(list.urls.map((_, index) => sizeOf(list, index)));
 
-    function change(language: Language, state: Partial<OfflineState>): void {
-        states = { ...states, [language]: { ...states[language], ...state } };
+/** `listFiles` gives null when the list cannot be read now. Two kinds may need the same file. */
+export function createOfflineFiles<Kind extends string>(store: string, kinds: readonly Kind[], listFiles: (kind: Kind) => Promise<FileList | null>) {
+    let states = Object.fromEntries(kinds.map((kind) => [kind, UNKNOWN])) as Record<Kind, OfflineState>;
+    const listeners = new Set<() => void>();
+    const downloads = new Map<Kind, AbortController>();
+
+    function change(kind: Kind, state: Partial<OfflineState>): void {
+        states = { ...states, [kind]: { ...states[kind], ...state } };
         for (const listener of [...listeners]) listener();
     }
 
+    const addressesIn = async (cache: Cache) => new Set((await cache.keys()).map(({ url }) => new URL(url).pathname));
+
     /** Looks what is on the device now. */
-    async function look(language: Language): Promise<void> {
-        if (downloads.has(language)) return;
-        const [list, cache] = await Promise.all([listFiles(language), openStore(store)]);
-        if (downloads.has(language)) return;
+    async function look(kind: Kind): Promise<void> {
+        if (downloads.has(kind)) return;
+        const [list, cache] = await Promise.all([listFiles(kind), openStore(store)]);
+        if (downloads.has(kind)) return;
         if (!list || !cache) {
-            change(language, { status: 'unavailable' });
+            change(kind, { status: 'unavailable' });
             return;
         }
-        const onDevice = new Set((await cache.keys()).map(({ url }) => new URL(url).pathname));
-        const kept = list.urls.filter((url) => onDevice.has(url)).length;
-        if (downloads.has(language)) return;
-        change(language, { status: kept === list.urls.length ? 'complete' : 'incomplete', kept, total: list.urls.length, bytes: list.bytes });
+        const onDevice = await addressesIn(cache);
+        if (downloads.has(kind)) return;
+        const total = totalOf(list);
+        const kept = sumOf(list.urls.map((url, index) => (onDevice.has(url) ? sizeOf(list, index) : 0)));
+        change(kind, { status: list.urls.every((url) => onDevice.has(url)) ? 'complete' : 'incomplete', kept, total, bytes: list.bytes });
     }
 
-    async function download(language: Language): Promise<void> {
-        if (downloads.has(language)) return;
+    async function download(kind: Kind): Promise<void> {
+        if (downloads.has(kind)) return;
         const stop = new AbortController();
-        downloads.set(language, stop);
+        downloads.set(kind, stop);
         const { signal } = stop;
-        const list = await listFiles(language);
-        const urls = [...(list?.urls ?? [])];
+        const list = await listFiles(kind);
+        const files = (list?.urls ?? []).map((url, index) => ({ url, size: sizeOf(list!, index) }));
         let kept = 0;
-        let hasFailed = urls.length === 0;
-        change(language, { status: 'downloading', kept, ...(list && { total: urls.length, bytes: list.bytes }) });
+        let hasFailed = files.length === 0;
+        change(kind, { status: 'downloading', kept, ...(list && { total: totalOf(list), bytes: list.bytes }) });
 
         const fetchNext = async (): Promise<void> => {
-            for (let url = urls.pop(); url && !signal.aborted && !hasFailed; url = urls.pop()) {
+            for (let file = files.pop(); file && !signal.aborted && !hasFailed; file = files.pop()) {
                 try {
                     // To the end, so that nothing is counted before it is there
-                    await (await fetchKept(store, url, signal)).blob();
-                    change(language, { kept: ++kept });
+                    await (await fetchKept(store, file.url, signal)).blob();
+                    change(kind, { kept: kept += file.size });
                 } catch (error) {
                     if (signal.aborted) return;
                     console.warn('A download stopped:', error);
@@ -70,30 +83,34 @@ export function createOfflineFiles(store: string, listFiles: (language: Language
         };
         await Promise.all(Array.from({ length: AT_ONCE }, fetchNext));
 
-        downloads.delete(language);
+        downloads.delete(kind);
         // A device that is full uses a file but does not keep it, so look at what is really there
-        await look(language);
-        if (!signal.aborted && states[language].status !== 'complete') change(language, { status: 'failed' });
+        await look(kind);
+        if (!signal.aborted && states[kind].status !== 'complete') change(kind, { status: 'failed' });
     }
 
-    async function remove(language: Language): Promise<void> {
-        const [list, cache] = await Promise.all([listFiles(language), openStore(store)]);
-        if (list && cache) await Promise.all(list.urls.map((url) => cache.delete(url)));
-        await look(language);
+    async function remove(kind: Kind): Promise<void> {
+        const [list, cache] = await Promise.all([listFiles(kind), openStore(store)]);
+        if (list && cache) {
+            const onDevice = await addressesIn(cache);
+            // What another complete download needs stays
+            const others = await Promise.all(kinds.filter((other) => other !== kind && states[other].status !== 'unknown').map(listFiles));
+            const needed = new Set(others.flatMap((other) => (other?.urls.every((url) => onDevice.has(url)) ? other.urls : [])));
+            await Promise.all(list.urls.filter((url) => !needed.has(url)).map((url) => cache.delete(url)));
+        }
+        await look(kind);
     }
 
     return {
         look,
         download,
         /** What has been downloaded stays. */
-        stop: (language: Language) => downloads.get(language)?.abort(),
+        stop: (kind: Kind) => downloads.get(kind)?.abort(),
         remove,
-        stateOf: (language: Language) => states[language],
-        useStates: (): Record<Language, OfflineState> => useSyncExternalStore((listener) => {
+        stateOf: (kind: Kind) => states[kind],
+        useStates: (): Record<Kind, OfflineState> => useSyncExternalStore((listener) => {
             listeners.add(listener);
             return () => listeners.delete(listener);
         }, () => states),
     };
 }
-
-export type OfflineFiles = ReturnType<typeof createOfflineFiles>;

@@ -87,7 +87,7 @@ export async function keepBooksOf(citations: readonly string[], language: Langua
 }
 
 /** "Download the whole Bible" */
-export const offlineBible = createOfflineFiles(BIBLE_CACHE, async (language) => {
+export const offlineBible = createOfflineFiles(BIBLE_CACHE, ['en', 'es'], async (language) => {
     try {
         const { bytes } = await withLimit(TIME_LIMIT_MS, async (signal): Promise<{ bytes: number }> => (await fetch(`${FOLDER}/${language}/index.json`, { signal })).json());
         return { urls: BIBLE_BOOKS.map(({ id }) => addressOf(id, language)), bytes };

@@ -7,9 +7,13 @@
  * It keeps its place, and does not go on by itself afterwards.
  */
 import { ttsManager, type SpokenSegment } from '../utils/ttsManager';
+import { readingVoice } from '../voices/readingVoice';
 import { clipDeck, silenceOf, type Clip, type ClipEvents } from './clipDeck';
 
 export type AudioOwner = 'rosary' | 'sacred' | 'sacred-quick-play' | 'bible' | 'readings' | 'ai-chat' | 'inspiration' | 'app';
+
+/** They may have a voice of the app: src/voices/readingVoice.ts. The Rosary has its recordings. */
+const READERS: readonly AudioOwner[] = ['bible', 'readings', 'ai-chat', 'inspiration'];
 
 interface AudioClaim {
     onLost: () => void;
@@ -34,9 +38,27 @@ export class AudioToken {
      */
     speak(segments: SpokenSegment[], onEnd?: () => void, { continues = false } = {}): boolean {
         if (!this.isValid) return false;
-        clipDeck.stop();
-        ttsManager.setOnEnd(() => { if (this.isValid) onEnd?.(); });
-        void ttsManager.speakSegments(segments, { continues });
+        const end = () => { if (this.isValid) onEnd?.(); };
+        const speakWithPhone = (texts: SpokenSegment[]) => {
+            ttsManager.setOnEnd(end);
+            void ttsManager.speakSegments(texts, { continues });
+        };
+        readingVoice.stop();
+        if (!READERS.includes(this.owner) || !readingVoice.isChosen) {
+            speakWithPhone(segments);
+            return true;
+        }
+        ttsManager.stop();
+        readingVoice.speak(segments, {
+            onEnd: end,
+            onInterrupted: () => { if (this.isValid) tell(this); },
+            onFailed: (rest) => {
+                if (!this.isValid) return;
+                // A locked phone may say that it spoke when nothing was heard. Then nothing may count as read
+                if (document.hidden) tell(this);
+                else speakWithPhone(rest);
+            },
+        });
         return true;
     }
 
@@ -83,7 +105,7 @@ let current: AudioToken | null = null;
 
 function stopSound(): void {
     ttsManager.stop();
-    clipDeck.stop();
+    readingVoice.stop(); // and the recordings
 }
 
 /** Takes the audio. Whoever had it stops. The same owner may ask again, for example for its next text. */
@@ -121,6 +143,9 @@ export function speakerFor(owner: AudioOwner, onLost: () => void) {
         stop: () => stopAudioOf(owner),
     };
 }
+
+/** For a screen that will read something aloud: the voice of the app takes some seconds to start. */
+export const prepareReadingVoice = () => readingVoice.prepare();
 
 /** See `ttsManager.prepareInTap`. */
 export const prepareAudioInTap = () => ttsManager.prepareInTap();

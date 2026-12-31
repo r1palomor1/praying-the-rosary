@@ -1,0 +1,2 @@
+# The app compares the size of these files, so Git may not change their line ends
+public/voices/** -text

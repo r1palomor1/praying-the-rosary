@@ -12,7 +12,7 @@ import {
 import { Icon } from './ui/Icon';
 import { useApp } from '../context/AppContext';
 import { useDataVersion } from '../data-safety/dataEvents';
-import { speakerFor } from '../audio/audioOwner';
+import { prepareReadingVoice, speakerFor } from '../audio/audioOwner';
 import {
     killDailyReadingsPlayback,
     getDailyReadingsActiveId,
@@ -75,6 +75,7 @@ const speaker = speakerFor('readings', killDailyReadingsPlayback);
 
 export default function DailyReadingsScreen({ onBack }: { onBack: () => void }) {
     const { language } = useApp();
+    useEffect(prepareReadingVoice, []);
     const [currentDate, setCurrentDate] = useState(new Date());
     const [data, setData] = useState<DailyReadingsData | null>(null);
     // The day `data` belongs to, YYYY-MM-DD

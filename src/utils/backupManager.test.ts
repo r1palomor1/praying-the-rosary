@@ -88,7 +88,7 @@ describe('the app of commit 34c862c and a new file', () => {
     it('keeps its own settings from a file that also has the new ones', async () => {
         loadIntoStorage(storageDumps.heavyUser);
         const settings = JSON.parse(storageDumps.heavyUser.rosary_settings);
-        const added = { announcement: 'full', prayerVoice: 'phone', keepScreenOn: false, voiceNames: { en: { leader: 'Samantha' } }, beadVibration: true, meditationSilence: 30, readIntentions: true };
+        const added = { announcement: 'full', prayerVoice: 'phone', keepScreenOn: false, voiceNames: { en: { leader: 'Samantha' } }, readingVoices: { es: 'male' }, beadVibration: true, meditationSilence: 30, readIntentions: true };
         localStorage.setItem('rosary_settings', JSON.stringify({ ...settings, ...added }));
         const newFile = await OldBackupManager.parseBackupFile(fileOf(await BackupManager.exportData()));
         localStorage.removeItem('rosary_settings');

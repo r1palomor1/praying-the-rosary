@@ -40,7 +40,8 @@ export default defineConfig({
       workbox: {
         globPatterns: ['**/*.{js,css,html,ico,png,svg,json,woff2}'],
         // 11 MB. A book is kept on the device when it is first needed: see src/services/bibleText.ts
-        globIgnores: ['**/node_modules/**/*', 'bible/v1/*/???.json'],
+        // The words of the English voices come with the voice: see src/voices/offlineVoices.ts
+        globIgnores: ['**/node_modules/**/*', 'bible/v1/*/???.json', 'voices/v1/english.json'],
         // An address of the server, such as /api/health, shows its answer and not the app
         navigateFallbackDenylist: [/^\/api\//]
       }

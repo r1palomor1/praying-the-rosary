@@ -169,11 +169,11 @@ describe('merge', () => {
         expect(announcement('loud')).toBeUndefined();
 
         const settings = (more: object) => read(after(device, { rosary_settings: more }), 'rosary_settings');
-        const voices = { prayerVoice: 'phone', keepScreenOn: false, voiceNames: { en: { leader: 'Samantha' }, es: { response: 'Jorge' } } };
+        const voices = { prayerVoice: 'phone', keepScreenOn: false, voiceNames: { en: { leader: 'Samantha' }, es: { response: 'Jorge' } }, readingVoices: { en: 'female', es: 'male' } };
         expect(settings(voices)).toMatchObject(voices);
         const praying = { beadVibration: true, meditationSilence: 30, readIntentions: true };
         expect(settings(praying)).toMatchObject(praying);
-        for (const field of ['prayerVoice', 'keepScreenOn', 'voiceNames', 'beadVibration', 'meditationSilence', 'readIntentions']) {
+        for (const field of ['prayerVoice', 'keepScreenOn', 'voiceNames', 'readingVoices', 'beadVibration', 'meditationSilence', 'readIntentions']) {
             for (const unusable of ['loud', 7, null, ['x'], { en: 'Samantha' }, { en: { leader: 3 } }]) expect(settings({ [field]: unusable })[field]).toBeUndefined();
         }
     });

@@ -275,6 +275,8 @@ Phases in the same wave touch different files and can be built at the same time 
 
 **Changed on December 26, 2026, agreed with the owner:** after 4.1 comes **4.3** and then 4.2, so that the Daily Readings return sooner. T4.3.5 needs the bundled Bible, so it is built after 4.2. The rest of 4.4 follows.
 
+**Changed on December 30, 2026, agreed with the owner:** the new Phase **4.6** (better voices) comes directly after 4.2, before T4.3.5 and the rest of 4.4.
+
 **If only a little gets built, build this:** Phases 1.1, 1.2, 1.3, 2.1, 4.1, 4.2, 4.3 and 4.4. They stop the data loss and bring the broken tabs back.
 
 Task tags: **[Fix]** broken now · **[Change]** works, but should work differently · **[Enhance]** new or better for the person praying · **[Upgrade]** newer tools or versions.
@@ -622,7 +624,7 @@ The biggest upgrade in this plan. The Rosary's words never change, so they can b
 
 What this solves together: robotic or missing voices, sound stopping when the screen locks, highlighting that drifts, the disabled Litany highlighting, and silence in the Android app.
 
-This is **not** the earlier Piper, Sherpa or eSpeak attempt. Those ran a voice model on the phone. Here the model runs on the owner's computer, and the phone just plays small audio files.
+This is **not** the earlier Piper, Sherpa or eSpeak attempt. Those ran a voice model on the phone. Here the model runs on the owner's computer, and the phone just plays small audio files. Text that cannot be recorded gets voices on the phone in Phase 4.6.
 
 #### T2.2.1 — Extract the script of spoken phrases [Enhance]
 
@@ -660,7 +662,7 @@ This is **not** the earlier Piper, Sherpa or eSpeak attempt. Those ran a voice m
   2. Speed uses `playbackRate` with `preservesPitch = true`.
   3. Pauses between phrases and between leader and response come from the manifest.
   4. **Self-healing:** if a clip is missing, fails to load in 4 seconds or cannot be decoded, speak that phrase with `SpeechPlayer` and carry on. The prayer never stops because of a file.
-  5. Free text (devotions, Bible, readings, AI) always uses `SpeechPlayer`.
+  5. Free text (devotions, Bible, readings, AI) always uses `SpeechPlayer`. *(Changed on December 27, 2026: outside the Rosary, the voices of Phase 4.6 read it when they are on the device.)*
 - **Done when:** deleting a random clip in development is only noticeable as one phrase in another voice.
 
 #### T2.2.5 — Lock-screen controls and screen-off prayer [Enhance]
@@ -1148,6 +1150,50 @@ Fixes B-07, B-08 and the screen half of B-12. If Phase 6.1 is not finished, do t
 - **Done when:** it works offline for the three bundled years.
 
 **Phase 4.5 exit check:** Home shows the right day, season and colour with the network off, in both languages. Rosary gate items R1 and R2.
+
+## Phase 4.6 — Better voices outside the Rosary
+
+The owner's wish of December 27, 2026: Bible in a Year, Daily Readings and the AI answers should not sound worse than the Rosary. These texts cannot be recorded: the Bible would need more than 2 GB, the readings are protected by copyright, and the answers are new every time. So the phone makes the speech itself, with [Piper](https://github.com/OHF-Voice/piper1-gpl) voices.
+
+**Tested on the owner's phone (Galaxy Z Fold5):** a Piper voice makes speech 3.8 times as fast as it is spoken, without pauses, on one processor core. The Rosary voices (Kokoro) reached 0.44 times, so they are too slow for this. The attempt of November 2025 failed because two of its files were saved error messages, not because of the phone.
+
+**Chosen by the owner:** English **Kristin** (woman) and **John** (man); Spanish **Claude** (woman, Mexico) and **Davefx** (man, Spain). The Rosary keeps its recorded voices.
+
+#### T4.6.1 — Voice files [Enhance]
+
+- **Files:** new `scripts/voices/`, output `public/voices/v1/`.
+- **Do:**
+  1. Store the numbers of each voice with half the length: 32 MB instead of 63 MB. Compare the sound with the original; the difference must be at least 30 dB below the voice.
+  2. Serve the voices, the program that runs them (onnxruntime-web, MIT licence) and the English dictionary from the app's own address. Nothing comes from another company, and none of it is part of the first installation.
+  3. Measure how loud each voice is, and make them equally loud.
+  4. Write down where each voice comes from and its licence. Use only voices that may be used freely.
+- **Done when:** a check compares every file with the list of files (size and SHA-256).
+
+#### T4.6.2 — Pronunciation without eSpeak [Enhance]
+
+- **Why:** eSpeak NG has the GPL licence, which would then apply to the app. It may be used on the computer to check our own results, but no part of it may be in the app.
+- **Files:** new `src/voices/english.ts`, `src/voices/spanish.ts` and tests.
+- **Do:** Spanish by rules, for Mexico and for Spain. English with the misaki dictionary (Apache 2.0), rules for the names that are not in it, numbers, Roman numerals after a name, and words with two pronunciations.
+- **Done when:** every word of both Bibles gets a pronunciation, and the comparison with eSpeak is reported in numbers.
+
+#### T4.6.3 — The voices speak in the app [Enhance]
+
+- **Files:** new `src/voices/voiceWorker.ts` and `src/voices/readingVoice.ts`; `src/audio/audioOwner.ts`.
+- **Do:**
+  1. Everything runs in a worker, so that the screen never freezes. The next sentences are made while one is heard.
+  2. The sound is played like the recordings (`clipDeck`), so reading may go on when the screen is locked.
+  3. Bible, Daily Readings and the AI answers use the chosen voice. The Rosary never does. Sacred Prayers stays as it is until Phase 3.1.
+  4. **Self-healing:** when a voice is missing, too slow or fails, the voice of the phone says that part, and the reading goes on.
+  5. The places in the text, the marks for chapters and the speed in Settings work as before.
+- **Done when:** a whole day of the Bible is read in both languages, also in airplane mode.
+
+#### T4.6.4 — Choose and download a voice in Settings [Enhance]
+
+- **Files:** `VoiceSettings.tsx`, `rosary_settings` (new field `readingVoices`).
+- **Do:** for each language: the woman's voice, the man's voice, or the voice of the device. Nothing is loaded before the person taps **Download**, which shows the real size. Then progress, Listen and Remove. The choice goes into the backup; the files do not. An older version of the app must still accept that backup.
+- **Done when:** a voice can be downloaded, chosen, heard and removed in both languages, and an interrupted download can be continued.
+
+**Phase 4.6 exit check:** the owner listens to one day of the Bible, the Daily Readings and one AI answer in both languages on the phone, once with the screen locked and once in airplane mode. Rosary gate items R1, R6 and R12.
 
 ---
 
@@ -1789,7 +1835,7 @@ Sources: `TODO.md`, `TODO-060526.md`, `AI_COMPANION_PRD.md`, `.agent/workflows/`
 | Debug the local AI setup | T4.1.6 and Phase 5.1 |
 | AI readiness limit | Stays skipped, as decided. T5.2.1 handles failures without dimming the sparkles |
 | Android release build, package size | Phase 7.4 |
-| Better on-device voices (Piper, Sherpa, eSpeak) and cloud voices with timing | Replaced by recorded prayers, Phase 2.2. No voice model on the phone |
+| Better on-device voices (Piper, Sherpa, eSpeak) and cloud voices with timing | The Rosary: recorded prayers, Phase 2.2. Everything else: Piper on the phone, Phase 4.6 (owner's decision of December 27, 2026, after a test on the phone) |
 | Litany highlighting | T2.2.6, only with recorded audio and the owner's approval |
 | Bible Search mode and Thematic Companion (AI Phase 4) | Phase 5.3 |
 | Saved reflections in both languages | T5.1.5 and T5.2.4 |
@@ -1976,6 +2022,14 @@ Tick a task only when its "Done when" is met. Tick a phase only when its exit ch
 - [ ] **T4.5.2** Correct weekday and names · Fix
 - [ ] **T4.5.3** Today in the Church · Enhance
 - [ ] **Phase 4.5 exit check passed and confirmed by the owner**
+
+### Phase 4.6 — Better voices outside the Rosary
+
+- [ ] **T4.6.1** Voice files · Enhance
+- [ ] **T4.6.2** Pronunciation without eSpeak · Enhance
+- [ ] **T4.6.3** The voices speak in the app · Enhance
+- [ ] **T4.6.4** Choose and download a voice in Settings · Enhance
+- [ ] **Phase 4.6 exit check passed and confirmed by the owner**
 
 ## Category 5 — AI features
 

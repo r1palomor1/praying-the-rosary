@@ -1,0 +1,147 @@
+/** Phase 4.6: the voices of the app for the Bible, the readings and the answers. The real voices speak here, without being heard. */
+import type { Page } from '@playwright/test';
+import { expect, settingsWindow, startWithData, stored, test } from './app';
+
+const WORDS = {
+    en: {
+        voices: /^Voices/, bible: 'BIBLE', woman: /^Kristin/, man: /^John/, phone: /^Voice of this device/, listen: 'Listen: Kristin', download: /^Download \d+\sMB: Kristin$/, downloadMan: /^Download \d+\sMB: John$/,
+        here: 'On this device. It also works without internet.', until: 'Until then, the voice of this device reads.', remove: 'Remove: Kristin', sure: 'Tap again to remove: Kristin', removeMan: 'Remove: John', close: 'Close', play: 'Play All', stop: 'Stop',
+    },
+    es: {
+        voices: /^Voces/, bible: 'BIBLIA', woman: /^Claude/, man: /^Davefx/, phone: /^Voz de este dispositivo/, listen: 'Escuchar: Claude', download: /^Descargar \d+\sMB: Claude$/, downloadMan: /^Descargar \d+\sMB: Davefx$/,
+        here: 'En este dispositivo. También funciona sin internet.', until: 'Hasta entonces lee la voz de este dispositivo.', remove: 'Eliminar: Claude', sure: 'Toca otra vez para eliminar: Claude', removeMan: 'Eliminar: Davefx', close: 'Cerrar', play: 'Reproducir todo', stop: 'Detener',
+    },
+};
+type Language = keyof typeof WORDS;
+
+interface Heard {
+    /** Each sound that was played, how long it is, and how loud. */
+    sounds: { seconds: number; loudest: number }[];
+    phone: string[];
+}
+
+/** Every sound ends at once, so a chapter does not take minutes. What the voice of the phone says is written down too. */
+function hearVoices() {
+    const heard: Heard = { sounds: [], phone: [] };
+    Object.assign(window, { heard });
+    const made = new Map<string, Blob>();
+    const { createObjectURL } = URL;
+    URL.createObjectURL = (object: Blob) => {
+        const address = createObjectURL.call(URL, object);
+        made.set(address, object);
+        return address;
+    };
+    HTMLMediaElement.prototype.play = function () {
+        const sound = made.get(this.src);
+        // The silence below is played too, again and again
+        if (!sound || this.loop) return Promise.resolve();
+        void sound.arrayBuffer().then((file) => {
+            const isSpeech = new DataView(file).getUint16(34, true) === 16;
+            if (isSpeech) {
+                const samples = new Int16Array(file, 44);
+                heard.sounds.push({ seconds: samples.length / new DataView(file).getUint32(24, true), loudest: samples.reduce((most, sample) => Math.max(most, Math.abs(sample)), 0) / 32768 });
+            }
+            this.dispatchEvent(new Event('ended'));
+        });
+        return Promise.resolve();
+    };
+    const { speak } = window.speechSynthesis;
+    window.speechSynthesis.speak = (utterance) => {
+        if (utterance.text.trim()) heard.phone.push(utterance.text);
+        speak.call(window.speechSynthesis, utterance);
+    };
+}
+const heard = (page: Page) => page.evaluate(() => (window as unknown as { heard: Heard }).heard);
+
+async function openVoices(page: Page, t: (typeof WORDS)[Language]) {
+    await page.getByRole('button', { name: /^(Settings|Configuración|Ajustes)$/ }).first().click();
+    await settingsWindow(page).getByRole('button', { name: t.voices }).click();
+}
+
+for (const language of ['en', 'es'] as const) {
+    test(`a voice is chosen, heard, downloaded, reads the Bible, and is removed, ${language}`, async ({ page, context }) => {
+        const t = WORDS[language];
+        const button = (name: string | RegExp) => page.getByRole('button', { name, exact: true });
+        await startWithData(context, { rosary_settings: JSON.stringify({ language }) });
+        await context.addInitScript(hearVoices);
+        const large: string[] = [];
+        page.on('request', (request) => { if (/voices\/v1\/.*(bin|wasm|english\.json)$/.test(request.url())) large.push(request.url()); });
+        const samples: string[] = [];
+        page.on('requestfinished', (request) => { if (request.url().endsWith('.m4a')) samples.push(request.url()); });
+        await page.goto('/');
+
+        await openVoices(page, t);
+        await expect(page.getByRole('radio', { name: t.phone })).toBeChecked();
+        await page.getByRole('radio', { name: t.woman }).check();
+        await expect(page.getByText(t.until)).toBeVisible();
+        await button(t.listen).click();
+        await expect.poll(() => samples).toEqual([expect.stringMatching(language === 'en' ? /kristin\/sample/ : /claude\/sample/)]);
+        expect(large, 'nothing large is loaded without being asked for').toEqual([]);
+
+        await button(t.download).click();
+        await expect(page.getByText(t.here)).toBeVisible({ timeout: 30_000 });
+        expect(await stored(page, 'rosary_settings')).toMatchObject({ readingVoices: { [language]: 'female' } });
+
+        // The other one needs less, because they share a part
+        await page.getByRole('radio', { name: t.man }).check();
+        await expect(button(t.downloadMan)).toHaveText(/ 33\sMB$/);
+        await page.getByRole('radio', { name: t.woman }).check();
+        const loaded = large.length;
+        await button(t.close).last().click();
+        await expect(page.locator('dialog[open]')).toHaveCount(1);
+        await page.keyboard.press('Escape');
+        await expect(page.locator('dialog[open]')).toHaveCount(0);
+
+        // Nothing may come from the internet now
+        await context.route(/\/voices\/v1\//, (route) => route.abort());
+        await page.locator('button.prayer-card', { hasText: t.bible }).click();
+        await button(t.play).first().click();
+        await expect.poll(async () => (await heard(page)).sounds.length, { timeout: 25_000 }).toBeGreaterThan(5);
+        const { sounds, phone } = await heard(page);
+        expect(phone, 'only one voice reads').toEqual([]);
+        expect(large).toHaveLength(loaded);
+        for (const { seconds, loudest } of sounds) {
+            expect(seconds).toBeGreaterThan(0.5);
+            expect(loudest).toBeGreaterThan(0.1);
+        }
+
+        await context.unroute(/\/voices\/v1\//);
+        await page.goto('/');
+        await openVoices(page, t);
+        await button(t.remove).click();
+        await button(t.sure).click();
+        await expect(page.getByText(t.until)).toBeVisible();
+        expect(await page.evaluate(async () => (await (await caches.open('rosary-voices-v1')).keys()).map(({ url }) => new URL(url).pathname))).toEqual(['/voices/v1/list.json']);
+    });
+}
+
+test('a voice with a damaged file is read by the phone, and can be downloaded again', async ({ page, context }) => {
+    const t = WORDS.en;
+    await startWithData(context, { rosary_settings: JSON.stringify({ language: 'en', readingVoices: { en: 'male' } }) });
+    await context.addInitScript(hearVoices);
+    // A server that sends half a file, and does not say so
+    let isBroken = true;
+    await context.route('**/voices/v1/john/05.bin', async (route) => {
+        const response = await route.fetch();
+        const body = await response.body();
+        await route.fulfill({ status: 200, contentType: 'application/octet-stream', body: isBroken ? body.subarray(0, 500_000) : body });
+    });
+    await page.goto('/');
+    await openVoices(page, t);
+    await page.getByRole('button', { name: t.downloadMan }).click();
+    await expect(page.getByText(t.here)).toBeVisible({ timeout: 30_000 });
+
+    await page.goto('/');
+    await page.locator('button.prayer-card', { hasText: t.bible }).click();
+    await page.getByRole('button', { name: t.play, exact: true }).first().click();
+    await expect.poll(async () => (await heard(page)).phone.length, { timeout: 20_000 }).toBeGreaterThan(5);
+    expect((await heard(page)).sounds).toEqual([]);
+
+    isBroken = false;
+    await page.goto('/');
+    await openVoices(page, t);
+    // Only the damaged file has to be loaded again
+    await expect(page.getByRole('button', { name: t.downloadMan })).toHaveText(/^Download 1\sMB$/);
+    await page.getByRole('button', { name: t.downloadMan }).click();
+    await expect(page.getByText(t.here)).toBeVisible({ timeout: 30_000 });
+});

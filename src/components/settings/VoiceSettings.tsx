@@ -8,6 +8,7 @@ import type { SpeakerRole } from '../../utils/phoneVoices';
 import { ttsManager } from '../../utils/ttsManager';
 import { Button } from '../ui/Button';
 import { DataWindow } from './DataWindow';
+import { ReadingVoiceSettings } from './ReadingVoiceSettings';
 import { voiceText } from './voiceText';
 import './AudioWindows.css';
 
@@ -53,6 +54,7 @@ export function VoiceSettings({ onClose, language }: { onClose: () => void; lang
                     </label>
                 ))}
             </fieldset>
+            <ReadingVoiceSettings language={language} />
             <section className="audio-window-part">
                 <h3>{t.device}</h3>
                 <p>{t.about}</p>

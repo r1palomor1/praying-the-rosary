@@ -1,4 +1,4 @@
-import type { UserSession, AppSettings, Language, VoiceNames } from '../types';
+import type { UserSession, AppSettings, Language, ReadingVoices, VoiceNames } from '../types';
 import { PROGRESS_ARCHIVE_KEY, UNREADABLE_MARK } from '../data-safety/keyRegistry';
 import { readJson, writeJson, writeText } from '../data-safety/safeStorage';
 import { addDays, localISODate, utcISODate } from './dates';
@@ -81,13 +81,17 @@ export function loadSettings(): AppSettings | null {
 export const MEDITATION_SILENCES = [0, 15, 30, 60] as const;
 
 /** The settings the app itself uses. What else is stored with them is only kept. */
-export type UsedSettings = Required<Pick<AppSettings, 'language' | 'theme' | 'audioEnabled' | 'volume' | 'speechRate' | 'fontSize' | 'mysteryLayout' | 'announcement' | 'prayerVoice' | 'voiceNames' | 'keepScreenOn' | 'beadVibration' | 'meditationSilence' | 'readIntentions'>>;
+export type UsedSettings = Required<Pick<AppSettings, 'language' | 'theme' | 'audioEnabled' | 'volume' | 'speechRate' | 'fontSize' | 'mysteryLayout' | 'announcement' | 'prayerVoice' | 'voiceNames' | 'readingVoices' | 'keepScreenOn' | 'beadVibration' | 'meditationSilence' | 'readIntentions'>>;
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /** For example { en: { leader: 'Samantha' } } */
 export const isVoiceNames = (value: unknown): value is VoiceNames =>
     isObject(value) && Object.values(value).every((names) => isObject(names) && Object.values(names).every((name) => typeof name === 'string'));
+
+/** For example { en: 'female' } */
+export const isReadingVoices = (value: unknown): value is ReadingVoices =>
+    isObject(value) && Object.values(value).every((voice) => voice === 'female' || voice === 'male' || voice === 'phone');
 
 /** The saved settings. Whatever is missing or cannot be used comes from `other`. */
 export function loadUsedSettings(other: UsedSettings): UsedSettings {
@@ -105,6 +109,7 @@ export function loadUsedSettings(other: UsedSettings): UsedSettings {
         announcement: oneOf(saved.announcement, ['short', 'standard', 'full'], other.announcement),
         prayerVoice: oneOf(saved.prayerVoice, ['recorded', 'phone'], other.prayerVoice),
         voiceNames: isVoiceNames(saved.voiceNames) ? saved.voiceNames : other.voiceNames,
+        readingVoices: isReadingVoices(saved.readingVoices) ? saved.readingVoices : other.readingVoices,
         keepScreenOn: oneOf(saved.keepScreenOn, [true, false], other.keepScreenOn),
         beadVibration: oneOf(saved.beadVibration, [true, false], other.beadVibration),
         meditationSilence: oneOf(saved.meditationSilence, MEDITATION_SILENCES, other.meditationSilence),
@@ -127,6 +132,7 @@ export function getDefaultSettings(): UsedSettings {
         announcement: 'standard',
         prayerVoice: 'recorded',
         voiceNames: {},
+        readingVoices: {},
         keepScreenOn: true,
         beadVibration: false,
         meditationSilence: 0,

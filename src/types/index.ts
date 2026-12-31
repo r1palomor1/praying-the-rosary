@@ -101,6 +101,11 @@ export type MeditationSilence = 0 | 15 | 30 | 60;
 /** The voices of the phone that someone chose, by name. A phone that does not have one uses its own best voice. */
 export type VoiceNames = Partial<Record<Language, Partial<Record<'leader' | 'response', string>>>>;
 
+/** Who reads the Bible, the readings and the answers aloud: a voice of the app, or that of the phone. */
+export type ReadingVoice = 'female' | 'male' | 'phone';
+/** Without a choice it is the phone. A voice that is not on the device is read by the phone too. */
+export type ReadingVoices = Partial<Record<Language, ReadingVoice>>;
+
 // App settings
 export interface AppSettings {
     language: Language;
@@ -115,6 +120,7 @@ export interface AppSettings {
     announcement?: Announcement; // Since Phase 2.2
     prayerVoice?: PrayerVoice; // Since Phase 2.2
     voiceNames?: VoiceNames; // Since Phase 2.2
+    readingVoices?: ReadingVoices; // Since Phase 4.6
     keepScreenOn?: boolean; // Since Phase 2.2, default true
     beadVibration?: boolean; // Since Phase 2.3, default false
     meditationSilence?: MeditationSilence; // Since Phase 2.3, default 0
