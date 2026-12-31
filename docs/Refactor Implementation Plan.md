@@ -1109,7 +1109,7 @@ Fixes B-07, B-08 and the screen half of B-12. If Phase 6.1 is not finished, do t
   4. Show the real date for the day being viewed. The header always shows today's date now.
   5. Use the Rosary's audio bar, sleep behaviour and lock-screen controls.
 - **Done when:** the page looks like it belongs with the Rosary screen at all four sizes and text sizes.
-- **Design of December 31, 2026 (nothing of it is built yet; read against commit 31640cc):**
+- **Design of December 31, 2026 (read against commit 31640cc, and built the same day):**
   - **One player for the Bible:** a module `src/bible/biblePlayer.ts` with one state (playing, paused, chapter, part) replaces the two copies in `BibleInYearScreen.tsx` and `useBiblePlayback.ts`. The page, the reader and quick play on Home all use it. The names that `dataRefresh.ts` and `PrayerSelectionScreen.tsx` use (`killBiblePlayback`, `getBiblePlaying`, the event `bible:playState`) keep working. Quick play keeps its answers: started, partly, nothing-left, stopped, failed.
   - **Day page:** date and day with arrows to the day before and after, the period, how much is read and how long is left ("16 min", 150 words a minute, changed by the speed in Settings), one large button to listen, and one card for each reading: its name, the book in large letters, the chapters, the minutes, and a mark when it is read. The page keeps its own dark background.
   - **Reader:** a `Sheet` with height `full`, so Back, focus and windows in front of it already work. `loadBibleReading` keeps the `paragraphs` of `getPassage`, which it now throws away. Prayer serif, about 60 characters a line, small raised verse numbers, poetry in its lines, a drop initial in place of verse 1. The part that is read aloud is lit, and the page follows it until someone scrolls. At the end one button: "Read, on to Psalm 3".
@@ -1118,6 +1118,12 @@ Fixes B-07, B-08 and the screen half of B-12. If Phase 6.1 is not finished, do t
   - **Catch up**, gentle and never reproachful, with three choices: "Read the missed days first" (as now), "Go on with today" (the missed days stay open in the calendar and are not counted as missed; new key `bible_catch_up` with the start date and the day from which it counts, in the registry and the backup, cleared by a reset, also used by `getPlanDay`, Home and `bibleWeek.ts`), and "Move my plan" (a new start date, so that today is the first day that is not read; it says how many days later the year ends, and that the feasts of the 2027 plan then move). No choice deletes a day that was read.
   - **After a day:** Amen, and one button to the next missed day, if there is one.
   - **Calendar:** real buttons, 44 pixels high, and "Día" in Spanish, where it now says "Day".
+- **Built on December 31, 2026:** everything of the design above. What a later session needs to know:
+  - `src/bible/biblePlayer.ts` is the only player of the Bible, and `src/bible/bibleMarks.ts` the only place that writes what was read. `src/bible/useBibleInApp.ts` holds what belongs to the voice on every screen: screen on, lock screen, a locked phone.
+  - The new key `bible_catch_up` exists only after "Go on with today". It is in the registry and in the backup, a reset clears it, and every choice of "Catch up" has an Undo for 8 seconds.
+  - `src/bible/verses.ts` finds each part that is read aloud in the verses. `verses.test.ts` checks this for the whole Bible in both languages.
+  - Also fixed: a chapter that was heard again kept its place near the end (minor).
+  - Tried with a copy of the owner's backup, on the computer: 138 days read and all chapters stay read after each choice, after Undo and in the other language, and the Rosary data does not change.
 
 #### T4.4.5 — Daily Readings that always show something [Fix]
 
@@ -2042,7 +2048,7 @@ Tick a task only when its "Done when" is met. Tick a phase only when its exit ch
 - [x] **T4.4.1** Stop the day-366 crash · Fix
 - [x] **T4.4.2** Never read or complete an error · Fix
 - [ ] **T4.4.3** Bible progress that does not depend on language · Fix — *all points are built and in the live app (84e361c, 41d6eca); the owner tests it on January 1, 2027*
-- [ ] **T4.4.4** A beautiful Bible page · Enhance
+- [ ] **T4.4.4** A beautiful Bible page · Enhance — *built on December 31, 2026; the owner has not tried it yet*
 - [ ] **T4.4.5** Daily Readings that always show something · Fix
 - [x] **T4.4.6** Keep the reading history · Fix
 - [ ] **Phase 4.4 exit check passed and confirmed by the owner** — *still open: T4.4.3 points 1 to 4, T4.4.4 and T4.4.5. T4.4.6 passed the tests; the owner can see the book marks on the phone once Phase 4.3 brings the readings back*

@@ -24,7 +24,7 @@ export interface WindowProps {
     /** Below the content, and always in view. */
     footer?: ReactNode;
     /** Without it, the window has the accent of the screen it is on. */
-    accent?: 'gold';
+    accent?: 'gold' | 'bible';
     className?: string;
     children: ReactNode;
 }

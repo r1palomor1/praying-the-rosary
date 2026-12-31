@@ -1,293 +1,98 @@
-
 import { useState } from 'react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import { useBibleProgress } from '../hooks/useBibleProgress';
-import { diffDays, localISODate } from '../utils/dates';
+import type { useBibleProgress } from '../hooks/useBibleProgress';
+import { PLAN_DAYS, dateOfPlanDay } from '../utils/biblePlanDay';
+import { diffDays, localISODate, parseLocalDate } from '../utils/dates';
+import { Button } from './ui/Button';
 import { Dialog } from './ui/Dialog';
+import { IconButton } from './ui/IconButton';
+import './BibleProgressModal.css';
+
+const WORDS = {
+    en: {
+        title: 'My year', close: 'Close', read: 'Days read', open: 'Days waiting', toCome: 'Days to come', progress: 'Read',
+        previousMonth: 'Previous month', nextMonth: 'Next month', day: 'Day', isRead: 'read', isOpen: 'waiting for you', isToday: 'today', catchUp: 'Catch up',
+    },
+    es: {
+        title: 'Mi año', close: 'Cerrar', read: 'Días leídos', open: 'Días pendientes', toCome: 'Días por venir', progress: 'Leído',
+        previousMonth: 'Mes anterior', nextMonth: 'Mes siguiente', day: 'Día', isRead: 'leído', isOpen: 'te espera', isToday: 'hoy', catchUp: 'Ponerse al día',
+    },
+};
 
 interface BibleProgressModalProps {
+    progress: ReturnType<typeof useBibleProgress>;
+    /** The day that is open: the calendar begins with its month. */
+    day: number;
     onClose: () => void;
     onDaySelect: (day: number) => void;
+    onCatchUp: () => void;
 }
 
-export function BibleProgressModal({ onClose, onDaySelect }: BibleProgressModalProps) {
+/** How far the year is, and a calendar in which every day of the plan can be opened. */
+export function BibleProgressModal({ progress: { completedDays, openDays, bibleStartDate }, day: openedDay, onClose, onDaySelect, onCatchUp }: BibleProgressModalProps) {
     const { language } = useApp();
-    const { completedDays, bibleStartDate, missedDays } = useBibleProgress();
-    const [currentDate, setCurrentDate] = useState(new Date());
+    const t = WORDS[language];
+    const locale = language === 'es' ? 'es-ES' : 'en-US';
+    const today = localISODate();
+    const [month, setMonth] = useState(() => {
+        const opened = parseLocalDate(dateOfPlanDay(bibleStartDate, openedDay, today));
+        return new Date(opened.getFullYear(), opened.getMonth(), 1);
+    });
+    const goTo = (by: number) => setMonth(new Date(month.getFullYear(), month.getMonth() + by, 1));
 
-    const currentYear = currentDate.getFullYear();
-    const currentMonth = currentDate.getMonth();
-
-    const translations = {
-        en: {
-            title: 'Stats Overview',
-            close: 'Close',
-            remaining: 'Days Remaining',
-            missed: 'Days Missed',
-            completed: 'Days Completed',
-            progress: 'Progress',
-            previousMonth: 'Previous month',
-            nextMonth: 'Next month'
-        },
-        es: {
-            title: 'Resumen de Estadísticas',
-            close: 'Cerrar',
-            remaining: 'Días Restantes',
-            missed: 'Días Perdidos',
-            completed: 'Días Completados',
-            progress: 'Progreso',
-            previousMonth: 'Mes anterior',
-            nextMonth: 'Mes siguiente'
-        }
-    };
-
-    const t = translations[language];
-
-    const monthNames = {
-        en: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
-        es: ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre']
-    };
-
-    const dayNames = {
-        en: ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'],
-        es: ['DOM', 'LUN', 'MAR', 'MIE', 'JUE', 'VIE', 'SAB']
-    };
-
-    // Helper logic (same as before)
-    const getPlanDayForDate = (date: Date): number | null => {
-        if (!bibleStartDate) return null;
-        const dayNum = diffDays(bibleStartDate, localISODate(date)) + 1;
-        if (dayNum < 1 || dayNum > 365) return null;
-        return dayNum;
-    };
-
-    // Stats
-    const totalDays = 365;
-    const daysCompletedCount = completedDays.length;
-    const daysMissedCount = missedDays.length;
-    const daysRemainingCount = Math.max(0, totalDays - daysCompletedCount);
-    const progressPercent = Math.round((daysCompletedCount / totalDays) * 100);
-
-    // CSS-in-JS Styles for Premium Look (No Tailwind)
-    const styles: Record<string, React.CSSProperties> = {
-        statsCard: {
-            backgroundColor: '#1e293b',
-            borderRadius: '12px',
-            padding: '16px', // Compact stats card
-            marginBottom: '20px', // Reduced spacing
-            border: '1px solid rgba(255, 255, 255, 0.05)',
-            boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)'
-        },
-        statsGrid: {
-            display: 'grid',
-            gridTemplateColumns: '1fr 1fr 1fr',
-            gap: '8px',
-            marginBottom: '16px',
-            borderBottom: '1px solid rgba(255, 255, 255, 0.05)',
-            paddingBottom: '16px'
-        },
-        statCol: {
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            textAlign: 'center'
-        },
-        statValue: {
-            fontSize: '1.5rem', // Slightly smaller
-            fontWeight: 300,
-            marginBottom: '2px',
-            color: '#ffffff'
-        },
-        statLabel: {
-            fontSize: '0.6rem',
-            color: '#64748b',
-            textTransform: 'uppercase',
-            letterSpacing: '0.1em',
-            fontWeight: 600,
-            lineHeight: 1.2
-        },
-        progressBarContainer: {
-            height: '6px', // Thinner bar
-            backgroundColor: 'rgba(0, 0, 0, 0.3)',
-            borderRadius: '9999px',
-            overflow: 'hidden',
-            marginTop: '8px'
-        },
-        progressBarFill: {
-            height: '100%',
-            background: 'linear-gradient(90deg, #D4AF37 0%, #FCD34D 100%)',
-            width: `${progressPercent}%`,
-            transition: 'width 1s ease-out'
-        },
-        calendarHeader: {
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            marginBottom: '16px',
-            padding: '0 4px'
-        },
-        monthTitle: {
-            fontSize: '1.2rem',
-            color: '#D4AF37', // Gold color for Month
-            fontFamily: 'var(--font-heading)',
-            textTransform: 'uppercase',
-            letterSpacing: '0.1em',
-            textAlign: 'center',
-            flex: 1
-        },
-        navBtn: {
-            width: '32px', // Smaller buttons
-            height: '32px',
-            borderRadius: '50%',
-            border: '1px solid rgba(212, 175, 55, 0.3)',
-            background: 'transparent',
-            color: '#D4AF37',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            cursor: 'pointer'
-        },
-        daysHeader: {
-            display: 'grid',
-            gridTemplateColumns: 'repeat(7, minmax(0, 1fr))',
-            marginBottom: '8px',
-            textAlign: 'center',
-            gap: '6px' // Match grid gap
-        },
-        dayName: {
-            fontSize: '0.65rem',
-            color: 'rgba(212, 175, 55, 0.6)',
-            fontWeight: 'bold',
-            letterSpacing: '0.1em'
-        },
-        calendarGrid: {
-            display: 'grid',
-            gridTemplateColumns: 'repeat(7, minmax(0, 1fr))',
-            gap: '6px' // Tighter gap for mobile
-        }
-    };
-
-    const renderCalendar = () => {
-        const firstDay = new Date(currentYear, currentMonth, 1).getDay();
-        const daysInMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
-        const days = [];
-
-        for (let i = 0; i < firstDay; i++) {
-            days.push(<div key={`empty-${i}`}></div>);
-        }
-
-        for (let day = 1; day <= daysInMonth; day++) {
-            const date = new Date(currentYear, currentMonth, day);
-            const planDay = getPlanDayForDate(date);
-            const isCompleted = planDay ? completedDays.includes(planDay) : false;
-            const isMissed = planDay ? missedDays.includes(planDay) : false;
-            const isToday = date.toDateString() === new Date().toDateString();
-
-            let bg = 'rgba(255, 255, 255, 0.03)';
-            let border = '1px solid rgba(255, 255, 255, 0.05)';
-            let color = '#94a3b8';
-
-            if (isCompleted) {
-                bg = 'rgba(212, 175, 55, 0.15)';
-                border = '1px solid #D4AF37';
-                color = '#D4AF37';
-            } else if (isMissed) {
-                bg = 'rgba(239, 68, 68, 0.1)';
-                border = '1px solid rgba(239, 68, 68, 0.3)';
-                color = '#f87171';
-            } else if (isToday) {
-                bg = 'rgba(255, 255, 255, 0.1)';
-                border = '1px solid rgba(255, 255, 255, 0.3)';
-                color = '#ffffff';
-            }
-
-            days.push(
-                <div
-                    key={day}
-                    onClick={() => { if (planDay) { onDaySelect(planDay); onClose(); } }}
-                    style={{
-                        backgroundColor: bg,
-                        border: border,
-                        color: color,
-                        aspectRatio: '1/1',
-                        borderRadius: '8px',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        cursor: planDay ? 'pointer' : 'default',
-                        opacity: !planDay ? 0.3 : 1,
-                        position: 'relative'
-                    }}
-                >
-                    <span style={{ fontSize: '0.85rem', fontWeight: 600 }}>{day}</span>
-                    {planDay && (
-                        <span style={{ fontSize: '0.5rem', opacity: 0.8, marginTop: '1px' }}>
-                            {isCompleted ? '✓' : (isMissed ? '!' : `Day ${planDay}`)}
-                        </span>
-                    )}
-                </div>
-            );
-        }
-        return days;
-    };
-
-    // Navigation
-    const goToPreviousMonth = () => setCurrentDate(new Date(currentYear, currentMonth - 1, 1));
-    const goToNextMonth = () => setCurrentDate(new Date(currentYear, currentMonth + 1, 1));
+    const read = new Set(completedDays);
+    const open = new Set(openDays);
+    const percent = Math.round((read.size / PLAN_DAYS) * 100);
+    const lastOfMonth = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
+    const dates = Array.from({ length: lastOfMonth }, (_, index) => new Date(month.getFullYear(), month.getMonth(), index + 1));
+    // A Sunday, and the six days after it
+    const weekdays = Array.from({ length: 7 }, (_, index) => new Date(2027, 0, 3 + index).toLocaleDateString(locale, { weekday: 'short' }).replace('.', ''));
 
     return (
-        <Dialog title={t.title} closeLabel={t.close} onClose={onClose}>
-            {/* Stats Card */}
-            <div style={styles.statsCard}>
-                {/* Title Removed to save space */}
-                <div style={styles.statsGrid}>
-                    <div style={styles.statCol}>
-                        <span style={styles.statValue}>{daysRemainingCount}</span>
-                        <span style={styles.statLabel}>{t.remaining}</span>
-                    </div>
-                    <div style={{ ...styles.statCol, borderLeft: '1px solid rgba(255,255,255,0.1)', borderRight: '1px solid rgba(255,255,255,0.1)' }}>
-                        <span style={{ ...styles.statValue, color: '#f87171' }}>{daysMissedCount}</span>
-                        <span style={styles.statLabel}>{t.missed}</span>
-                    </div>
-                    <div style={styles.statCol}>
-                        <span style={{ ...styles.statValue, color: '#D4AF37' }}>{daysCompletedCount}</span>
-                        <span style={{ ...styles.statLabel, color: 'rgba(212, 175, 55, 0.8)' }}>{t.completed}</span>
-                    </div>
+        <Dialog title={t.title} closeLabel={t.close} accent="bible" onClose={onClose}>
+            <div className="bible-calendar">
+                <dl className="bible-calendar-numbers">
+                    <div><dd>{read.size}</dd><dt>{t.read}</dt></div>
+                    <div><dd>{openDays.length}</dd><dt>{t.open}</dt></div>
+                    <div><dd>{Math.max(0, PLAN_DAYS - read.size - openDays.length)}</dd><dt>{t.toCome}</dt></div>
+                </dl>
+                <div className="bible-calendar-line" role="progressbar" aria-label={t.progress} aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100}>
+                    <i style={{ width: `${percent}%` }} />
                 </div>
+                {openDays.length > 0 && <Button look="secondary" wide onClick={onCatchUp}>{t.catchUp}</Button>}
 
-                {/* Progress Bar */}
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
-                    <span style={{ fontSize: '0.7rem', color: '#94a3b8', fontWeight: 500 }}>{t.progress}</span>
-                    <span style={{ fontSize: '0.8rem', color: '#D4AF37', fontWeight: 700 }}>{progressPercent}%</span>
+                <div className="bible-calendar-month">
+                    <IconButton label={t.previousMonth} onClick={() => goTo(-1)}><ChevronLeft size={22} /></IconButton>
+                    <h3 aria-live="polite">{month.toLocaleDateString(locale, { month: 'long', year: 'numeric' })}</h3>
+                    <IconButton label={t.nextMonth} onClick={() => goTo(1)}><ChevronRight size={22} /></IconButton>
                 </div>
-                <div style={styles.progressBarContainer}>
-                    <div style={styles.progressBarFill}></div>
+                <div className="bible-calendar-days">
+                    {weekdays.map((name) => <span key={name} className="bible-calendar-weekday" aria-hidden="true">{name}</span>)}
+                    {dates.map((date, index) => {
+                        const iso = localISODate(date);
+                        const day = bibleStartDate ? diffDays(bibleStartDate, iso) + 1 : 0;
+                        const style = index === 0 ? { gridColumnStart: date.getDay() + 1 } : undefined;
+                        if (day < 1 || day > PLAN_DAYS) return <span key={iso} className="bible-calendar-outside" style={style}>{date.getDate()}</span>;
+                        const isToday = iso === today;
+                        const state = read.has(day) ? 'is-read' : open.has(day) ? 'is-open' : '';
+                        const said = [`${date.toLocaleDateString(locale, { month: 'long', day: 'numeric' })}, ${t.day} ${day}`, isToday && t.isToday, read.has(day) ? t.isRead : open.has(day) && t.isOpen];
+                        return (
+                            <button
+                                key={iso}
+                                type="button"
+                                className={`bible-calendar-day ${state} ${isToday ? 'is-today' : ''}`}
+                                style={style}
+                                aria-label={said.filter(Boolean).join(', ')}
+                                aria-current={day === openedDay ? 'true' : undefined}
+                                onClick={() => { onDaySelect(day); onClose(); }}
+                            >
+                                <span className="bible-calendar-date">{date.getDate()}</span>
+                                {read.has(day) ? <Check size={14} strokeWidth={3} aria-hidden="true" /> : <small>{t.day} {day}</small>}
+                            </button>
+                        );
+                    })}
                 </div>
-            </div>
-
-            {/* Calendar */}
-            <div style={styles.calendarHeader}>
-                <button onClick={goToPreviousMonth} style={styles.navBtn} aria-label={t.previousMonth}>
-                    <ChevronLeft size={18} />
-                </button>
-                <h2 style={styles.monthTitle}>
-                    {monthNames[language][currentMonth]} <span style={{ fontWeight: 300 }}>{currentYear}</span>
-                </h2>
-                <button onClick={goToNextMonth} style={styles.navBtn} aria-label={t.nextMonth}>
-                    <ChevronRight size={18} />
-                </button>
-            </div>
-
-            <div style={styles.daysHeader}>
-                {dayNames[language].map((day, i) => (
-                    <div key={i} style={styles.dayName}>{day}</div>
-                ))}
-            </div>
-
-            <div style={styles.calendarGrid}>
-                {renderCalendar()}
             </div>
         </Dialog>
     );

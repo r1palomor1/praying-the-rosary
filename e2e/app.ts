@@ -8,6 +8,7 @@ import { APP_URL } from './app-url';
 
 /** A Wednesday morning, so the Rosary of the day is Glorious. The storage fixtures use the same "today". */
 export const TODAY = '2026-12-23';
+export const daysAgo = (days: number) => new Date(Date.parse(`${TODAY}T12:00:00Z`) - days * 86_400_000).toISOString().slice(0, 10);
 export const MORNING = `${TODAY}T10:00:00-06:00`;
 
 /** Invented data of someone who has used the app for over a year. */
@@ -235,6 +236,18 @@ export const stored = (page: Page, key: string) =>
 export const progressAt = (step: number, date = TODAY) => ({
     rosary_prayer_progress_glorious: JSON.stringify({ mysteryType: 'glorious', currentStepIndex: step, date, language: 'en' }),
 });
+
+// ─── Bible in a Year ───────────────────────────────────────────────────────
+
+/** The date and the number of the day that is open. */
+export const bibleDay = (page: Page) => page.locator('.bible-day-name');
+/** Listen, Pause, Go on or Listen again, for the whole day. */
+export const listenToBible = (page: Page) => page.locator('.bible-day-listen');
+export const bibleChapter = (page: Page, title: string) => page.getByRole('button', { name: new RegExp(`^(Read|Leer): ${title}(, (read|leído))?$`) });
+/** The full names of the chapters of the day, such as "Genesis 3". */
+export const bibleChapters = (page: Page) =>
+    page.locator('.bible-chapter').evaluateAll((all) => all.map((one) => one.getAttribute('aria-label')!.replace(/^(Read|Leer): |, (read|leído)$/g, '')));
+export const bibleReader = (page: Page) => page.locator('dialog.bible-reader[open]');
 
 interface Heard {
     /** `atOnce`: how often something was said while something else was still being said. */

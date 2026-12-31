@@ -1,0 +1,105 @@
+.bible-day-header {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-3);
+}
+
+.bible-day-header .bible-day-which {
+    display: grid;
+    grid-template-columns: var(--tap) minmax(0, 1fr) var(--tap);
+    align-items: center;
+    gap: var(--space-2);
+    width: 100%;
+    max-width: 26rem;
+}
+
+.bible-day-header .bible-day-name {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+}
+
+.bible-day-header .bible-day-date {
+    font-size: 1rem;
+    line-height: 1.35;
+    color: var(--text);
+}
+
+.bible-day-header .bible-day-date::first-letter {
+    text-transform: uppercase;
+}
+
+.bible-day-header .bible-day-name strong {
+    font-family: var(--font-heading);
+    font-size: 2.25rem;
+    font-weight: 700;
+    line-height: 1.2;
+    color: var(--text-strong);
+}
+
+.bible-day-header .bible-day-period {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin: 0;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    line-height: 1.35;
+    color: var(--accent-text);
+}
+
+.bible-day-header .bible-day-progress {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    width: 100%;
+    max-width: 26rem;
+}
+
+.bible-day-header .bible-day-progress > :first-child {
+    flex: 1;
+    min-width: 0;
+}
+
+.bible-day-header .bible-day-numbers {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0 var(--space-3);
+    font-size: 0.875rem;
+    font-weight: 600;
+    line-height: 1.4;
+    color: var(--text);
+}
+
+.bible-day-header .bible-day-line {
+    height: 6px;
+    margin-top: 6px;
+    overflow: hidden;
+    border-radius: 3px;
+    background: rgba(255, 255, 255, 0.1);
+}
+
+.bible-day-header .bible-day-line i {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--accent);
+    transition: width var(--motion-slow) var(--ease);
+}
+
+.bible-day-header .bible-day-listen {
+    width: 100%;
+    max-width: 26rem;
+    min-height: 60px;
+    border-radius: 999px;
+    font-size: 1.125rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .bible-day-header .bible-day-line i {
+        transition: none;
+    }
+}

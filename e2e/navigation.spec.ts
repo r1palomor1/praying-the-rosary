@@ -115,9 +115,9 @@ test.describe('Back closes a window, and the screen under it stays', () => {
         await startWithData(context, { ...heavyUser, bible_start_date: '2025-12-24', bible_completed_days: JSON.stringify(Array.from({ length: 365 }, (_, i) => i + 1)) });
         await openCard('BIBLE')(page);
         await button(page, 'View Progress').click();
-        await expect(page.getByRole('heading', { name: 'Stats Overview' })).toBeVisible();
+        await expect(page.getByRole('heading', { name: 'My year' })).toBeVisible();
         await page.goBack();
-        await expect(page.getByRole('heading', { name: 'Stats Overview' })).toHaveCount(0);
+        await expect(page.getByRole('heading', { name: 'My year' })).toHaveCount(0);
         await button(page, 'Begin a new journey').click();
         await expect(page.getByRole('heading', { name: 'Begin a new journey?' })).toBeVisible();
         await page.goBack();

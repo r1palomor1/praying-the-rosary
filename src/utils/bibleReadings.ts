@@ -8,28 +8,24 @@ import { getPassage } from '../services/bibleText';
 import type { Language } from '../types';
 import { bibleBookNames } from './bibleBooks';
 import { getChapterChunks, placeIn, type Chapter } from './bibleParser';
-import { plainText } from './biblePassage';
+import { plainText, type BibleParagraph } from './biblePassage';
 import type { BibleDay } from './biblePlans';
 
 interface AskedReading {
     title: string;
     citation: string;
 }
-export type BibleReading = AskedReading & ({ status: 'ok'; chapters: Chapter[] } | { status: 'failed' });
-
-/** One chapter of a reading. `text` is null when it could not be loaded. */
-export interface ReadingPart {
-    title: string;
-    text: string | null;
+/** `paragraphs` is for the page, `text` for the voice and for how much was read. */
+export interface ChapterText extends Chapter {
+    paragraphs: BibleParagraph[];
 }
+export type BibleReading = AskedReading & ({ status: 'ok'; chapters: ChapterText[] } | { status: 'failed' });
 
 /** Something that can be read aloud: more than numbers and signs. */
 export const hasWords = (text: string | null | undefined): text is string => /\p{L}/u.test(text ?? '');
 
 /** Only what can be read. */
-export const chaptersOf = (reading: BibleReading): Chapter[] => (reading.status === 'ok' ? reading.chapters : []);
-
-export const partsOf = (reading: BibleReading): ReadingPart[] => (reading.status === 'ok' ? reading.chapters : [{ title: reading.citation, text: null }]);
+export const chaptersOf = (reading: BibleReading): ChapterText[] => (reading.status === 'ok' ? reading.chapters : []);
 
 /** The plan names its readings in English: "2 Kings 4" is "2 Reyes 4" in Spanish. */
 export const nameOfReading = (citation: string, language: Language): string =>
@@ -42,7 +38,7 @@ export const isWhole = (readings: readonly BibleReading[]): boolean => readings.
 export async function loadBibleReading({ title, citation }: AskedReading, language: Language): Promise<BibleReading> {
     try {
         const passage = await getPassage(citation, language);
-        return { status: 'ok', title, citation, chapters: passage.map(({ title, paragraphs }) => ({ title, text: plainText(paragraphs) })) };
+        return { status: 'ok', title, citation, chapters: passage.map(({ title, paragraphs }) => ({ title, text: plainText(paragraphs), paragraphs })) };
     } catch (error) {
         console.warn(`${citation} could not be loaded:`, error);
         return { status: 'failed', title, citation };

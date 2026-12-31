@@ -1,14 +1,15 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { RESET_COPY_KEYS, addToArchive, hasProgress, isCoveredBy, readArchive, readJourney } from '../data-safety/bibleJourney';
-import { JOURNEY_ARCHIVE_KEY } from '../data-safety/keyRegistry';
+import { completeDayIfRead, isDayBegun, markChapter, markDay, placeOf, readChapters, readDays, savePlace } from '../bible/bibleMarks';
+import { catchUpFrom } from '../bible/catchUpPlace';
+import { CATCH_UP_KEY, JOURNEY_ARCHIVE_KEY } from '../data-safety/keyRegistry';
 import { copiesOfUnreadable } from '../data-safety/mergeLists';
-import { readJson } from '../data-safety/safeStorage';
 import { readEverything, storeAll } from '../data-safety/storeAll';
-import { chapterId as idOf, hasChapter } from '../utils/bibleChapterId';
-import { getPlanDay, isYearRead } from '../utils/biblePlanDay';
+import { hasChapter } from '../utils/bibleChapterId';
+import { getPlanDay, isYearRead, missedDaysOf, openDaysOf } from '../utils/biblePlanDay';
 import { BIBLE_PLAN_KEY, currentPlan, type BiblePlanId } from '../utils/biblePlans';
-import { chaptersOf, isWhole, type BibleReading } from '../utils/bibleReadings';
-import { diffDays, localISODate } from '../utils/dates';
+import type { BibleReading } from '../utils/bibleReadings';
+import { localISODate } from '../utils/dates';
 
 // Key for localStorage
 export const BIBLE_START_DATE_KEY = 'bible_start_date';
@@ -46,6 +47,7 @@ export const resetBibleProgress = (alsoStore: Record<string, string> = {}): bool
         [BIBLE_CHAPTER_CHUNK_PROGRESS_KEY]: null,
         // Automatically reset start date to today when wiping progress so they don't have instant missed days
         [BIBLE_START_DATE_KEY]: localISODate(now),
+        [CATCH_UP_KEY]: null,
     };
 
     // Only overwrite the safety backup if there is actually progress to save.
@@ -92,7 +94,12 @@ export interface BibleProgress {
     plan: BiblePlanId;
     completedDays: number[]; // Array of day numbers (1-365)
     completedChapters: Record<number, string[]>; // Map of day -> array of completed chapter titles, each in the language in which it was read
-    missedDays: number[]; // Array of missed day numbers based on start date
+    /** The days before today that were not read, and that are asked for. */
+    missedDays: number[];
+    /** The same with the days that wait since "Go on with today" in Catch up. */
+    openDays: number[];
+    /** After "Go on with today": the day from which the plan counts. */
+    fromDay: number | null;
     /** The day to read, always 1 to 365. */
     planDay: number;
     /** All 365 days were read. */
@@ -100,231 +107,60 @@ export interface BibleProgress {
     markDayComplete: (day: number) => void;
     /** Marks the day when every reading of it was loaded and read. */
     completeDayIfRead: (day: number, readings: readonly BibleReading[]) => void;
-    unmarkDay: (day: number) => void;
     isDayComplete: (day: number) => boolean;
     markChapterComplete: (day: number, chapterId: string) => void;
-    unmarkChapter: (day: number, chapterId: string) => void;
     isChapterComplete: (day: number, chapterId: string) => boolean;
     /** Something of this day was read, but not all of it. */
     isDayStarted: (day: number) => boolean;
-    getMissedDaysCount: () => number;
     getChapterChunkProgress: (day: number, chapterId: string) => number;
     saveChapterChunkProgress: (day: number, chapterId: string, chunkIndex: number) => void;
-    clearChapterChunkProgress: (day: number, chapterId: string) => void;
 }
 
+const storedFromDay = () => catchUpFrom(localStorage.getItem(CATCH_UP_KEY), localStorage.getItem(BIBLE_START_DATE_KEY));
+
+/** The one from before when nothing changed, so that a place in a chapter that is saved does not draw everything again. */
+const sameOr = <T,>(before: T, now: T): T => (JSON.stringify(before) === JSON.stringify(now) ? before : now);
+
 export function useBibleProgress(): BibleProgress {
-    // --- State ---
-    const [bibleStartDate, setBibleStartDateState] = useState<string | null>(() => {
-        return localStorage.getItem(BIBLE_START_DATE_KEY);
-    });
-
-    const [completedDays, setCompletedDays] = useState<number[]>(() => {
-        const saved = localStorage.getItem(BIBLE_COMPLETED_DAYS_KEY);
-        const parsed = saved ? JSON.parse(saved) : [];
-        return parsed;
-    });
-
-    const [completedChapters, setCompletedChaptersState] = useState<Record<number, string[]>>(() => {
-        const saved = localStorage.getItem(BIBLE_COMPLETED_CHAPTERS_KEY);
-        const parsed = saved ? JSON.parse(saved) : {};
-        return parsed;
-    });
-
+    const [bibleStartDate, setBibleStartDate] = useState(() => localStorage.getItem(BIBLE_START_DATE_KEY));
+    const [fromDay, setFromDay] = useState(storedFromDay);
+    const [completedDays, setCompletedDays] = useState(readDays);
+    const [completedChapters, setCompletedChapters] = useState<Record<number, string[]>>(readChapters);
     const [plan, setPlan] = useState(currentPlan);
 
     // Read again each time, so that it is right after midnight too
     const today = localISODate();
 
-    // Calculate Missed Days
-    const missedDays = useMemo(() => {
-        if (!bibleStartDate) return [];
-        const missed: number[] = [];
-        // Today is not missed yet
-        const checkLimit = Math.min(diffDays(bibleStartDate, today) + 1, 366);
-        for (let d = 1; d < checkLimit; d++) {
-            if (!completedDays.includes(d)) {
-                missed.push(d);
-            }
-        }
-        return missed;
-    }, [bibleStartDate, today, completedDays]);
-
-    const planDay = useMemo(() => getPlanDay({ startDate: bibleStartDate, completedDays, today }), [bibleStartDate, completedDays, today]);
+    const place = useMemo(() => ({ startDate: bibleStartDate, completedDays, today, fromDay }), [bibleStartDate, completedDays, today, fromDay]);
+    const missedDays = useMemo(() => missedDaysOf(place), [place]);
+    const openDays = useMemo(() => openDaysOf(place), [place]);
+    const planDay = useMemo(() => getPlanDay(place), [place]);
     const isYearComplete = useMemo(() => isYearRead(completedDays), [completedDays]);
 
-    // --- Effects ---
-
-    // 0. Listen for localStorage changes (when Settings modal updates the date)
+    // Read again after every change, also one from another screen or another tab, and after the phone was put away
     useEffect(() => {
-        const handleStorageChange = () => {
-            const newDate = localStorage.getItem(BIBLE_START_DATE_KEY);
-            setBibleStartDateState(newDate);
-        };
-
-        // Listen for storage events (cross-tab) and custom events (same-tab)
-        window.addEventListener('storage', handleStorageChange);
-        window.addEventListener('bible-start-date-changed', handleStorageChange);
-
-        return () => {
-            window.removeEventListener('storage', handleStorageChange);
-            window.removeEventListener('bible-start-date-changed', handleStorageChange);
-        };
-    }, []);
-
-    // 0.5. Sync cross-component state and focus state for completions
-    useEffect(() => {
-        const syncCompletions = () => {
-            const savedDays = localStorage.getItem(BIBLE_COMPLETED_DAYS_KEY);
-            if (savedDays) {
-                setCompletedDays(JSON.parse(savedDays));
-            } else {
-                setCompletedDays([]);
-            }
-
-            const savedChapters = localStorage.getItem(BIBLE_COMPLETED_CHAPTERS_KEY);
-            if (savedChapters) {
-                setCompletedChaptersState(JSON.parse(savedChapters));
-            } else {
-                setCompletedChaptersState({});
-            }
+        const readAgain = () => {
+            setBibleStartDate(localStorage.getItem(BIBLE_START_DATE_KEY));
+            setFromDay(storedFromDay());
+            setCompletedDays((now) => sameOr(now, readDays()));
+            setCompletedChapters((now) => sameOr(now, readChapters()));
             setPlan(currentPlan());
         };
-
-        const handleVisibilityChange = () => {
-            if (document.visibilityState === 'visible') {
-                syncCompletions();
-            }
-        };
-
-        window.addEventListener('bible-progress-updated', syncCompletions);
-        window.addEventListener('focus', syncCompletions);
-        document.addEventListener('visibilitychange', handleVisibilityChange);
-
+        const readWhenSeen = () => { if (document.visibilityState === 'visible') readAgain(); };
+        const events = ['bible-progress-updated', 'bible-start-date-changed', 'storage', 'focus'];
+        for (const name of events) window.addEventListener(name, readAgain);
+        document.addEventListener('visibilitychange', readWhenSeen);
         return () => {
-            window.removeEventListener('bible-progress-updated', syncCompletions);
-            window.removeEventListener('focus', syncCompletions);
-            document.removeEventListener('visibilitychange', handleVisibilityChange);
+            for (const name of events) window.removeEventListener(name, readAgain);
+            document.removeEventListener('visibilitychange', readWhenSeen);
         };
     }, []);
 
-
-
-
-    // --- Actions ---
-
-    const markDayComplete = (day: number) => {
-        const saved = localStorage.getItem(BIBLE_COMPLETED_DAYS_KEY);
-        const prev = saved ? JSON.parse(saved) : [];
-        if (prev.includes(day)) return; // Already complete
-
-        const newCompleted = [...prev, day].sort((a, b) => a - b);
-
-        localStorage.setItem(BIBLE_COMPLETED_DAYS_KEY, JSON.stringify(newCompleted));
-        setCompletedDays(newCompleted);
-        window.dispatchEvent(new Event('bible-progress-updated'));
-    };
-
-    const unmarkDay = (day: number) => {
-        const saved = localStorage.getItem(BIBLE_COMPLETED_DAYS_KEY);
-        const prev = saved ? JSON.parse(saved) : [];
-        const newCompleted = prev.filter((d: number) => d !== day);
-
-        localStorage.setItem(BIBLE_COMPLETED_DAYS_KEY, JSON.stringify(newCompleted));
-        setCompletedDays(newCompleted);
-        window.dispatchEvent(new Event('bible-progress-updated'));
-    };
-
-    const markChapterComplete = (day: number, chapterId: string) => {
-        const saved = localStorage.getItem(BIBLE_COMPLETED_CHAPTERS_KEY);
-        const prev = saved ? JSON.parse(saved) : {};
-        const dayChapters = prev[day] || [];
-        if (hasChapter(dayChapters, chapterId)) return;
-
-        const updated = { ...prev, [day]: [...dayChapters, chapterId] };
-
-        localStorage.setItem(BIBLE_COMPLETED_CHAPTERS_KEY, JSON.stringify(updated));
-        setCompletedChaptersState(updated);
-        // Clear sub-chapter chunk progress upon full completion
-        clearChapterChunkProgress(day, chapterId);
-        window.dispatchEvent(new Event('bible-progress-updated'));
-    };
-
-    const unmarkChapter = (day: number, chapterId: string) => {
-        const saved = localStorage.getItem(BIBLE_COMPLETED_CHAPTERS_KEY);
-        const prev = saved ? JSON.parse(saved) : {};
-        const dayChapters = prev[day] || [];
-        if (!hasChapter(dayChapters, chapterId)) return;
-
-        const updated = { ...prev, [day]: dayChapters.filter((title: string) => idOf(title) !== idOf(chapterId)) };
-        localStorage.setItem(BIBLE_COMPLETED_CHAPTERS_KEY, JSON.stringify(updated));
-        setCompletedChaptersState(updated);
-        window.dispatchEvent(new Event('bible-progress-updated'));
-    };
-
-    // Looks at what is stored now: reading goes on after the screen was left
-    const completeDayIfRead = (day: number, readings: readonly BibleReading[]) => {
-        if (!isWhole(readings)) return;
-        const read = readJson<Record<string, string[]> | null>(BIBLE_COMPLETED_CHAPTERS_KEY, null)?.[day] ?? [];
-        if (readings.flatMap(chaptersOf).every(({ title }) => hasChapter(read, title))) markDayComplete(day);
-    };
-
-    const isDayComplete = (day: number) => completedDays.includes(day);
+    const isDayComplete = useCallback((day: number) => completedDays.includes(day), [completedDays]);
 
     // It's also complete if the day is fully complete, to avoid edge cases.
     const isChapterComplete = (day: number, chapterId: string) =>
         isDayComplete(day) || hasChapter(completedChapters[day], chapterId);
-
-    const getMissedDaysCount = () => missedDays.length;
-
-    const getChapterChunkProgress = (day: number, chapterId: string): number => {
-        try {
-            const saved = localStorage.getItem(BIBLE_CHAPTER_CHUNK_PROGRESS_KEY);
-            if (!saved) return -1;
-            const progress = JSON.parse(saved);
-            const val = progress[`${day}_${chapterId}`];
-            const result = typeof val === 'number' ? val : -1;
-            return result;
-        } catch (e) {
-            console.error('Error getting chapter progress:', e);
-            return -1;
-        }
-    };
-
-    const isDayStarted = (day: number): boolean => {
-        if (isDayComplete(day)) return false;
-        if ((completedChapters[day] || []).length > 0) return true;
-        return Object.keys(readJson<Record<string, number> | null>(BIBLE_CHAPTER_CHUNK_PROGRESS_KEY, null) ?? {}).some((key) => key.startsWith(`${day}_`));
-    };
-
-    const saveChapterChunkProgress = (day: number, chapterId: string, chunkIndex: number) => {
-        try {
-            const saved = localStorage.getItem(BIBLE_CHAPTER_CHUNK_PROGRESS_KEY);
-            const progress = saved ? JSON.parse(saved) : {};
-            const key = `${day}_${chapterId}`;
-            progress[key] = chunkIndex;
-            localStorage.setItem(BIBLE_CHAPTER_CHUNK_PROGRESS_KEY, JSON.stringify(progress));
-            window.dispatchEvent(new Event('bible-progress-updated'));
-        } catch (e) {
-            console.error('Failed to save chapter chunk progress', e);
-        }
-    };
-
-    const clearChapterChunkProgress = (day: number, chapterId: string) => {
-        try {
-            const saved = localStorage.getItem(BIBLE_CHAPTER_CHUNK_PROGRESS_KEY);
-            if (!saved) return;
-            const progress = JSON.parse(saved);
-            // Its place in the other language too: a place is only right in its own text, but the chapter is the same
-            for (const key of Object.keys(progress)) {
-                if (key.startsWith(`${day}_`) && idOf(key.slice(`${day}_`.length)) === idOf(chapterId)) delete progress[key];
-            }
-            localStorage.setItem(BIBLE_CHAPTER_CHUNK_PROGRESS_KEY, JSON.stringify(progress));
-            window.dispatchEvent(new Event('bible-progress-updated'));
-        } catch (e) {
-            console.error('Failed to clear chapter chunk progress', e);
-        }
-    };
 
     return {
         bibleStartDate,
@@ -332,19 +168,17 @@ export function useBibleProgress(): BibleProgress {
         completedDays,
         completedChapters,
         missedDays,
+        openDays,
+        fromDay,
         planDay,
         isYearComplete,
-        markDayComplete,
+        markDayComplete: markDay,
         completeDayIfRead,
-        unmarkDay,
         isDayComplete,
-        markChapterComplete,
-        unmarkChapter,
+        markChapterComplete: markChapter,
         isChapterComplete,
-        isDayStarted,
-        getMissedDaysCount,
-        getChapterChunkProgress,
-        saveChapterChunkProgress,
-        clearChapterChunkProgress,
+        isDayStarted: isDayBegun,
+        getChapterChunkProgress: placeOf,
+        saveChapterChunkProgress: savePlace,
     };
 }

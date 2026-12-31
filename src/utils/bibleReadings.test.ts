@@ -5,9 +5,9 @@ import { installFakeBible } from '../test/fakeBible';
 import type { Language } from '../types';
 import { bibleBookNames } from './bibleBooks';
 import { citationsOf } from './biblePlans';
-import { chaptersOf, isWhole, nameOfReading, partsOf, progressOfDay, type BibleReading } from './bibleReadings';
+import { chaptersOf, isWhole, nameOfReading, progressOfDay, type BibleReading } from './bibleReadings';
 
-const ok = (...chapters: { title: string; text: string }[]): BibleReading => ({ status: 'ok', title: 'First Reading', citation: 'Genesis 1-2', chapters });
+const ok = (...chapters: { title: string; text: string }[]): BibleReading => ({ status: 'ok', title: 'First Reading', citation: 'Genesis 1-2', chapters: chapters.map((chapter) => ({ ...chapter, paragraphs: [] })) });
 const failed: BibleReading = { status: 'failed', title: 'First Reading', citation: 'Genesis 1-2' };
 const one = { title: 'Genesis 1', text: '[1] One.' };
 const two = { title: 'Genesis 2', text: '[1] Two.' };
@@ -16,13 +16,11 @@ const TITLES = { firstReading: 'First', secondReading: 'Second', psalmProverbs: 
 
 describe('the parts of a reading', () => {
     it('are its chapters', () => {
-        expect(partsOf(ok(one, two))).toEqual([one, two]);
-        expect(chaptersOf(ok(one, two))).toEqual([one, two]);
+        expect(chaptersOf(ok(one, two))).toMatchObject([one, two]);
         expect(isWhole([ok(one)])).toBe(true);
     });
 
     it('a reading that failed has none', () => {
-        expect(partsOf(failed)).toEqual([{ title: 'Genesis 1-2', text: null }]);
         expect(chaptersOf(failed)).toEqual([]);
         expect(isWhole([ok(one), failed])).toBe(false);
         expect(isWhole([])).toBe(false);

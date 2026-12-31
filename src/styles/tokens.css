@@ -141,6 +141,17 @@
     --on-accent: #FFFFFF;
 }
 
+/* Bible in a Year. Its page has a background of its own: BibleInYearScreen.css */
+[data-accent="bible"] {
+    --accent: #A87D3E;
+    --accent-fill: rgba(168, 125, 62, 0.85);
+    --accent-bright: rgba(190, 146, 80, 0.85);
+    --accent-text: #CFA868;
+    --accent-glow: rgba(168, 125, 62, 0.4);
+    --accent-tint: rgba(168, 125, 62, 0.14);
+    --on-accent: #15171A;
+}
+
 /* ===== Older names ===== */
 :root {
     --color-primary: #5B21B6;

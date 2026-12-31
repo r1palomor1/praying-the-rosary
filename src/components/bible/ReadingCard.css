@@ -1,0 +1,119 @@
+.bible-reading {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    padding: var(--space-4) var(--space-4) var(--space-5) var(--space-5);
+    border: 1px solid transparent;
+    border-radius: var(--corner-medium);
+    background: var(--surface-1);
+    transition: border-color var(--motion) var(--ease);
+}
+
+.bible-reading.is-spoken {
+    border-color: var(--accent);
+}
+
+.bible-reading .bible-reading-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0 var(--space-3);
+    font-family: var(--font-ui);
+    font-size: 0.875rem;
+    font-weight: 600;
+    line-height: 1.4;
+    color: var(--text-quiet);
+}
+
+.bible-reading .bible-reading-title {
+    margin: 0;
+    font: inherit;
+    letter-spacing: 0.01em;
+    color: var(--accent-text);
+}
+
+.bible-reading .bible-reading-done {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    color: var(--success-text);
+}
+
+.bible-reading .bible-reading-row {
+    display: flex;
+    align-items: flex-end;
+    gap: var(--space-3);
+}
+
+.bible-reading .bible-reading-books {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+}
+
+.bible-reading .bible-reading-book {
+    margin: 0 0 var(--space-2);
+    font-family: var(--font-body);
+    font-size: 1.875rem;
+    font-weight: 600;
+    line-height: 1.15;
+    overflow-wrap: break-word;
+    color: var(--text-strong);
+}
+
+.bible-reading .bible-chapters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+}
+
+.bible-reading .bible-chapter {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: var(--tap);
+    padding: 6px var(--space-4);
+    border: 1px solid var(--outline);
+    border-radius: 999px;
+    background: transparent;
+    font-family: var(--font-ui);
+    font-size: 0.9375rem;
+    font-weight: 600;
+    line-height: 1.2;
+    color: var(--text-strong);
+    cursor: pointer;
+    transition: background-color var(--motion-fast) var(--ease), border-color var(--motion-fast) var(--ease);
+}
+
+.bible-reading .bible-chapter > svg {
+    flex: none;
+    color: var(--success-text);
+}
+
+.bible-reading .bible-chapter.is-spoken {
+    border-color: var(--accent-text);
+    background: var(--accent-tint);
+}
+
+@media (hover: hover) {
+    .bible-reading .bible-chapter:hover {
+        background: rgba(255, 255, 255, 0.08);
+    }
+}
+
+.bible-reading .bible-chapter:active {
+    background: var(--accent-tint);
+}
+
+.bible-reading .bible-chapter:focus-visible {
+    outline: 2px solid var(--accent-text);
+    outline-offset: 2px;
+}
+
+.bible-reading .bible-reading-listen {
+    border: 1px solid var(--accent);
+    color: var(--accent-text);
+}

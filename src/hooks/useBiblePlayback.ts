@@ -1,69 +1,16 @@
-import { useState, useRef, useCallback, useEffect, useMemo } from 'react';
+import { useCallback } from 'react';
+import { isChapterRead, readDays } from '../bible/bibleMarks';
+import { getBiblePlayer, killBiblePlayback, playBible, resumeBible } from '../bible/biblePlayer';
+import { BIBLE_WORDS } from '../bible/bibleScript';
+import { useBiblePlayer } from '../bible/useBiblePlayer';
 import { useApp } from '../context/AppContext';
-import { useBibleProgress } from './useBibleProgress';
-import { chapterNameForVoice, forVoice, getChapterChunks, placeIn, type Chapter } from '../utils/bibleParser';
+import { dayOfPlan } from '../utils/biblePlans';
 import { chaptersOf, isWhole, loadBibleDay, progressOfDay, type BibleReading } from '../utils/bibleReadings';
-import { dayOfPlan, periodName } from '../utils/biblePlans';
 import { localISODate } from '../utils/dates';
 import { getLiturgicalColorHex } from '../utils/liturgicalCalendar';
+import { useBibleProgress } from './useBibleProgress';
 import { useLiturgicalDay } from './useLiturgicalDay';
 import { useTextOnDemand } from './useTextOnDemand';
-import { useScreenOn } from '../utils/wakeLock';
-
-// ─── Module-level state (survives React component lifecycle / navigation) ────
-let _isPlaying = false;
-let _playVersion = 0;
-let _currentlyPlayingId: string | null = null;
-let _activeChapterId: string | null = null;
-let _activeChapterTitle: string | null = null;
-let _activeChunkIndex: number | null = null;
-
-/** True if Bible audio is active anywhere in the app. */
-export const getBiblePlaying = () => _isPlaying;
-export const getBiblePlayingId = () => _currentlyPlayingId;
-export const getBibleActiveChapterId = () => _activeChapterId;
-export const getBibleActiveChapterTitle = () => _activeChapterTitle;
-export const getBibleActiveChunkIndex = () => _activeChunkIndex;
-
-/**
- * Kill any in-flight Bible hook audio.
- * Safe to call from any component/screen.
- */
-export const killBiblePlayback = () => {
-    _playVersion++;
-    _isPlaying = false;
-    _currentlyPlayingId = null;
-    _activeChapterId = null;
-    _activeChapterTitle = null;
-    _activeChunkIndex = null;
-    window.dispatchEvent(new CustomEvent('bible:playState', { detail: { playing: false } }));
-    window.dispatchEvent(new CustomEvent('bible:chapterActive', { detail: { id: null } }));
-    window.dispatchEvent(new CustomEvent('bible:chunkActive', { detail: { chapterTitle: null, chunkIndex: null } }));
-};
-
-if (typeof window !== 'undefined') {
-    window.addEventListener('bible:playState', (e: Event) => {
-        const detail = (e as CustomEvent).detail;
-        _isPlaying = detail.playing;
-        if (detail.playing) {
-            _currentlyPlayingId = detail.id || detail.type || 'all';
-        } else {
-            _currentlyPlayingId = null;
-            _activeChapterId = null;
-            _activeChapterTitle = null;
-            _activeChunkIndex = null;
-        }
-    });
-    window.addEventListener('bible:chapterActive', (e: Event) => {
-        _activeChapterId = (e as CustomEvent).detail.id;
-    });
-    window.addEventListener('bible:chunkActive', (e: Event) => {
-        const detail = (e as CustomEvent).detail;
-        _activeChapterTitle = detail.chapterTitle;
-        _activeChunkIndex = detail.chunkIndex;
-    });
-}
-// ─────────────────────────────────────────────────────────────────────────────
 
 const NO_READINGS: BibleReading[] = [];
 
@@ -80,294 +27,55 @@ async function loadSomeOfDay(...asked: Parameters<typeof loadBibleDay>): Promise
     return readings;
 }
 
-interface UseBiblePlaybackOptions {
-    onComplete?: () => void;
-}
-
-export function useBiblePlayback(
-    currentDay: number,
-    options: UseBiblePlaybackOptions = {}
-) {
-    const { language, playAudio, stopAudio } = useApp();
-    const { onComplete } = options;
-    const { 
-        plan,
-        markChapterComplete, 
-        isChapterComplete, 
-        isDayComplete, 
-        isDayStarted,
-        completeDayIfRead,
-        getChapterChunkProgress,
-        saveChapterChunkProgress
-    } = useBibleProgress();
-
-    const [isPlaying, setIsPlaying] = useState(false);
-
-    // Something else began to speak, or the reading was stopped on another screen
-    useEffect(() => {
-        const handler = (e: Event) => {
-            if ((e as CustomEvent).detail.playing) return;
-            setIsPlaying(false);
-            isPlayingRef.current = false;
-            setCurrentSubtitle(null);
-        };
-        window.addEventListener('bible:playState', handler);
-        return () => window.removeEventListener('bible:playState', handler);
-    }, []);
-    const [currentSubtitle, setCurrentSubtitle] = useState<string | null>(null);
+/** The quick play of Bible in a Year on Home. The voice itself is in src/bible/biblePlayer.ts. */
+export function useBiblePlayback(currentDay: number) {
+    const { language } = useApp();
+    const { plan, isChapterComplete, isDayComplete, isDayStarted, getChapterChunkProgress } = useBibleProgress();
+    const { status, line } = useBiblePlayer();
     const liturgicalColor = getLiturgicalColorHex(useLiturgicalDay(localISODate(), language).celebrations[0].colour);
-
-    const isPlayingRef = useRef(false);
-    const playbackIdRef = useRef(0);
-
-    const blessingText = useMemo(() => language === 'es'
-        ? 'La lectura del día se ha completado. Que Dios te bendiga por tu fiel devoción a su palabra.'
-        : 'The reading for the day is now complete. May God bless you for your faithful devotion to his word.', [language]);
-
-    const t = useMemo(() => language === 'es'
-        ? { day: 'Día', phase: 'Etapa', firstReading: 'Primera Lectura', secondReading: 'Segunda Lectura', psalmProverbs: 'Salmo o Proverbio', gospel: 'Evangelio' }
-        : { day: 'Day', phase: 'Phase', firstReading: 'First Reading', secondReading: 'Second Reading', psalmProverbs: 'Psalm or Proverbs', gospel: 'Gospel' }, [language]);
 
     // The text itself. Home shows how far a day is once it was begun, and that takes the text; otherwise it waits for a tap.
     const dayData = dayOfPlan(plan, currentDay);
     const { text, isLoading, getText, stopLoading } = useTextOnDemand(
         `bible|${plan}|${currentDay}|${language}`,
-        () => loadSomeOfDay(dayData, language, t),
+        () => loadSomeOfDay(dayData, language, BIBLE_WORDS[language]),
         isWhole,
         isDayStarted(currentDay),
     );
     const readings = text ?? NO_READINGS;
 
-    useScreenOn(isPlaying);
-
-    // Replaced chunkText and parseChapters with imported unifed versions
-
-    const lastPartHeard = ({ title, text }: Chapter) => placeIn(text, getChapterChunkProgress(currentDay, title));
-
-    const start = (readings: BibleReading[]): BiblePlayResult => {
-        if (isPlayingRef.current) return 'started';
-
-        const allChapters = readings.flatMap(chaptersOf);
+    const start = useCallback((readings: BibleReading[]): BiblePlayResult => {
         const isAllThere = isWhole(readings);
-        // If everything is complete, allow a full replay by bypassing the skip check.
-        const allComplete = allChapters.every(ch => isChapterComplete(currentDay, ch.title));
-        if (allComplete && !isAllThere && !isDayComplete(currentDay)) return 'nothing-left';
-
-        // Increment module-level version — invalidates any orphaned closures
-        _playVersion++;
-        const capturedVersion = _playVersion;
-
-        _isPlaying = true;
-        window.dispatchEvent(new CustomEvent('bible:playState', { detail: { playing: true, type: 'all', id: 'all' } }));
-        setCurrentSubtitle(null); // Reset subtitle on start
-
-        playbackIdRef.current++;
-        const currentPlaybackId = playbackIdRef.current;
-        isPlayingRef.current = true;
-        setIsPlaying(true);
-
-        const segments: any[] = [];
-
-        // Check if we are starting clean or resuming mid-chapter
-        let skipDayIntro = false;
-        let isFirstReading = true;
-
-        readings.forEach(reading => {
-            const chapters = chaptersOf(reading);
-            const chaptersToPlay = allComplete ? chapters : chapters.filter(c => !isChapterComplete(currentDay, c.title));
-            if (chaptersToPlay.length > 0) {
-                if (isFirstReading) {
-                    const firstChapter = chaptersToPlay[0];
-                    const savedProgress = lastPartHeard(firstChapter);
-                    if (savedProgress >= 0) {
-                        skipDayIntro = true;
-                    }
-                    isFirstReading = false;
-                }
-            }
-        });
-
-        // Add intro
-        if (!skipDayIntro) {
-            const periodString = periodName(dayData.period, language);
-            const introText = `${t.day} ${currentDay}. ${t.phase}: ${periodString}.`;
-            segments.push({ text: introText, pause: 800, subtitle: `${t.day} ${currentDay} • ${periodString}` });
-        }
-
-        // Process each reading
-        readings.forEach(reading => {
-            const chapters = chaptersOf(reading);
-            if (chapters.length === 0) return; // It could not be loaded
-
-            // Check if all chapters in this reading are complete
-            const allChaptersComplete = chapters.every(ch => isChapterComplete(currentDay, ch.title));
-            if (!allComplete && allChaptersComplete) return; // Skip entire reading if all chapters done unless replaying
-
-            const firstChapter = chapters[0];
-            const firstChapterProgress = firstChapter ? lastPartHeard(firstChapter) : -1;
-            const skipHeaders = firstChapterProgress >= 0;
-
-            if (!skipHeaders) {
-                // Reading title (only if reading has incomplete chapters)
-                let cleanTitle = reading.title.replace(/\//g, ' ').replace(/(Chapter|Capítulo)\s*/gi, '').trim();
-                cleanTitle = cleanTitle.replace(/([a-zA-Z])\s+(\d)/, '$1, $2');
-                segments.push({ text: cleanTitle, pause: 500, subtitle: reading.title });
-            }
-
-            // Each chapter
-            chapters.forEach(chapter => {
-                // Skip if already completed unless replaying
-                const isComplete = isChapterComplete(currentDay, chapter.title);
-                if (!allComplete && isComplete) {
-                    return;
-                }
-
-                const savedProgress = lastPartHeard(chapter);
-                const isResumingThisChapter = savedProgress >= 0;
-
-                // The book and the chapter, also when they are the whole reading
-                if (!isResumingThisChapter) segments.push({
-                    text: chapterNameForVoice(chapter.title, language),
-                    pause: 400,
-                    chapterTitle: chapter.title,
-                    subtitle: `${reading.title} • ${chapter.title}`
-                });
-
-                // Chapter text
-                const chunks = getChapterChunks(chapter.text);
-                chunks.forEach((chunk, index) => {
-                    if (savedProgress >= 0 && index <= savedProgress) {
-                        return;
-                    }
-
-                    const isLast = index === chunks.length - 1;
-                    segments.push({
-                        text: forVoice(chunk),
-                        pause: isLast ? 800 : 300,
-                        chapterTitle: chapter.title,
-                        chunkIndex: index,
-                        subtitle: `${reading.title} • ${chapter.title}`,
-                        onComplete: () => {
-                            if (isLast) {
-                                markChapterComplete(currentDay, chapter.title);
-                            } else {
-                                saveChapterChunkProgress(currentDay, chapter.title, index);
-                            }
-                        }
-                    });
-                });
-            });
-
-            // Pause between readings
-            segments.push({ text: ' ', pause: 1000 });
-        });
-
-        // The blessing says that the day is complete
-        if (isAllThere) segments.push({
-            text: blessingText,
-            pause: 1000,
-            subtitle: blessingText,
-            onComplete: () => completeDayIfRead(currentDay, readings)
-        });
-
-        // Play sequence
-        const playNext = (index: number) => {
-            if (playbackIdRef.current !== currentPlaybackId) return;
-            if (!isPlayingRef.current) return;
-            if (_playVersion !== capturedVersion) return; // Killed externally
-
-            if (index >= segments.length) {
-                setIsPlaying(false);
-                isPlayingRef.current = false;
-                _isPlaying = false;
-                setCurrentSubtitle(null);
-                window.dispatchEvent(new CustomEvent('bible:playState', { detail: { playing: false } }));
-                window.dispatchEvent(new CustomEvent('bible:chapterActive', { detail: { id: null } }));
-                window.dispatchEvent(new CustomEvent('bible:chunkActive', { detail: { chapterTitle: null, chunkIndex: null } }));
-                onComplete?.();
-                return;
-            }
-
-            const segment = segments[index];
-            if (segment.subtitle) {
-                setCurrentSubtitle(segment.subtitle);
-            }
-            if (segment.chapterTitle) {
-                window.dispatchEvent(new CustomEvent('bible:chapterActive', { detail: { id: segment.chapterTitle } }));
-            }
-            if (segment.chapterTitle && segment.chunkIndex !== undefined) {
-                window.dispatchEvent(new CustomEvent('bible:chunkActive', {
-                    detail: {
-                        chapterTitle: segment.chapterTitle,
-                        chunkIndex: segment.chunkIndex
-                    }
-                }));
-            } else {
-                window.dispatchEvent(new CustomEvent('bible:chunkActive', {
-                    detail: {
-                        chapterTitle: null,
-                        chunkIndex: null
-                    }
-                }));
-            }
-
-            if (!segment.text.trim()) {
-                setTimeout(() => playNext(index + 1), segment.pause || 500);
-                return;
-            }
-
-            playAudio(segment.text, () => {
-                if (playbackIdRef.current !== currentPlaybackId) return;
-                if (!isPlayingRef.current) return;
-                if (segment.onComplete) segment.onComplete();
-                setTimeout(() => playNext(index + 1), segment.pause || 500);
-            }, { owner: 'bible', onLost: killBiblePlayback });
-        };
-
-        playNext(0);
+        // What is stored now, not at the tap
+        const isAllRead = readings.flatMap(chaptersOf).every(({ title }) => isChapterRead(currentDay, title));
+        if (isAllRead && !isAllThere && !readDays().includes(currentDay)) return 'nothing-left';
+        playBible({ plan, day: currentDay, period: dayOfPlan(plan, currentDay).period, language, readings });
         return isAllThere ? 'started' : 'partly';
-    };
-    // After loading, what is read depends on what is stored then, not at the tap.
-    const startRef = useRef(start);
-    useEffect(() => { startRef.current = start; });
+    }, [plan, currentDay, language]);
 
     /** Loads the text first if it is not there yet, and asks once more for what was missing. */
     const play = useCallback(async (): Promise<BiblePlayResult> => {
-        if (isPlayingRef.current) return 'started';
-        if (text && isWhole(text)) return startRef.current(text);
+        const now = getBiblePlayer();
+        if (now.status === 'playing') return 'started';
+        if (now.status === 'paused' && now.id === 'all' && now.plan === plan && now.day === currentDay) {
+            resumeBible();
+            return 'started';
+        }
+        if (text && isWhole(text)) return start(text);
         const result = await getText();
-        if (result.status === 'loaded') return startRef.current(result.text);
-        return result.status === 'failed' && text ? startRef.current(text) : result.status;
-    }, [text, getText]);
-
-    const stop = useCallback(() => {
-        _playVersion++;
-        _isPlaying = false;
-        playbackIdRef.current++;
-        isPlayingRef.current = false;
-        setCurrentSubtitle(null);
-        setIsPlaying(false);
-        stopAudio('bible');
-        _activeChapterTitle = null;
-        _activeChunkIndex = null;
-        window.dispatchEvent(new CustomEvent('bible:playState', { detail: { playing: false } }));
-        window.dispatchEvent(new CustomEvent('bible:chapterActive', { detail: { id: null } }));
-        window.dispatchEvent(new CustomEvent('bible:chunkActive', { detail: { chapterTitle: null, chunkIndex: null } }));
-    }, [stopAudio]);
-
-    const progressPercentage = isDayComplete(currentDay) ? 100
-        : progressOfDay(readings, (title) => isChapterComplete(currentDay, title), (title) => getChapterChunkProgress(currentDay, title));
-
-    // Auto-mark day complete removed as it's correctly handled structurally by onComplete now
+        if (result.status === 'loaded') return start(result.text);
+        return result.status === 'failed' && text ? start(text) : result.status;
+    }, [text, getText, start, plan, currentDay]);
 
     return {
-        isPlaying,
-        currentSubtitle,
+        isPlaying: status === 'playing',
+        currentSubtitle: status === 'playing' ? line : null,
         play,
-        stop,
+        stop: killBiblePlayback,
         isLoading,
         stopLoading,
         liturgicalColor,
-        progressPercentage
+        progressPercentage: isDayComplete(currentDay) ? 100
+            : progressOfDay(readings, (title) => isChapterComplete(currentDay, title), (title) => getChapterChunkProgress(currentDay, title)),
     };
 }

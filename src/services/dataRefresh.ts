@@ -1,8 +1,8 @@
 /** What every change of stored data from outside a screen has in common: audio stops first, screens read again after. */
 import { silenceEveryone } from '../audio/audioOwner';
+import { killBiblePlayback } from '../bible/biblePlayer';
 import { notifyDataChanged, type DataTopic } from '../data-safety/dataEvents';
 import { findKeyEntry } from '../data-safety/keyRegistry';
-import { killBiblePlayback } from '../hooks/useBiblePlayback';
 import { killDailyReadingsPlayback } from '../hooks/useDailyReadingsPlayback';
 
 /** Stops prayers and readings, so that nothing is saved while the stored data is changed. Never throws. */

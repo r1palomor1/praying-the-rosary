@@ -24,7 +24,7 @@ import { isSharedPlayer } from '../engine/engineVersion';
 import { useRosaryQuickPlay } from '../hooks/useRosaryQuickPlay';
 import { useRosaryQuickPlayV1 } from '../legacy/useRosaryPlaybackV1';
 import { useDailyReadingsPlayback } from '../hooks/useDailyReadingsPlayback';
-import { useBiblePlayback, getBiblePlaying } from '../hooks/useBiblePlayback';
+import { useBiblePlayback } from '../hooks/useBiblePlayback';
 import { useSacredPrayersPlayback } from '../hooks/useSacredPrayersPlayback';
 import { getDailyReadingsPlaying } from '../hooks/useDailyReadingsPlayback';
 
@@ -77,11 +77,7 @@ export function PrayerSelectionScreen({ onSelectRosary, onStartRosaryWithContinu
     });
 
     // Bible in Year quick play
-    const biblePlayback = useBiblePlayback(planDay, {
-        onComplete: () => {
-            setIsBibleQuickPlayActive(false);
-        }
-    });
+    const biblePlayback = useBiblePlayback(planDay);
 
     const [isDailyReadingsQuickPlayActive, setIsDailyReadingsQuickPlayActive] = useState(false);
     const isDailyReadingsQuickPlayActiveRef = useRef(false);
@@ -97,30 +93,12 @@ export function PrayerSelectionScreen({ onSelectRosary, onStartRosaryWithContinu
         return () => window.removeEventListener('dailyReading:playState', handler);
     }, []);
 
-    const [isBibleQuickPlayActive, setIsBibleQuickPlayActive] = useState(false);
-    const isBibleQuickPlayActiveRef = useRef(false);
-
     const [isSacredQuickPlayActive, setIsSacredQuickPlayActive] = useState(false);
     const isSacredQuickPlayActiveRef = useRef(false);
-
-    // Event-driven tracks Bible audio that outlives component
-    const [isBibleGlobalActive, setIsBibleGlobalActive] = useState(() => getBiblePlaying());
-    useEffect(() => {
-        const handler = (e: Event) => {
-            setIsBibleGlobalActive((e as CustomEvent).detail.playing);
-            if (!(e as CustomEvent).detail.playing) setIsBibleQuickPlayActive(false);
-        };
-        window.addEventListener('bible:playState', handler);
-        return () => window.removeEventListener('bible:playState', handler);
-    }, []);
 
     useEffect(() => {
         isDailyReadingsQuickPlayActiveRef.current = isDailyReadingsQuickPlayActive;
     }, [isDailyReadingsQuickPlayActive]);
-
-    useEffect(() => {
-        isBibleQuickPlayActiveRef.current = isBibleQuickPlayActive;
-    }, [isBibleQuickPlayActive]);
 
     useEffect(() => {
         isSacredQuickPlayActiveRef.current = isSacredQuickPlayActive;
@@ -224,7 +202,7 @@ export function PrayerSelectionScreen({ onSelectRosary, onStartRosaryWithContinu
     useInUse(
         rosaryPlayback.isPlaying || isSacredQuickPlayActive || sacredPlayback.isPlaying ||
         dailyReadingsPlayback.isLoading || dailyReadingsPlayback.isPlaying || isDailyReadingsGlobalActive ||
-        biblePlayback.isLoading || biblePlayback.isPlaying || isBibleGlobalActive
+        biblePlayback.isLoading || biblePlayback.isPlaying
     );
 
     const handleUpdate = async () => {
@@ -284,13 +262,10 @@ export function PrayerSelectionScreen({ onSelectRosary, onStartRosaryWithContinu
         hideChurchHint();
         stopLoading();
         if (biblePlayback.isLoading) return;
-        const isActive = isBibleQuickPlayActive || biblePlayback.isPlaying || isBibleGlobalActive;
-        if (isActive) {
-            setIsBibleQuickPlayActive(false);
+        if (biblePlayback.isPlaying) {
             biblePlayback.stop();
         } else {
             const result = await biblePlayback.play();
-            if (result === 'started' || result === 'partly') setIsBibleQuickPlayActive(true);
             if (result === 'failed') showLoadingFailed();
             if (result === 'partly') showToast(t.biblePartly, 'info', 8000);
             if (result === 'nothing-left') showToast(t.bibleNothingLeft, 'info', 8000);
@@ -584,11 +559,11 @@ export function PrayerSelectionScreen({ onSelectRosary, onStartRosaryWithContinu
                             alignItems: 'center',
                             justifyContent: 'center'
                         }}
-                        aria-label={biblePlayback.isLoading ? t.loading : (isBibleQuickPlayActive || biblePlayback.isPlaying || isBibleGlobalActive) ? (language === 'es' ? 'Detener la lectura de la Biblia' : 'Stop Bible Reading') : (language === 'es' ? 'Escuchar la lectura de la Biblia' : 'Play Bible Reading')}
+                        aria-label={biblePlayback.isLoading ? t.loading : biblePlayback.isPlaying ? (language === 'es' ? 'Detener la lectura de la Biblia' : 'Stop Bible Reading') : (language === 'es' ? 'Escuchar la lectura de la Biblia' : 'Play Bible Reading')}
                     >
                         {biblePlayback.isLoading ? (
                             <Loader2 style={{ animation: 'spin 1s linear infinite' }} size={20} color={biblePlayback.liturgicalColor} />
-                        ) : (isBibleQuickPlayActive || biblePlayback.isPlaying || isBibleGlobalActive) ? (
+                        ) : biblePlayback.isPlaying ? (
                             <Square
                                 size={20}
                                 fill={biblePlayback.liturgicalColor}
@@ -608,8 +583,8 @@ export function PrayerSelectionScreen({ onSelectRosary, onStartRosaryWithContinu
                     style={{
                         position: 'relative',
                         overflow: 'hidden',
-                        border: (isBibleQuickPlayActive || biblePlayback.isPlaying || isBibleGlobalActive) ? `1px solid ${biblePlayback.liturgicalColor}` : undefined,
-                        boxShadow: (isBibleQuickPlayActive || biblePlayback.isPlaying || isBibleGlobalActive) ? `0 0 15px ${biblePlayback.liturgicalColor}40` : 'none',
+                        border: biblePlayback.isPlaying ? `1px solid ${biblePlayback.liturgicalColor}` : undefined,
+                        boxShadow: biblePlayback.isPlaying ? `0 0 15px ${biblePlayback.liturgicalColor}40` : 'none',
                         transition: 'all 0.3s ease'
                     }}
                 >
@@ -663,11 +638,11 @@ export function PrayerSelectionScreen({ onSelectRosary, onStartRosaryWithContinu
                         {/* Subtitle */}
                         <p className="card-subtitle" style={{
                             margin: 0,
-                            ...(((isBibleQuickPlayActive || biblePlayback.isPlaying) && biblePlayback.currentSubtitle)
+                            ...(biblePlayback.currentSubtitle
                                 ? { color: biblePlayback.liturgicalColor, fontWeight: 500, opacity: 0.95, filter: 'brightness(1.4)' }
                                 : {})
                         }}>
-                            {((isBibleQuickPlayActive || biblePlayback.isPlaying) && biblePlayback.currentSubtitle)
+                            {biblePlayback.currentSubtitle
                                 ? biblePlayback.currentSubtitle
                                 : (() => {
                                     if (isYearComplete) return t.bibleYearRead;
@@ -677,9 +652,9 @@ export function PrayerSelectionScreen({ onSelectRosary, onStartRosaryWithContinu
                                         const resumeDay = missedDays[0];
                                         const count = missedDays.length;
                                         if (language === 'es') {
-                                            return count === 1 ? `Continuar Día ${resumeDay} ( 1 día perdido )` : `Continuar Día ${resumeDay} ( ${count} días perdidos )`;
+                                            return count === 1 ? `Continuar con el día ${resumeDay}` : `Continuar con el día ${resumeDay} • ${count} días por leer`;
                                         } else {
-                                            return count === 1 ? `Resume Day ${resumeDay} ( 1 day missed )` : `Resume Day ${resumeDay} ( ${count} days missed )`;
+                                            return count === 1 ? `Go on with day ${resumeDay}` : `Go on with day ${resumeDay} • ${count} days to read`;
                                         }
                                     }
 

@@ -39,6 +39,7 @@ export const makeCurrentJourney = (journey: ArchivedJourney): boolean =>
         completed_chapters: journey.completed_chapters,
         ...(journey.chunk_progress && { chunk_progress: journey.chunk_progress }),
         ...(journey.plan && { plan: journey.plan }),
+        ...(journey.from_day && { from_day: journey.from_day }),
     });
 
 /** "Restore Bible Progress": brings back the journey from before the last Bible reset. */

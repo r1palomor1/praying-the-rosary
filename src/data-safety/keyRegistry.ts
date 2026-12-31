@@ -63,6 +63,9 @@ export const INTENTIONS_KEY = 'rosary_intentions_v1';
 /** Bible journeys that are not the current one: put aside by an import, or when another one was made current. */
 export const JOURNEY_ARCHIVE_KEY = 'bible_journey_archive_v1';
 
+/** Since when the days of Bible in a Year count, after "Go on with today" in Catch up: `{ start_date, from_day }`. */
+export const CATCH_UP_KEY = 'bible_catch_up';
+
 /** What the last import changed, before and after, so that only that can be undone. */
 export const IMPORT_UNDO_KEY = 'import_undo_v1';
 
@@ -120,6 +123,7 @@ export const KEY_REGISTRY: readonly KeyEntry[] = [
     { key: 'bible_completed_days', group: 'bible', kind: 'json', includeInBackup: true, merge: 'bible-journey', label: { en: 'Completed Bible days', es: 'Días de la Biblia completados' } },
     { key: 'bible_completed_chapters', group: 'bible', kind: 'json', includeInBackup: true, merge: 'bible-journey', label: { en: 'Completed Bible chapters', es: 'Capítulos de la Biblia completados' } },
     { key: 'bible_plan', group: 'bible', kind: 'text', includeInBackup: true, merge: 'bible-journey', label: { en: 'Plan of the Bible in a Year', es: 'Plan de la Biblia en un Año' } },
+    { key: CATCH_UP_KEY, group: 'bible', kind: 'json', includeInBackup: true, merge: 'bible-journey', label: { en: 'Bible in a Year: go on with today', es: 'Biblia en un Año: seguir con hoy' } },
     { key: 'bible_completion_history', group: 'bible', kind: 'json', includeInBackup: true, merge: 'union-bible-history', label: { en: 'Finished Bible journeys', es: 'Recorridos bíblicos terminados' } },
     { key: JOURNEY_ARCHIVE_KEY, group: 'bible', kind: 'json', includeInBackup: true, merge: 'union-journeys', label: { en: 'Past Bible journeys', es: 'Recorridos bíblicos anteriores' } },
     { key: 'bible_backup_days', group: 'bible', kind: 'json', includeInBackup: true, merge: 'keep-device', label: { en: 'Bible days before the last reset', es: 'Días de la Biblia antes del último reinicio' } },

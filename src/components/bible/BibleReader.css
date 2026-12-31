@@ -1,0 +1,88 @@
+.bible-reader-text {
+    /* About 60 letters in a line */
+    max-width: 27em;
+    margin: 0 auto;
+    font-family: var(--font-body);
+    font-size: 1.3125rem;
+    line-height: 1.62;
+    color: #E4E2DD;
+    text-wrap: pretty;
+    hyphens: manual;
+}
+
+.bible-reader-text .bible-reader-prose,
+.bible-reader-text .bible-reader-poem {
+    margin: 0 0 0.85em;
+}
+
+.bible-reader-text .bible-reader-heading {
+    margin: 1.4em 0 0.6em;
+    font-family: var(--font-body);
+    font-size: 1.0625rem;
+    font-style: italic;
+    font-weight: 400;
+    line-height: 1.4;
+    letter-spacing: normal;
+    text-align: center;
+    color: var(--accent-text);
+}
+
+.bible-reader-text .bible-reader-heading:first-child {
+    margin-top: 0;
+}
+
+/* A line that is too long goes on further to the right */
+.bible-reader-text .bible-reader-line {
+    display: block;
+    padding-left: calc(var(--indent) * 1.25em + 1.75em);
+    text-indent: -1.75em;
+}
+
+.bible-reader-text sup {
+    margin-right: 0.3em;
+    font-family: var(--font-ui);
+    font-size: 0.5em;
+    font-weight: 600;
+    /* It does not push the lines apart */
+    line-height: 0;
+    vertical-align: 0.62em;
+    color: var(--accent-text);
+}
+
+.bible-reader-text .has-initial::first-letter {
+    float: left;
+    margin: 0.06em 0.08em 0 0;
+    font-size: 3.4em;
+    font-weight: 600;
+    line-height: 0.78;
+    color: var(--accent-text);
+}
+
+/* What the voice says now */
+.bible-reader-text .is-said {
+    border-radius: 4px;
+    background: rgba(168, 125, 62, 0.34);
+    box-shadow: 0 0 0 3px rgba(168, 125, 62, 0.34);
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+    color: #FFFFFF;
+}
+
+.bible-reader-text .bible-reader-end {
+    display: flex;
+    justify-content: center;
+    padding: var(--space-6) 0 var(--space-5);
+}
+
+.bible-reader-voice {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-2);
+    min-width: 0;
+}
+
+.bible-reader-voice > .bible-bar {
+    width: 100%;
+}

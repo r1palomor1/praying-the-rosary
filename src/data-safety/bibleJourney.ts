@@ -4,10 +4,11 @@
  * journey, also when they follow different plans: the days of one are then
  * changed into those of the other. Works on plain values, touches no storage.
  */
+import { catchUpFrom } from '../bible/catchUpPlace';
 import { hasChapter } from '../utils/bibleChapterId';
 import { BIBLE_PLAN_KEY, inPlan, planOf, type BiblePlanId } from '../utils/biblePlans';
 import { isDay, isFields } from './counts';
-import { JOURNEY_ARCHIVE_KEY } from './keyRegistry';
+import { CATCH_UP_KEY, JOURNEY_ARCHIVE_KEY } from './keyRegistry';
 
 export interface BibleJourney {
     /** Empty when the person never set one. */
@@ -18,6 +19,8 @@ export interface BibleJourney {
     chunk_progress?: Record<string, number>;
     /** Without it, the first plan. */
     plan?: BiblePlanId;
+    /** After "Go on with today" in Catch up: the days before this one wait. It counts from the start date, in every plan. */
+    from_day?: number;
 }
 
 /** A journey that is not the current one, as stored in `bible_journey_archive_v1`. */
@@ -31,6 +34,7 @@ export const JOURNEY_KEYS = {
     chapters: 'bible_completed_chapters',
     chunks: 'bible_chapter_chunk_progress',
     plan: BIBLE_PLAN_KEY,
+    catchUp: CATCH_UP_KEY,
 } as const;
 
 /** The copy the app makes when the Bible is reset. */
@@ -69,7 +73,7 @@ export function toChapters(value: unknown): Record<string, string[]> {
 }
 
 /** Makes a journey of loose values, leaving out what does not belong in one. */
-export function toJourney(value: { start?: unknown; days?: unknown; chapters?: unknown; chunks?: unknown; plan?: unknown }): BibleJourney {
+export function toJourney(value: { start?: unknown; days?: unknown; chapters?: unknown; chunks?: unknown; plan?: unknown; catchUp?: unknown }): BibleJourney {
     const journey: BibleJourney = {
         start_date: isDay(value.start) ? value.start : '',
         completed_days: toDays(value.days),
@@ -77,6 +81,8 @@ export function toJourney(value: { start?: unknown; days?: unknown; chapters?: u
     };
     if (isFields(value.chunks) && Object.keys(value.chunks).length > 0) journey.chunk_progress = value.chunks as Record<string, number>;
     if (planOf(value.plan) !== 'first') journey.plan = planOf(value.plan);
+    const from = catchUpFrom(value.catchUp, journey.start_date);
+    if (from) journey.from_day = from;
     return journey;
 }
 
@@ -90,13 +96,14 @@ export function changePlan(journey: BibleJourney, plan: BiblePlanId | undefined)
 type Stored = Record<string, string | null | undefined>;
 
 /** The journey stored under the given keys. */
-export function readJourney(stored: Stored, keys: { start: string; days: string; chapters: string; chunks?: string; plan: string } = JOURNEY_KEYS): BibleJourney {
+export function readJourney(stored: Stored, keys: { start: string; days: string; chapters: string; chunks?: string; plan: string; catchUp?: string } = JOURNEY_KEYS): BibleJourney {
     return toJourney({
         start: stored[keys.start],
         days: parse(stored[keys.days]),
         chapters: parse(stored[keys.chapters]),
         chunks: keys.chunks && parse(stored[keys.chunks]),
         plan: stored[keys.plan],
+        catchUp: keys.catchUp && stored[keys.catchUp],
     });
 }
 
@@ -108,6 +115,7 @@ export function journeyWrites(journey: BibleJourney): Record<string, string | nu
         [JOURNEY_KEYS.chapters]: JSON.stringify(journey.completed_chapters),
         [JOURNEY_KEYS.chunks]: journey.chunk_progress ? JSON.stringify(journey.chunk_progress) : null,
         [JOURNEY_KEYS.plan]: journey.plan ?? null,
+        [JOURNEY_KEYS.catchUp]: journey.start_date && journey.from_day ? JSON.stringify({ start_date: journey.start_date, from_day: journey.from_day }) : null,
     };
 }
 
@@ -116,7 +124,7 @@ export const hasProgress = (journey: BibleJourney) =>
 
 /** In the plan of the first one, or of the only one where something was read. */
 export function uniteJourneys(one: BibleJourney, other: BibleJourney): BibleJourney {
-    const { plan } = hasProgress(one) || !hasProgress(other) ? one : other;
+    const { plan, from_day } = hasProgress(one) || !hasProgress(other) ? one : other;
     const [first, second] = [changePlan(one, plan), changePlan(other, plan)];
     const chapters = { ...first.completed_chapters };
     for (const [day, titles] of Object.entries(second.completed_chapters)) {
@@ -129,6 +137,7 @@ export function uniteJourneys(one: BibleJourney, other: BibleJourney): BibleJour
         completed_chapters: chapters,
         ...(Object.keys(chunks).length > 0 && { chunk_progress: chunks }),
         ...(plan && { plan }),
+        ...(from_day && { from_day }),
     };
 }
 
@@ -155,7 +164,7 @@ export function toArchive(value: unknown): ArchivedJourney[] {
     if (!Array.isArray(value)) return [];
     return value.filter(isFields).map((item) => ({
         ...item,
-        ...toJourney({ start: item.start_date, days: item.completed_days, chapters: item.completed_chapters, chunks: item.chunk_progress, plan: item.plan }),
+        ...toJourney({ start: item.start_date, days: item.completed_days, chapters: item.completed_chapters, chunks: item.chunk_progress, plan: item.plan, catchUp: item }),
         archived_at: typeof item.archived_at === 'string' ? item.archived_at : '',
     })).filter(hasProgress);
 }

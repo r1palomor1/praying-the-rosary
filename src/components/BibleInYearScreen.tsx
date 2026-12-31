@@ -1,39 +1,57 @@
-import { useState, useEffect, useMemo, useRef } from 'react';
-import {
-    Settings,
-    Calendar,
-    Play,
-    ChevronDown,
-    CheckCircle,
-    Square,
-    Info,
-    Flag,
-    RotateCcw,
-    Sparkles
-} from 'lucide-react';
-import { Icon } from './ui/Icon';
-import { useApp } from '../context/AppContext';
-import { prepareReadingVoice, speakerFor } from '../audio/audioOwner';
-import { useBibleProgress } from '../hooks/useBibleProgress';
-import { killBiblePlayback, getBiblePlaying, getBiblePlayingId, getBibleActiveChapterId, getBibleActiveChapterTitle, getBibleActiveChunkIndex } from '../hooks/useBiblePlayback';
-import { chapterNameForVoice, chunksOfParagraph, forVoice, getChapterChunks, placeIn, type Chapter } from '../utils/bibleParser';
-import { chaptersOf, isWhole, loadBibleDay, loadBibleReading, nameOfReading, partsOf, progressOfDay, type BibleReading } from '../utils/bibleReadings';
-import { dayOfPlan, periodName, type BiblePlanId } from '../utils/biblePlans';
-import { dateOfPlanDay } from '../utils/biblePlanDay';
-import { localISODate, parseLocalDate } from '../utils/dates';
-import { BibleProgressModal } from './BibleProgressModal';
-import { SettingsModalV2 as SettingsModal } from './settings/SettingsModalV2';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Check, CheckCircle, Info, Settings, Sparkles } from 'lucide-react';
+import { prepareReadingVoice } from '../audio/audioOwner';
+import { pauseBible, playBible, resumeBible } from '../bible/biblePlayer';
+import { BIBLE_WORDS } from '../bible/bibleScript';
+import { wordsOf, wordsToRead } from '../bible/dayView';
+import { minutesFor } from '../bible/readingTime';
+import { useBiblePlayer } from '../bible/useBiblePlayer';
 import { useAI } from '../context/AIContext';
+import { useApp } from '../context/AppContext';
+import { useBibleProgress } from '../hooks/useBibleProgress';
+import { PLAN_DAYS } from '../utils/biblePlanDay';
+import { citationsOf, dayOfPlan, type BiblePlanId } from '../utils/biblePlans';
+import { chaptersOf, isWhole, loadBibleDay, loadBibleReading, nameOfReading, progressOfDay, type BibleReading } from '../utils/bibleReadings';
 import { AIModal } from './AIModal';
+import { AITopicSelectionModal } from './AITopicSelectionModal';
+import { BibleBar } from './bible/BibleBar';
+import { BibleReader } from './bible/BibleReader';
+import { topicsOf } from './bible/bibleTopics';
+import { CatchUpSheet } from './bible/CatchUpSheet';
+import { DayHeader, type Listening } from './bible/DayHeader';
+import { ReadingCard } from './bible/ReadingCard';
+import { BibleProgressModal } from './BibleProgressModal';
 import { BibleYearCelebration } from './BibleYearCelebration';
+import { SettingsModalV2 as SettingsModal } from './settings/SettingsModalV2';
 import { MarkByHand } from './shared/MarkByHand';
-import { MissingText } from './shared/MissingText';
-import { AITopicSelectionModal, type TopicOption } from './AITopicSelectionModal';
-import { formatCitation } from '../utils/textSanitizer';
+import { Button } from './ui/Button';
+import { Icon } from './ui/Icon';
+import { IconButton } from './ui/IconButton';
+import { ScreenHeader } from './ui/ScreenHeader';
+import { Skeleton } from './ui/Skeleton';
 import './BibleInYearScreen.css';
-import { useScreenOn } from '../utils/wakeLock';
 
 const NO_READINGS: BibleReading[] = [];
+
+const WORDS = {
+    en: {
+        title: 'Bible in a Year', back: 'Back', settings: 'Settings', ask: 'Ask AI Companion', loading: 'Loading...',
+        waiting: (days: number) => (days === 1 ? 'One day is waiting for you.' : `${days} days are waiting for you.`), catchUp: 'Catch up',
+        mark: 'Mark as Complete', done: 'Completed', amen: 'Amen', onTo: 'On to day', tomorrow: 'Next, day',
+        source: 'Source: World English Bible, eBible.org', details: 'Show source details',
+        sourceDetails: 'World English Bible, Catholic edition. It is in the public domain. It is not the translation that is read at Mass.',
+    },
+    es: {
+        title: 'Biblia en un Año', back: 'Volver', settings: 'Configuración', ask: 'Preguntar al Compañero IA', loading: 'Cargando...',
+        waiting: (days: number) => (days === 1 ? 'Un día te está esperando.' : `${days} días te están esperando.`), catchUp: 'Ponerse al día',
+        mark: 'Marcar como Completado', done: 'Completado', amen: 'Amén', onTo: 'Seguir con el día', tomorrow: 'Después, día',
+        source: 'Fuente: Santa Biblia libre, eBible.org', details: 'Ver la fuente',
+        sourceDetails: 'Santa Biblia libre Latinoamericano. Es de dominio público. Su editor la considera un borrador en revisión. No es la traducción que se lee en la Misa.',
+    },
+};
+
+/** Settings, the calendar, or another window that is open. */
+type OpenWindow = 'settings' | 'calendar' | 'catch-up' | 'topics' | 'mark' | null;
 
 interface Props {
     onBack: () => void;
@@ -41,903 +59,254 @@ interface Props {
     keepsReading?: boolean;
 }
 
-/** What is read here goes on when the screen is left. When something else begins to speak, it stops. */
-const speaker = speakerFor('bible', killBiblePlayback);
-
+/** One day of the plan: what is read, and how far it is. A chapter opens in the reader. */
 export default function BibleInYearScreen({ onBack, keepsReading = false }: Props) {
-    const { language } = useApp();
+    const { language, speechRate } = useApp();
+    const { aiEnabled } = useAI();
+    const t = WORDS[language];
     useEffect(prepareReadingVoice, []);
 
-    const {
-        markDayComplete,
-        completeDayIfRead,
-        isDayComplete,
-        missedDays,
-        planDay,
-        isYearComplete,
-        bibleStartDate,
-        plan,
-        markChapterComplete,
-        isChapterComplete,
-        completedChapters,
-        getChapterChunkProgress,
-        saveChapterChunkProgress
-    } = useBibleProgress();
+    const progress = useBibleProgress();
+    const { plan, planDay, bibleStartDate, fromDay, missedDays, openDays, isYearComplete, completedChapters, isDayComplete, isChapterComplete, isDayStarted, markDayComplete, markChapterComplete, completeDayIfRead, getChapterChunkProgress } = progress;
+    const voice = useBiblePlayer();
 
-    const [currentDay, setCurrentDay] = useState(planDay);
+    const [day, setDay] = useState(planDay);
     const [isCelebrationClosed, setIsCelebrationClosed] = useState(keepsReading);
+    const [openWindow, setOpenWindow] = useState<OpenWindow>(null);
+    const closeWindow = () => setOpenWindow(null);
+    /** The chapter that is open in the reader. */
+    const [reader, setReader] = useState<{ title: string; follows: boolean } | null>(null);
+    const [aiTopic, setAiTopic] = useState<{ name: string; tab: 'chat' | 'saved' } | null>(null);
+    const [showSource, setShowSource] = useState(false);
 
+    // Another start date, another plan, or a choice in "Catch up" asks for another day. Nothing else moves the page.
+    const journey = `${bibleStartDate}|${plan}|${fromDay}`;
+    const [shownJourney, setShownJourney] = useState(journey);
+    if (shownJourney !== journey) {
+        setShownJourney(journey);
+        setDay(planDay);
+    }
+
+    // ─── The texts ─────────────────────────────────────────────────────────
+
+    const dayData = dayOfPlan(plan, day);
     // Kept with the day and the plan they belong to: an answer that comes late must not stand under another day
     const [loaded, setLoaded] = useState<{ plan: BiblePlanId; day: number; language: string; readings: BibleReading[] } | null>(null);
-    const isLoaded = loaded?.plan === plan && loaded.day === currentDay && loaded.language === language;
+    const isLoaded = loaded?.plan === plan && loaded.day === day && loaded.language === language;
     const readings = isLoaded ? loaded.readings : NO_READINGS;
     const [reloading, setReloading] = useState<string | null>(null);
-    const [isAskingToMark, setIsAskingToMark] = useState(false);
-    const [isPlaying, setIsPlaying] = useState(() => getBiblePlaying());
-    const [currentlyPlayingId, setCurrentlyPlayingId] = useState(() => getBiblePlayingId());
-    const [activeChapterId, setActiveChapterId] = useState(() => getBibleActiveChapterId());
-    const [activeChapterTitle, setActiveChapterTitle] = useState(() => getBibleActiveChapterTitle());
-    const [activeChunkIndex, setActiveChunkIndex] = useState(() => getBibleActiveChunkIndex());
-
-    const [isBibleGlobalActive, setIsBibleGlobalActive] = useState(() => getBiblePlaying());
-
     useEffect(() => {
-        const handlePlayState = (e: Event) => {
-            const detail = (e as CustomEvent).detail;
-            setIsBibleGlobalActive(detail.playing);
-            setIsPlaying(detail.playing);
-            if (detail.playing) {
-                setCurrentlyPlayingId(detail.id || detail.type || 'all');
-            } else {
-                setCurrentlyPlayingId(null);
-                setActiveChapterId(null);
-                setActiveChapterTitle(null);
-                setActiveChunkIndex(null);
-            }
-        };
-        const handleChapterActive = (e: Event) => setActiveChapterId((e as CustomEvent).detail.id);
-        const handleChunkActive = (e: Event) => {
-            const detail = (e as CustomEvent).detail;
-            setActiveChapterTitle(detail.chapterTitle);
-            setActiveChunkIndex(detail.chunkIndex);
-        };
-
-        window.addEventListener('bible:playState', handlePlayState);
-        window.addEventListener('bible:chapterActive', handleChapterActive);
-        window.addEventListener('bible:chunkActive', handleChunkActive);
-
-        return () => {
-            window.removeEventListener('bible:playState', handlePlayState);
-            window.removeEventListener('bible:chapterActive', handleChapterActive);
-            window.removeEventListener('bible:chunkActive', handleChunkActive);
-        };
-    }, []);
-
-    // Expanded sections state (keyed by citation or title)
-    const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({});
-
-    const [showSettings, setShowSettings] = useState(false);
-    const [showProgressModal, setShowProgressModal] = useState(false);
-    const [showSourceInfo, setShowSourceInfo] = useState(false);
-
-    // AI Companion State
-    const { aiEnabled } = useAI();
-    const [isAIModalOpen, setIsAIModalOpen] = useState(false);
-    const [isAITopicModalOpen, setIsAITopicModalOpen] = useState(false);
-    const [aiTopicName, setAiTopicName] = useState('');
-    const [aiStartTab, setAiStartTab] = useState<'chat' | 'saved'>('chat');
-
-    const handleOpenTopAI = () => {
-        setIsAITopicModalOpen(true);
-    };
-
-    const handleSelectAITopic = (option: TopicOption) => {
-        setIsAITopicModalOpen(false);
-        setAiTopicName(option.topicName);
-        setAiStartTab('chat');
-        setIsAIModalOpen(true);
-    };
-
-    const handleOpenGlobalChat = () => {
-        setIsAITopicModalOpen(false);
-        setAiTopicName('General');
-        setAiStartTab('chat');
-        setIsAIModalOpen(true);
-    };
-
-    const handleOpenGlobalSaved = () => {
-        setIsAITopicModalOpen(false);
-        setAiTopicName('General');
-        setAiStartTab('saved');
-        setIsAIModalOpen(true);
-    };
-
-    const getAITopics = (): TopicOption[] => {
-        const options: TopicOption[] = [];
-
-        readings.forEach((reading, rIdx) => {
-            const chapters = chaptersOf(reading);
-            if (chapters.length === 0) return;
-
-            if (options.length > 0) {
-                options.push({
-                    id: `div-reading-${rIdx}`,
-                    type: 'divider',
-                    title: '',
-                    topicName: '',
-                    source: '',
-                    contextStr: ''
-                });
-            }
-
-            if (chapters.length > 1) {
-                const citationFormatted = formatCitation(reading.citation, language);
-                const fullReadingPrompt = language === 'es' ? 'Reflexiona sobre la lectura completa...' : 'Discuss the full reading...';
-                options.push({
-                    id: `sec-${rIdx}`,
-                    type: 'section',
-                    title: fullReadingPrompt,
-                    subtitle: '',
-                    contextStr: '', // Not utilized in Bible yet
-                    topicName: reading.citation ? `${reading.title} (${citationFormatted})` : reading.title,
-                    source: 'Bible in a Year',
-                    previewText: '',
-                    iconType: 'chat',
-                    eyebrow: reading.title,
-                    eyebrowHighlight: reading.citation ? citationFormatted : undefined
-                });
-            }
-
-            chapters.forEach((chapter, cIdx) => {
-                const cleanChapterText = chapter.text.replace(/\[\d+\]\s*/g, '').trim();
-                options.push({
-                    id: `chap-${rIdx}-${cIdx}`,
-                    type: 'chapter',
-                    title: chapter.title ? formatCitation(chapter.title, language) : '',
-                    subtitle: '',
-                    contextStr: '',
-                    topicName: `${reading.title} (${chapter.title})`,
-                    source: 'Bible in a Year',
-                    previewText: cleanChapterText ? (cleanChapterText.length > 90 ? cleanChapterText.substring(0, 90).replace(/\s+[^\s]*$/, '...') : cleanChapterText) : '',
-                    iconType: 'reading',
-                    eyebrow: reading.title
-                });
-            });
-        });
-
-        options.push({
-            id: 'div-general',
-            type: 'divider',
-            title: '',
-            topicName: '',
-            source: '',
-            contextStr: ''
-        });
-
-        options.push({
-            id: 'general',
-            type: 'general',
-            title: language === 'es' ? '¿Sobre qué más preferirías discutir o reflexionar?' : 'What else would you prefer to discuss or reflect on?',
-            topicName: language === 'es' ? `Reflexión General` : `General Reflection`,
-            contextStr: '',
-            source: 'Bible in a Year',
-            iconType: 'chat',
-            eyebrow: language === 'es' ? 'General' : 'General'
-        });
-
-        return options;
-    };
-
-    // The day is complete once all of it was loaded and read
-    useEffect(() => {
-        if (!isDayComplete(currentDay)) completeDayIfRead(currentDay, readings);
-    }, [currentDay, readings, completedChapters, isDayComplete, completeDayIfRead]);
-
-    // --- Hooks & Logic (Identical to previous, ported over) ---
-
-    // A new start date or another plan asks for another day. Nothing else moves the page to another day while someone reads.
-    const shownJourney = useRef(`${bibleStartDate}|${plan}`);
-    useEffect(() => {
-        if (shownJourney.current === `${bibleStartDate}|${plan}`) return;
-        shownJourney.current = `${bibleStartDate}|${plan}`;
-        if (!isPlaying) setCurrentDay(planDay);
-    }, [bibleStartDate, plan, planDay, isPlaying]);
-
-    const dayData = dayOfPlan(plan, currentDay);
-
-    const dayProgressPercentage = isDayComplete(currentDay) ? 100
-        : progressOfDay(readings, (title) => isChapterComplete(currentDay, title), (title) => getChapterChunkProgress(currentDay, title));
-
-    const translationsObj = useMemo(() => ({
-        en: {
-            title: 'Bible in a Year',
-            headerDate: new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric' }),
-            day: 'Day',
-            phase: 'Time Period',
-            firstReading: 'First Reading',
-            secondReading: 'Second Reading',
-            psalmProverbs: 'Psalms & Proverbs',
-            gospel: 'Gospel',
-            markComplete: 'Mark as Complete',
-            completed: 'Completed',
-            amen: 'Amen',
-            blessing: 'The reading is now complete. May God bless you for your faithful devotion.',
-            missing: 'This text could not be loaded. You can also read it in your own Bible.',
-            source: 'Source: World English Bible, eBible.org',
-            sourceDetails: 'World English Bible, Catholic edition. It is in the public domain. It is not the translation that is read at Mass.'
-        },
-        es: {
-            title: 'Biblia en un Año',
-            headerDate: new Date().toLocaleDateString('es-ES', { month: 'long', day: 'numeric' }),
-            day: 'Día',
-            phase: 'Etapa',
-            firstReading: 'Primera Lectura',
-            secondReading: 'Segunda Lectura',
-            psalmProverbs: 'Salmos y Proverbios',
-            gospel: 'Evangelio',
-            markComplete: 'Marcar como Completado',
-            completed: 'Completado',
-            amen: 'Amén',
-            blessing: 'La lectura se ha completado. Que Dios te bendiga por tu fiel devoción.',
-            missing: 'Este texto no se pudo cargar. También puedes leerlo en tu propia Biblia.',
-            source: 'Fuente: Santa Biblia libre, eBible.org',
-            sourceDetails: 'Santa Biblia libre Latinoamericano. Es de dominio público. Su editor la considera un borrador en revisión. No es la traducción que se lee en la Misa.'
-        }
-    }), []);
-
-    const t = translationsObj[language as keyof typeof translationsObj];
-
-    useEffect(() => {
-        // Only stop if this screen itself started audio. Support background global handoff.
-        if (isPlaying) {
-            speaker.stop();
-            setIsPlaying(false);
-            setCurrentlyPlayingId(null);
-        }
         let isCurrent = true;
-        loadBibleDay(dayData, language, t).then((readings) => {
-            if (isCurrent) setLoaded({ plan, day: currentDay, language, readings });
+        void loadBibleDay(dayOfPlan(plan, day), language, BIBLE_WORDS[language]).then((readings) => {
+            if (isCurrent) setLoaded({ plan, day, language, readings });
         });
         return () => { isCurrent = false; };
-    }, [currentDay, language, plan]);
+    }, [day, language, plan]);
 
     /** Asks once more for one reading. The others stay as they are. */
     const loadAgain = async (reading: BibleReading) => {
         setReloading(reading.citation);
         const again = await loadBibleReading(reading, language);
         setReloading(null);
-        setLoaded((now) => now && now.plan === plan && now.day === currentDay && now.language === language
+        setLoaded((now) => now && now.plan === plan && now.day === day && now.language === language
             ? { ...now, readings: now.readings.map((one) => (one === reading ? again : one)) } : now);
     };
 
-    const handleMarkDay = () => {
-        if (isWhole(readings)) markDayComplete(currentDay);
-        else setIsAskingToMark(true);
+    // The day is complete once all of it was loaded and read
+    useEffect(() => {
+        if (!isDayComplete(day)) completeDayIfRead(day, readings);
+    }, [day, readings, completedChapters, isDayComplete, completeDayIfRead]);
+
+    const chapters = useMemo(() => readings.flatMap(chaptersOf), [readings]);
+    const isRead = (title: string) => isChapterComplete(day, title);
+    const isCompleted = isDayComplete(day);
+    const placeOf = (title: string) => getChapterChunkProgress(day, title);
+    const minutes = minutesFor(isCompleted ? wordsOf(readings) : wordsToRead(readings, isRead, placeOf), speechRate);
+
+    // ─── The voice ─────────────────────────────────────────────────────────
+
+    const isVoiceHere = voice.status !== 'idle' && voice.day === day && voice.plan === plan;
+    const listening: Listening = isVoiceHere ? (voice.status === 'playing' ? 'playing' : 'paused') : isCompleted ? 'read' : isDayStarted(day) ? 'begun' : 'new';
+    const listen = (id: string, asked?: readonly string[]) =>
+        playBible({ plan, day, period: dayData.period, language, readings }, { id, chapters: asked });
+
+    const handleListen = () => {
+        if (listening === 'playing') pauseBible();
+        else if (listening === 'paused') resumeBible();
+        else listen('all');
+    };
+    const handleListenTo = (reading: BibleReading, index: number) => {
+        const titles = chaptersOf(reading).map(({ title }) => title);
+        if (isVoiceHere && voice.chapter && titles.includes(voice.chapter)) handleListen();
+        else listen(`reading-${index}`, titles);
+    };
+    /** In the reader: from the chapter that is open. */
+    const handleListenHere = () => {
+        if (!reader) return;
+        if (listening === 'playing') return pauseBible();
+        if (listening === 'paused' && voice.chapter === reader.title) return resumeBible();
+        const at = chapters.findIndex(({ title }) => title === reader.title);
+        // One that was read before is read alone. Otherwise the voice goes on with the others.
+        listen(`from-${reader.title}`, isRead(reader.title) ? [reader.title] : chapters.slice(at).map(({ title }) => title));
+    };
+    /** To the words that are being read, also when they belong to another day. */
+    const [wantsVoice, setWantsVoice] = useState(false);
+    const openAtVoice = () => {
+        setWantsVoice(true);
+        if (voice.day !== null) setDay(voice.day);
+    };
+    if (wantsVoice && voice.day === day && chapters.length > 0) {
+        setWantsVoice(false);
+        setReader({ title: voice.chapter ?? chapters[0].title, follows: true });
+    }
+
+    const openChapter = useCallback((title: string) => setReader((now) => ({ title, follows: now?.follows ?? false })), []);
+
+    const goToDay = (next: number) => {
+        setReader(null);
+        setWantsVoice(false);
+        setDay(next);
+        window.scrollTo({ top: 0 });
     };
 
-    useScreenOn(isPlaying);
+    // ─── After the day ─────────────────────────────────────────────────────
 
-    // Audio Logic
-    // ChunkText and ParseChapters removed and imported instead
-
-    const lastPartHeard = ({ title, text }: Chapter) => placeIn(text, getChapterChunkProgress(currentDay, title));
-
-    const buildSegmentsForChapters = (readingTitle: string, chapters: Chapter[]) => {
-        const segments: any[] = [];
-
-        const firstChapter = chapters[0];
-        const firstChapterProgress = firstChapter ? lastPartHeard(firstChapter) : -1;
-        const skipHeaders = firstChapterProgress >= 0;
-
-        if (!skipHeaders) {
-            // Reading Title
-            let cleanTitle = readingTitle.replace(/\//g, ' ').replace(/(Chapter|Capítulo)\s*/gi, '').trim();
-            cleanTitle = cleanTitle.replace(/([a-zA-Z])\s+(\d)/, '$1, $2');
-            segments.push({ text: cleanTitle, gender: 'female' as const, postPause: 500 });
-        }
-
-        chapters.forEach((chapter, index) => {
-            const savedProgress = lastPartHeard(chapter);
-            const isResumingThisChapter = savedProgress >= 0;
-
-            // The book and the chapter, also when they are the whole reading
-            if (!isResumingThisChapter) {
-                segments.push({
-                    text: chapterNameForVoice(chapter.title, language),
-                    gender: 'female' as const,
-                    postPause: 400,
-                    onStart: () => {
-                        setActiveChapterId(chapter.title);
-                        window.dispatchEvent(new CustomEvent('bible:chapterActive', { detail: { id: chapter.title } }));
-                        window.dispatchEvent(new CustomEvent('bible:chunkActive', { detail: { chapterTitle: null, chunkIndex: null } }));
-                    }
-                });
-            }
-
-            // Body
-            const chunks = getChapterChunks(chapter.text);
-
-            chunks.forEach((chunk, chunkIndex) => {
-                if (savedProgress >= 0 && chunkIndex <= savedProgress) {
-                    return;
-                }
-
-                const isLastChunk = chunkIndex === chunks.length - 1;
-                segments.push({
-                    text: forVoice(chunk),
-                    gender: 'female' as const,
-                    onStart: () => {
-                        setActiveChapterId(chapter.title);
-                        window.dispatchEvent(new CustomEvent('bible:chapterActive', { detail: { id: chapter.title } }));
-                        window.dispatchEvent(new CustomEvent('bible:chunkActive', {
-                            detail: {
-                                chapterTitle: chapter.title,
-                                chunkIndex
-                            }
-                        }));
-                    },
-                    // Not when it begins: what was stopped in the middle is not read yet
-                    onEnd: () => {
-                        if (isLastChunk) {
-                            markChapterComplete(currentDay, chapter.title);
-                            completeDayIfRead(currentDay, readings);
-                        } else {
-                            saveChapterChunkProgress(currentDay, chapter.title, chunkIndex);
-                        }
-                    }
-                });
-            });
-
-            if (chunks.length > 0 && index < chapters.length - 1) {
-                segments.push({ text: ' ', gender: 'female' as const, postPause: 800 });
-            }
-        });
-        return segments;
-    };
-
-    const checkWillCompleteDay = (chaptersBeingPlayed: Chapter[]) => {
-        if (!isWhole(readings)) return false;
-        const uncompleted = readings.flatMap(chaptersOf).filter(c => !isChapterComplete(currentDay, c.title));
-
-        if (uncompleted.length === 0) return false;
-
-        const playingTitles = chaptersBeingPlayed.map(c => c.title);
-        return uncompleted.every(c => playingTitles.includes(c.title));
-    };
-
-    const handlePlayAll = async () => {
-        killBiblePlayback();
-
-        if (isPlaying && currentlyPlayingId === 'all') {
-            speaker.stop();
-            setIsPlaying(false);
-            setCurrentlyPlayingId(null);
-            setActiveChapterId(null);
-            window.dispatchEvent(new CustomEvent('bible:playState', { detail: { playing: false } }));
-            window.dispatchEvent(new CustomEvent('bible:chapterActive', { detail: { id: null } }));
-            return;
-        }
-
-        const segments: any[] = [];
-        const allDayCompleted = readings.flatMap(chaptersOf).every(c => isChapterComplete(currentDay, c.title));
-
-        let skipDayIntro = false;
-        let isFirstReading = true;
-
-        readings.forEach(r => {
-            const chapters = chaptersOf(r);
-            const chaptersToPlay = allDayCompleted ? chapters : chapters.filter(c => !isChapterComplete(currentDay, c.title));
-            if (chaptersToPlay.length > 0) {
-                if (isFirstReading) {
-                    const firstChapter = chaptersToPlay[0];
-                    const savedProgress = lastPartHeard(firstChapter);
-                    if (savedProgress >= 0) {
-                        skipDayIntro = true;
-                    }
-                    isFirstReading = false;
-                }
-            }
-        });
-
-        if (!skipDayIntro) {
-            // Add intro (play it for standard play and replays)
-            const periodString = periodName(dayData.period, language);
-            const introText = `${t.day} ${currentDay}. ${t.phase}: ${periodString}.`;
-
-            segments.push({
-                text: introText,
-                gender: 'female' as const,
-                postPause: 800,
-                onStart: () => {
-                    setActiveChapterId(null);
-                    window.dispatchEvent(new CustomEvent('bible:chapterActive', { detail: { id: null } }));
-                    window.dispatchEvent(new CustomEvent('bible:chunkActive', { detail: { chapterTitle: null, chunkIndex: null } }));
-                }
-            });
-        }
-
-        readings.forEach(r => {
-            const chapters = chaptersOf(r);
-            const chaptersToPlay = allDayCompleted ? chapters : chapters.filter(c => !isChapterComplete(currentDay, c.title));
-            if (chaptersToPlay.length > 0) {
-                segments.push(...buildSegmentsForChapters(r.title, chaptersToPlay));
-                segments.push({ text: ' ', gender: 'female' as const, postPause: 1000 });
-            }
-        });
-
-        if (segments.length === 0) return;
-
-        // The blessing says that the reading is complete
-        if (isWhole(readings)) segments.push({
-            text: t.blessing,
-            gender: 'female' as const,
-            postPause: 1000,
-            onStart: () => {
-                setActiveChapterId(null);
-                window.dispatchEvent(new CustomEvent('bible:chapterActive', { detail: { id: null } }));
-                window.dispatchEvent(new CustomEvent('bible:chunkActive', { detail: { chapterTitle: null, chunkIndex: null } }));
-            }
-        });
-
-        setIsPlaying(true);
-        setCurrentlyPlayingId('all');
-        const handleEnd = () => {
-            setIsPlaying(false);
-            setCurrentlyPlayingId(null);
-            setActiveChapterId(null);
-            window.dispatchEvent(new CustomEvent('bible:playState', { detail: { playing: false } }));
-            window.dispatchEvent(new CustomEvent('bible:chapterActive', { detail: { id: null } }));
-        };
-        window.dispatchEvent(new CustomEvent('bible:playState', { detail: { playing: true, type: 'all', id: 'all' } }));
-        speaker.speak(segments, handleEnd);
-    };
-
-    const handlePlaySection = async (e: React.MouseEvent, id: string, reading: BibleReading) => {
-        e.stopPropagation();
-        killBiblePlayback();
-
-        if (isPlaying && currentlyPlayingId === id) {
-            speaker.stop();
-            setIsPlaying(false);
-            setCurrentlyPlayingId(null);
-            setActiveChapterId(null);
-            window.dispatchEvent(new CustomEvent('bible:playState', { detail: { playing: false } }));
-            window.dispatchEvent(new CustomEvent('bible:chapterActive', { detail: { id: null } }));
-            return;
-        }
-
-        const chapters = chaptersOf(reading);
-        const allSectionCompleted = chapters.every(c => isChapterComplete(currentDay, c.title));
-        const chaptersToPlay = allSectionCompleted ? chapters : chapters.filter(c => !isChapterComplete(currentDay, c.title));
-
-        if (chaptersToPlay.length === 0) return;
-
-        const segments = buildSegmentsForChapters(reading.title, chaptersToPlay);
-
-        if (checkWillCompleteDay(chaptersToPlay)) {
-            segments.push({ text: ' ', gender: 'female' as const, postPause: 800 });
-            segments.push({ text: t.blessing, gender: 'female' as const, postPause: 1000 });
-        }
-
-        setIsPlaying(true);
-        setCurrentlyPlayingId(id);
-        const handleEnd = () => {
-            setIsPlaying(false);
-            setCurrentlyPlayingId(null);
-            setActiveChapterId(null);
-            window.dispatchEvent(new CustomEvent('bible:playState', { detail: { playing: false } }));
-            window.dispatchEvent(new CustomEvent('bible:chapterActive', { detail: { id: null } }));
-        };
-        window.dispatchEvent(new CustomEvent('bible:playState', { detail: { playing: true, type: 'section', id } }));
-        speaker.speak(segments, handleEnd);
-    };
-
-    const handlePlayChapter = async (e: React.MouseEvent, id: string, reading: BibleReading, chapter: Chapter) => {
-        e.stopPropagation();
-        killBiblePlayback();
-
-        if (isPlaying && currentlyPlayingId === id) {
-            speaker.stop();
-            setIsPlaying(false);
-            setCurrentlyPlayingId(null);
-            setActiveChapterId(null);
-            window.dispatchEvent(new CustomEvent('bible:playState', { detail: { playing: false } }));
-            window.dispatchEvent(new CustomEvent('bible:chapterActive', { detail: { id: null } }));
-            return;
-        }
-
-        // Always play just this chapter, explicit override
-        const segments = buildSegmentsForChapters(reading.title, [chapter]);
-
-        if (checkWillCompleteDay([chapter])) {
-            segments.push({ text: ' ', gender: 'female' as const, postPause: 800 });
-            segments.push({ text: t.blessing, gender: 'female' as const, postPause: 1000 });
-        }
-
-        setIsPlaying(true);
-        setCurrentlyPlayingId(id);
-        const handleEnd = () => {
-            setIsPlaying(false);
-            setCurrentlyPlayingId(null);
-            setActiveChapterId(null);
-            window.dispatchEvent(new CustomEvent('bible:playState', { detail: { playing: false } }));
-            window.dispatchEvent(new CustomEvent('bible:chapterActive', { detail: { id: null } }));
-        };
-        window.dispatchEvent(new CustomEvent('bible:playState', { detail: { playing: true, type: 'chapter', id } }));
-        speaker.speak(segments, handleEnd);
-    };
-
-    const toggleSection = (id: string) => {
-        setExpandedSections(prev => ({ ...prev, [id]: !prev[id] }));
-    };
-
-    // Render Helpers
-    const renderContent = (text: string, chapterTitle: string) => {
-        const paragraphs = text.split('\n').filter(p => p.trim() !== '');
-        let absoluteIndex = 0;
-
-        return paragraphs.map((p, pIdx) => {
-            // Treat this paragraph as a set of chunks
-            const pChunks = chunksOfParagraph(p);
-
-            return (
-                <p key={pIdx} className="mb-4 leading-relaxed text-justify text-base" style={{ display: 'inline-block', width: '100%' }}>
-                    {pChunks.map((chunk, cIdx) => {
-                        const currentIdx = absoluteIndex++;
-                        const isActive = (isPlaying || isBibleGlobalActive) && activeChapterId === chapterTitle && activeChapterTitle === chapterTitle && activeChunkIndex === currentIdx;
-                        const isNext = (isPlaying || isBibleGlobalActive) && activeChapterId === chapterTitle && activeChapterTitle === chapterTitle && activeChunkIndex !== null && (activeChunkIndex + 1) === currentIdx;
-
-                        let highlightStyle: React.CSSProperties = {
-                            transition: 'all 0.3s ease',
-                        };
-
-                        if (isActive) {
-                            highlightStyle = {
-                                ...highlightStyle,
-                                color: '#D4AF37', // Gold
-                                fontWeight: 'bold',
-                                textShadow: '0 0 8px rgba(212, 175, 55, 0.3)',
-                                backgroundColor: 'rgba(212, 175, 55, 0.1)',
-                                padding: '0 4px',
-                                borderRadius: '4px'
-                            };
-                        } else if (isNext) {
-                            highlightStyle = {
-                                ...highlightStyle,
-                                color: '#ffffff', // Bright white
-                                fontWeight: '500',
-                                backgroundColor: 'rgba(255, 255, 255, 0.05)',
-                                padding: '0 4px',
-                                borderRadius: '4px'
-                            };
-                        } else {
-                            // Dim non-active text slightly to make the highlight stand out
-                            highlightStyle = {
-                                ...highlightStyle,
-                                color: 'rgba(255, 255, 255, 0.55)',
-                            };
-                        }
-
-                        return (
-                            <span key={cIdx} style={highlightStyle}>
-                                {chunk}{' '}
-                            </span>
-                        );
-                    })}
-                </p>
-            );
-        });
-    };
-
-    const isCompleted = isDayComplete(currentDay);
+    const nextMissed = missedDays.find((missed) => missed !== day);
+    const nextDay = nextMissed ?? (planDay !== day && !isDayComplete(planDay) ? planDay : null);
+    const readingsAfter = day < PLAN_DAYS ? citationsOf(dayOfPlan(plan, day + 1)).map((citation) => nameOfReading(citation, language)).join(' · ') : null;
 
     return (
-        <div className="bible-screen-wrapper">
-            <div className="bible-container">
-                {/* Header */}
-                <header className="sacred-header">
-                    <div className="header-top-row">
-                        <button
-                            className="icon-btn-ghost"
-                            onClick={onBack}
-                            aria-label={language === 'es' ? 'Volver' : 'Back'}
-                        >
-                            <Icon name="all-prayers" size={24} />
-                        </button>
+        <>
+            <div className="bible-screen-wrapper" data-accent="bible">
+                <div className="bible-container">
+                    <ScreenHeader
+                        title={t.title}
+                        start={<IconButton label={t.back} onClick={onBack}><Icon name="all-prayers" size={24} /></IconButton>}
+                        end={(
+                            <>
+                                {aiEnabled && <IconButton label={t.ask} onClick={() => setOpenWindow('topics')}><Sparkles size={24} /></IconButton>}
+                                <IconButton label={t.settings} onClick={() => setOpenWindow('settings')}><Settings size={24} /></IconButton>
+                            </>
+                        )}
+                    />
+                    <DayHeader
+                        day={day}
+                        period={dayData.period}
+                        startDate={bibleStartDate}
+                        planDay={planDay}
+                        progress={isCompleted ? 100 : progressOfDay(readings, isRead, placeOf)}
+                        minutes={isVoiceHere ? minutesFor(voice.wordsLeft, speechRate) : minutes}
+                        listening={listening}
+                        canListen={chapters.length > 0}
+                        onListen={handleListen}
+                        onDay={goToDay}
+                        onCalendar={() => setOpenWindow('calendar')}
+                    />
 
-                        <h1 className="header-title">{t.title}</h1>
-
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                            {aiEnabled && (
-                                <button
-                                    className="icon-btn-ghost"
-                                    onClick={handleOpenTopAI}
-                                    style={{ color: '#d4af37' }}
-                                    aria-label={language === 'es' ? 'Preguntar al Compañero IA' : 'Ask AI Companion'}
-                                >
-                                    <Sparkles size={24} />
-                                </button>
-                            )}
-                            <button
-                                className="icon-btn-ghost"
-                                onClick={() => setShowSettings(true)}
-                                aria-label={language === 'es' ? 'Configuración' : 'Settings'}
-                            >
-                                <Settings size={24} />
-                            </button>
-                        </div>
-                    </div>
-
-                    <div className="date-row">
-                        <span className="date-text">
-                            {parseLocalDate(dateOfPlanDay(bibleStartDate, currentDay, localISODate())).toLocaleDateString(language === 'es' ? 'es-ES' : 'en-US', { month: 'long', day: 'numeric' })}
-                            {' • '}
-                            {t.day} {currentDay}
-                        </span>
-                        <button
-                            className="icon-btn-ghost"
-                            style={{ width: 'auto', height: 'auto', padding: 0, position: 'relative' }}
-                            onClick={() => setShowProgressModal(true)}
-                            aria-label={language === 'es' ? 'Ver progreso' : 'View Progress'}
-                        >
-                            <Calendar size={18} />
-                            {missedDays.length > 0 && (
-                                <span
-                                    style={{
-                                        position: 'absolute',
-                                        top: '-4px',
-                                        right: '-4px',
-                                        width: '8px',
-                                        height: '8px',
-                                        backgroundColor: '#ef4444',
-                                        borderRadius: '50%'
-                                    }}
-                                />
-                            )}
-                        </button>
-                    </div>
-
-                    <div className="controls-row" style={{ justifyContent: 'center', position: 'relative' }}>
-                        <div className="phase-tag">
-                            <Icon name="church" size={14} />
-                            <span>{periodName(dayData.period, language)}</span>
-                        </div>
-
-                        <span className="day-counter-small" style={{ display: 'flex', alignItems: 'center', gap: '4px', position: 'absolute', right: 0 }}>
-                            {Math.round(dayProgressPercentage)}% <Flag size={14} />
-                        </span>
-                    </div>
-
-                    <div className="progress-container" style={{ marginBottom: '1.5rem' }}>
-                        <div className="progress-fill" style={{ width: `${dayProgressPercentage}%` }}></div>
-                    </div>
-
-                    <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '0' }}>
-                        <button
-                            className="play-all-btn-large"
-                            onClick={handlePlayAll}
-                            disabled={readings.every(r => chaptersOf(r).length === 0)}
-                            aria-label={isPlaying && currentlyPlayingId === 'all' ? (language === 'es' ? 'Detener todo' : 'Stop All') : (isCompleted ? (language === 'es' ? 'Repetir todo' : 'Replay All') : (language === 'es' ? 'Reproducir todo' : 'Play All'))}
-                            style={{ width: '3.5rem', height: '3.5rem' }}
-                        >
-                            {isPlaying && currentlyPlayingId === 'all' ? (
-                                <Square size={20} fill="currentColor" />
-                            ) : isCompleted ? (
-                                <RotateCcw size={24} fill="none" strokeWidth={2.5} style={{ marginLeft: '1px' }} />
-                            ) : (
-                                <Play size={24} fill="currentColor" style={{ marginLeft: '4px' }} />
-                            )}
-                        </button>
-                    </div>
-                </header>
-
-                {/* Content */}
-                <main className="sacred-content">
                     {isYearComplete && !isCelebrationClosed && (
                         <BibleYearCelebration
                             onKeepReading={() => {
-                                setCurrentDay(planDay);
+                                setDay(planDay);
                                 setIsCelebrationClosed(true);
                             }}
-                            onBegun={() => setCurrentDay(1)}
+                            onBegun={() => setDay(1)}
                         />
                     )}
-
-                    {!isLoaded ? (
-                        <div className="loading-container">
-                            <div className="loading-spinner"></div>
-                            <p>{language === 'es' ? 'Cargando...' : 'Loading...'}</p>
+                    {missedDays.length > 0 && (
+                        <div className="bible-waiting">
+                            <span>{t.waiting(missedDays.length)}</span>
+                            <Button look="quiet" onClick={() => setOpenWindow('catch-up')}>{t.catchUp}</Button>
                         </div>
-                    ) : (
-                        readings.map((reading, idx) => {
-                            const parts = partsOf(reading);
-
-                            return (
-                                <section key={idx} className="reading-section-sacred">
-                                    <div className="section-header-sacred">
-                                        <h2 className="section-title-sacred">{reading.title}</h2>
-                                        {chaptersOf(reading).length > 0 && <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                                            <button
-                                                className={`section-play-btn-small ${currentlyPlayingId === `reading-${idx}` ? 'active' : ''}`}
-                                                onClick={(e) => handlePlaySection(e, `reading-${idx}`, reading)}
-                                                aria-label={currentlyPlayingId === `reading-${idx}` ? (language === 'es' ? 'Detener' : 'Stop') : (language === 'es' ? 'Reproducir la sección' : 'Play Section')}
-                                            >
-                                                {currentlyPlayingId === `reading-${idx}` ? <Square size={14} fill="currentColor" /> : <Play size={14} fill="currentColor" style={{ marginLeft: '2px' }} />}
-                                            </button>
-                                        </div>}
-                                    </div>
-
-                                    {/* Render Each Parsed Chapter as a separate Card */}
-                                    {parts.map(({ title, text }, chIdx) => {
-                                        const rowKey = `${idx}-${chIdx}`;
-                                        if (text === null) return (
-                                            <MissingText
-                                                key={chIdx}
-                                                name={nameOfReading(title, language)}
-                                                message={t.missing}
-                                                isLoading={reloading === reading.citation}
-                                                onRetry={() => loadAgain(reading)}
-                                            />
-                                        );
-                                        const chapter = { title, text };
-                                        const isActivePlayingCard = (isPlaying || isBibleGlobalActive) && activeChapterId === chapter.title;
-                                        return (
-                                            <div
-                                                key={chIdx}
-                                                className={`reading-card-sacred ${isActivePlayingCard ? 'active-playing-card' : ''}`}
-                                                onClick={() => toggleSection(rowKey)}
-                                            >
-                                                <div className="card-summary-row">
-                                                    <div className="card-left">
-                                                        {/* Chapter Play Button */}
-                                                        <button
-                                                            onClick={(e) => handlePlayChapter(e, `chapter-${chapter.title}`, reading, chapter)}
-                                                            className="icon-btn-ghost"
-                                                            style={{ width: '32px', height: '32px', color: 'var(--color-primary)' }}
-                                                        >
-                                                            {isPlaying && currentlyPlayingId === `chapter-${chapter.title}` ? (
-                                                                <Square size={18} fill="currentColor" />
-                                                            ) : (
-                                                                <Play size={18} fill="currentColor" />
-                                                            )}
-                                                        </button>
-
-                                                        <span className="chapter-label" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                                                            {chapter.title}
-                                                            {isChapterComplete(currentDay, chapter.title) && (
-                                                                <CheckCircle size={14} color="#22c55e" />
-                                                            )}
-                                                        </span>
-                                                    </div>
-                                                    <ChevronDown
-                                                        size={20}
-                                                        className={`expand-chevron ${expandedSections[rowKey] ? 'expanded' : ''}`}
-                                                    />
-                                                </div>
-
-                                                {expandedSections[rowKey] && (
-                                                    <div className="card-content-expanded fade-in">
-                                                        {renderContent(chapter.text, chapter.title)}
-
-                                                        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginTop: '16px' }}>
-                                                            {aiEnabled && (
-                                                                <button
-                                                                    className="ai-guide-btn"
-                                                                    onClick={(e) => {
-                                                                        e.stopPropagation();
-                                                                        setAiTopicName(`${reading.title} (${chapter.title})`);
-                                                                        setAiStartTab('chat');
-                                                                        setIsAIModalOpen(true);
-                                                                    }}
-                                                                    style={{ padding: '8px 16px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', border: '1px solid rgba(212, 175, 55, 0.4)', borderRadius: '20px', background: 'rgba(212, 175, 55, 0.1)', color: '#d4af37', width: '100%' }}
-                                                                >
-                                                                    <Sparkles size={16} />
-                                                                    {language === 'es' ? 'Preguntar a la IA sobre este capítulo' : 'Ask AI about this chapter'}
-                                                                </button>
-                                                            )}
-
-                                                            {!isChapterComplete(currentDay, chapter.title) && (
-                                                                <button
-                                                                    className="mark-read-btn"
-                                                                    onClick={(e) => {
-                                                                        e.stopPropagation();
-                                                                        markChapterComplete(currentDay, chapter.title);
-                                                                        setExpandedSections(prev => ({ ...prev, [rowKey]: false }));
-                                                                    }}
-                                                                    aria-label={language === 'es' ? 'Marcar capítulo como leído' : 'Mark chapter as read'}
-                                                                >
-                                                                    <CheckCircle size={15} />
-                                                                    {language === 'es' ? 'Marcar como leído' : 'Mark as Read'}
-                                                                </button>
-                                                            )}
-                                                        </div>
-                                                    </div>
-                                                )}
-                                            </div>
-                                        );
-                                    })}
-                                </section>
-                            );
-                        })
                     )}
 
-                    {/* Flourish */}
-                    <div className="flourish-container">
-                        <div className="flourish-line"></div>
-                        <div className="flourish-text">{t.amen}</div>
-                        <div className="flourish-line"></div>
-                    </div>
-                    <div className="footer-scrollable">
-                        <button
-                            className="mark-complete-btn"
-                            onClick={handleMarkDay}
-                            disabled={isCompleted}
-                        >
-                            <CheckCircle size={20} />
-                            <span className="mark-complete-text">
-                                {isCompleted ? t.completed : t.markComplete}
-                            </span>
-                        </button>
+                    <main className="bible-readings">
+                        {isLoaded ? readings.map((reading, index) => {
+                            const spoken = isVoiceHere && chaptersOf(reading).some(({ title }) => title === voice.chapter) ? voice.chapter : null;
+                            return (
+                                <ReadingCard
+                                    key={`${day}-${index}`}
+                                    reading={reading}
+                                    isRead={isRead}
+                                    spoken={spoken}
+                                    isPlaying={voice.status === 'playing'}
+                                    onListen={() => handleListenTo(reading, index)}
+                                    onOpen={(title) => setReader({ title, follows: title === spoken })}
+                                    onRetry={() => loadAgain(reading)}
+                                    isLoadingAgain={reloading === reading.citation}
+                                />
+                            );
+                        }) : <Skeleton label={t.loading} lines={6} />}
+                    </main>
 
-                        <div className="source-container-sacred">
-                            <div className="source-row">
-                                <a
-                                    href={`https://ebible.org/details.php?id=${language === 'es' ? 'spabll' : 'eng-web-c'}`}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="source-link-sacred"
-                                >
-                                    <span>{t.source}</span>
-                                </a>
-                                <button
-                                    className="info-icon-btn"
-                                    onClick={() => setShowSourceInfo(!showSourceInfo)}
-                                    aria-label={language === 'es' ? 'Ver la fuente' : 'Show source details'}
-                                >
-                                    <Info size={14} />
-                                </button>
+                    <footer className="bible-day-end">
+                        {isCompleted ? (
+                            <>
+                                <p className="bible-amen">{t.amen}</p>
+                                <p className="bible-day-done"><Check size={20} aria-hidden="true" />{t.done}</p>
+                                {nextDay
+                                    ? <Button onClick={() => goToDay(nextDay)}>{t.onTo} {nextDay}</Button>
+                                    : readingsAfter && <p className="bible-tomorrow">{t.tomorrow} {day + 1}: {readingsAfter}</p>}
+                            </>
+                        ) : (
+                            <Button look="secondary" onClick={() => (isWhole(readings) ? markDayComplete(day) : setOpenWindow('mark'))}>
+                                <CheckCircle size={20} />{t.mark}
+                            </Button>
+                        )}
+                        <div className="bible-source">
+                            <div className="bible-source-line">
+                                <a href={`https://ebible.org/details.php?id=${language === 'es' ? 'spabll' : 'eng-web-c'}`} target="_blank" rel="noopener noreferrer">{t.source}</a>
+                                <IconButton label={t.details} aria-expanded={showSource} onClick={() => setShowSource(!showSource)}><Info size={18} /></IconButton>
                             </div>
-
-                            {showSourceInfo && (
-                                <p className="source-details-text">
-                                    {t.sourceDetails}
-                                </p>
-                            )}
+                            {showSource && <p>{t.sourceDetails}</p>}
                         </div>
-                    </div>
-                </main>
+                    </footer>
+                </div>
 
-                {/* Modals */}
-                <AITopicSelectionModal
-                    isOpen={isAITopicModalOpen}
-                    onClose={() => setIsAITopicModalOpen(false)}
-                    options={isAITopicModalOpen ? getAITopics() : []}
-                    onSelect={handleSelectAITopic}
-                    onOpenChat={handleOpenGlobalChat}
-                    onOpenSaved={handleOpenGlobalSaved}
-                    language={language}
-                />
-                <SettingsModal
-                    isOpen={showSettings}
-                    onClose={() => setShowSettings(false)}
-                />
-                <AIModal
-                    isOpen={isAIModalOpen}
-                    onClose={() => setIsAIModalOpen(false)}
-                    contextStr=""
-                    topicName={aiTopicName}
-                    source="Bible in a Year"
-                    language={language}
-                    startTab={aiStartTab}
-                />
-                <MarkByHand isOpen={isAskingToMark} onMark={() => markDayComplete(currentDay)} onClose={() => setIsAskingToMark(false)} />
-                {showProgressModal && (
-                    <BibleProgressModal
-                        onClose={() => setShowProgressModal(false)}
-                        onDaySelect={setCurrentDay}
+                {!reader && <BibleBar onOpen={openAtVoice} />}
+                {reader && chapters.length > 0 && (
+                    <BibleReader
+                        day={day}
+                        chapters={chapters}
+                        title={reader.title}
+                        onChapter={openChapter}
+                        follows={reader.follows}
+                        isRead={isRead}
+                        onRead={(title) => markChapterComplete(day, title)}
+                        onListen={handleListenHere}
+                        onAsk={aiEnabled ? () => {
+                            const reading = readings.find((one) => chaptersOf(one).some(({ title }) => title === reader.title));
+                            setAiTopic({ name: `${reading?.title} (${reader.title})`, tab: 'chat' });
+                        } : undefined}
+                        onClose={() => setReader(null)}
                     />
                 )}
+                {openWindow === 'calendar' && (
+                    <BibleProgressModal progress={progress} day={day} onClose={closeWindow} onDaySelect={goToDay} onCatchUp={() => setOpenWindow('catch-up')} />
+                )}
+                {openWindow === 'catch-up' && openDays.length > 0 && <CatchUpSheet progress={progress} onClose={closeWindow} />}
+                <MarkByHand isOpen={openWindow === 'mark'} onMark={() => markDayComplete(day)} onClose={closeWindow} />
             </div>
-        </div>
+
+            {/* The same windows as everywhere, with the colours of the app */}
+            <AITopicSelectionModal
+                isOpen={openWindow === 'topics'}
+                onClose={closeWindow}
+                options={openWindow === 'topics' ? topicsOf(readings, language) : []}
+                onSelect={({ topicName }) => { closeWindow(); setAiTopic({ name: topicName, tab: 'chat' }); }}
+                onOpenChat={() => { closeWindow(); setAiTopic({ name: 'General', tab: 'chat' }); }}
+                onOpenSaved={() => { closeWindow(); setAiTopic({ name: 'General', tab: 'saved' }); }}
+                language={language}
+            />
+            <SettingsModal isOpen={openWindow === 'settings'} onClose={closeWindow} />
+            <AIModal
+                isOpen={aiTopic !== null}
+                onClose={() => setAiTopic(null)}
+                contextStr=""
+                topicName={aiTopic?.name ?? ''}
+                source="Bible in a Year"
+                language={language}
+                startTab={aiTopic?.tab ?? 'chat'}
+            />
+        </>
     );
 }

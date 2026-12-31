@@ -19,6 +19,7 @@ const replaceJourney = (onDevice: BibleJourney, file: BibleJourney, device = cha
     start_date: file.start_date || device.start_date,
     completed_days: file.completed_days.length > 0 ? file.completed_days : device.completed_days,
     completed_chapters: Object.keys(file.completed_chapters).length > 0 ? file.completed_chapters : device.completed_chapters,
+    ...(file.from_day && { from_day: file.from_day }),
 });
 
 export function planBible(ctx: Context, choice: ImportChoices['bible']): SectionPlan & { archive: ArchivedJourney[]; summary: ImportSummary['bible'] } {
@@ -28,7 +29,7 @@ export function planBible(ctx: Context, choice: ImportChoices['bible']): Section
     const archivedAt = new Date(ctx.now).toISOString();
 
     const device = readJourney(current);
-    const file = toJourney({ start: data[JOURNEY_KEYS.start], days: data[JOURNEY_KEYS.days], chapters: data[JOURNEY_KEYS.chapters], plan: data[JOURNEY_KEYS.plan] });
+    const file = toJourney({ start: data[JOURNEY_KEYS.start], days: data[JOURNEY_KEYS.days], chapters: data[JOURNEY_KEYS.chapters], plan: data[JOURNEY_KEYS.plan], catchUp: data[JOURNEY_KEYS.catchUp] });
     const differ = device.start_date !== '' && file.start_date !== '' && device.start_date !== file.start_date;
     const needsChoice = !replace && differ && hasProgress(file);
 
@@ -37,7 +38,7 @@ export function planBible(ctx: Context, choice: ImportChoices['bible']): Section
     let after = device;
 
     if (!hasProgress(file)) {
-        if (file.start_date && (device.start_date === '' || (replace && !hasProgress(device)))) after = { ...changePlan(device, hasProgress(device) ? device.plan : file.plan), start_date: file.start_date };
+        if (file.start_date && (device.start_date === '' || (replace && !hasProgress(device)))) after = { ...changePlan(device, hasProgress(device) ? device.plan : file.plan), start_date: file.start_date, from_day: file.from_day };
     } else if (!differ) {
         after = replace ? replaceJourney(device, file) : uniteJourneys(device, file);
     } else if (replace || choice === 'backup') {
@@ -78,6 +79,7 @@ export function planBible(ctx: Context, choice: ImportChoices['bible']): Section
             if (isEqual(after.completed_days, device.completed_days)) delete changes[JOURNEY_KEYS.days];
             if (isEqual(after.completed_chapters, device.completed_chapters)) delete changes[JOURNEY_KEYS.chapters];
             if (after.plan === device.plan) delete changes[JOURNEY_KEYS.plan];
+            if (after.start_date === device.start_date && after.from_day === device.from_day) delete changes[JOURNEY_KEYS.catchUp];
         }
     }
     if (!isEqual(past, pastBefore)) changes[JOURNEY_ARCHIVE_KEY] = JSON.stringify(past);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import biblePlan from '../data/bibleInYearPlan.json';
-import { PLAN_DAYS, dateOfPlanDay, getPlanDay, isYearRead } from './biblePlanDay';
+import { PLAN_DAYS, dateOfPlanDay, getPlanDay, isYearRead, missedDaysOf, openDaysOf } from './biblePlanDay';
 import { addDays } from './dates';
 
 const TODAY = '2026-12-26';
@@ -58,6 +58,58 @@ describe('the day of the Bible plan', () => {
                 expect(day).toBeLessThanOrEqual(PLAN_DAYS);
             }
         }
+    });
+});
+
+describe('"Go on with today": the days before are open, and not missed', () => {
+    // Today is day 20. Days 1 to 6 and 9 were read, and on day 12 the person went on with that day.
+    const place = { startDate: addDays(TODAY, -19), completedDays: [...upTo(6), 9], today: TODAY };
+
+    it('without it, the first missed day comes first', () => {
+        expect(getPlanDay(place)).toBe(7);
+        expect(missedDaysOf(place)).toEqual([7, 8, ...upTo(19).slice(9)]);
+        expect(openDaysOf(place)).toEqual(missedDaysOf(place));
+    });
+
+    it('asks for the first day since then that was not read', () => {
+        expect(getPlanDay({ ...place, fromDay: 12 })).toBe(12);
+        expect(missedDaysOf({ ...place, fromDay: 12 })).toEqual([12, 13, 14, 15, 16, 17, 18, 19]);
+        expect(openDaysOf({ ...place, fromDay: 12 }), 'nothing is forgotten').toEqual(openDaysOf(place));
+        expect(getPlanDay({ ...place, fromDay: 20 })).toBe(20);
+        expect(missedDaysOf({ ...place, fromDay: 20 })).toEqual([]);
+    });
+
+    it('stays on today when today was read', () => {
+        expect(getPlanDay({ ...place, completedDays: [...upTo(6), 20], fromDay: 20 })).toBe(20);
+    });
+
+    it('after the last day of the year the open days come back, one after the other', () => {
+        const over = { startDate: addDays(TODAY, -400), today: TODAY, fromDay: 12 };
+        const later = upTo(PLAN_DAYS).slice(11);
+        expect(getPlanDay({ ...over, completedDays: later.slice(0, -1) })).toBe(365);
+        expect(getPlanDay({ ...over, completedDays: [1, 2, ...later] })).toBe(3);
+        expect(getPlanDay({ ...over, completedDays: upTo(PLAN_DAYS) })).toBe(365);
+        expect(missedDaysOf({ ...over, completedDays: [1, 2, ...later] })).toEqual([]);
+        expect(openDaysOf({ ...over, completedDays: [1, 2, ...later] })).toEqual([3, 4, 5, 6, 7, 8, 9, 10, 11]);
+    });
+
+    it('is always a day of the plan', () => {
+        for (const fromDay of [-3, 0, 1, 21, 365, 900]) {
+            const day = getPlanDay({ ...place, fromDay });
+            expect(day).toBeGreaterThanOrEqual(1);
+            expect(day).toBeLessThanOrEqual(20);
+        }
+    });
+
+    it('without a start nothing is missed', () => {
+        expect(missedDaysOf({ startDate: null, completedDays: [], today: TODAY })).toEqual([]);
+        expect(openDaysOf({ startDate: null, completedDays: [], today: TODAY })).toEqual([]);
+    });
+
+    it('today is never missed, and after a whole year the last day is', () => {
+        expect(missedDaysOf({ startDate: TODAY, completedDays: [], today: TODAY })).toEqual([]);
+        expect(missedDaysOf({ startDate: addDays(TODAY, -364), completedDays: upTo(364), today: TODAY })).toEqual([]);
+        expect(missedDaysOf({ startDate: addDays(TODAY, -365), completedDays: upTo(364), today: TODAY })).toEqual([365]);
     });
 });
 

@@ -1,15 +1,15 @@
 /** Phase 4.6: the voices of the app for the Bible, the readings and the answers. The real voices speak here, without being heard. */
 import type { Page } from '@playwright/test';
-import { expect, settingsWindow, startWithData, stored, test } from './app';
+import { expect, inventBible, listenToBible, settingsWindow, startWithData, stored, test } from './app';
 
 const WORDS = {
     en: {
         voices: /^Voices/, bible: 'BIBLE', woman: /^Kristin/, man: /^John/, phone: /^Voice of this device/, listen: 'Listen: Kristin', download: /^Download \d+\sMB: Kristin$/, downloadMan: /^Download \d+\sMB: John$/,
-        here: 'On this device. It also works without internet.', until: 'Until then, the voice of this device reads.', remove: 'Remove: Kristin', sure: 'Tap again to remove: Kristin', removeMan: 'Remove: John', close: 'Close', play: 'Play All', stop: 'Stop',
+        here: 'On this device. It also works without internet.', until: 'Until then, the voice of this device reads.', remove: 'Remove: Kristin', sure: 'Tap again to remove: Kristin', removeMan: 'Remove: John', close: 'Close', stop: 'Stop',
     },
     es: {
         voices: /^Voces/, bible: 'BIBLIA', woman: /^Claude/, man: /^Davefx/, phone: /^Voz de este dispositivo/, listen: 'Escuchar: Claude', download: /^Descargar \d+\sMB: Claude$/, downloadMan: /^Descargar \d+\sMB: Davefx$/,
-        here: 'En este dispositivo. También funciona sin internet.', until: 'Hasta entonces lee la voz de este dispositivo.', remove: 'Eliminar: Claude', sure: 'Toca otra vez para eliminar: Claude', removeMan: 'Eliminar: Davefx', close: 'Cerrar', play: 'Reproducir todo', stop: 'Detener',
+        here: 'En este dispositivo. También funciona sin internet.', until: 'Hasta entonces lee la voz de este dispositivo.', remove: 'Eliminar: Claude', sure: 'Toca otra vez para eliminar: Claude', removeMan: 'Eliminar: Davefx', close: 'Cerrar', stop: 'Detener',
     },
 };
 type Language = keyof typeof WORDS;
@@ -63,6 +63,8 @@ for (const language of ['en', 'es'] as const) {
         const t = WORDS[language];
         const button = (name: string | RegExp) => page.getByRole('button', { name, exact: true });
         await startWithData(context, { rosary_settings: JSON.stringify({ language }) });
+        // Long enough to look at it while it is read
+        await inventBible(context, { 'GEN 1': Array.from({ length: 60 }, () => language === 'es' ? 'El sol brilla sobre las casas blancas del pueblo.' : 'The sun shines on the white houses of the village.') });
         await context.addInitScript(hearVoices);
         const large: string[] = [];
         page.on('request', (request) => { if (/voices\/v1\/.*(bin|wasm|english\.json)$/.test(request.url())) large.push(request.url()); });
@@ -95,8 +97,20 @@ for (const language of ['en', 'es'] as const) {
         // Nothing may come from the internet now
         await context.route(/\/voices\/v1\//, (route) => route.abort());
         await page.locator('button.prayer-card', { hasText: t.bible }).click();
-        await button(t.play).first().click();
+        await listenToBible(page).click();
         await expect.poll(async () => (await heard(page)).sounds.length, { timeout: 25_000 }).toBeGreaterThan(5);
+        // A phone that is locked shows the chapter, and the voice goes on
+        expect(await page.evaluate(() => {
+            const { title, artist } = navigator.mediaSession.metadata ?? {};
+            return [title, artist, navigator.mediaSession.playbackState];
+        })).toEqual([expect.stringMatching(/^G[eé]n/), expect.stringMatching(/^(Day|Día) \d+$/), 'playing']);
+        await page.evaluate(() => {
+            Object.defineProperty(document, 'hidden', { value: true, configurable: true });
+            document.dispatchEvent(new Event('visibilitychange'));
+        });
+        const before = (await heard(page)).sounds.length;
+        await expect.poll(async () => (await heard(page)).sounds.length, { timeout: 25_000 }).toBeGreaterThan(before + 2);
+        await expect(page.locator('.bible-bar').getByRole('button', { name: /^(Pause|Pausar)$/ })).toBeVisible();
         const { sounds, phone } = await heard(page);
         expect(phone, 'only one voice reads').toEqual([]);
         expect(large).toHaveLength(loaded);
@@ -133,7 +147,7 @@ test('a voice with a damaged file is read by the phone, and can be downloaded ag
 
     await page.goto('/');
     await page.locator('button.prayer-card', { hasText: t.bible }).click();
-    await page.getByRole('button', { name: t.play, exact: true }).first().click();
+    await listenToBible(page).click();
     await expect.poll(async () => (await heard(page)).phone.length, { timeout: 20_000 }).toBeGreaterThan(5);
     expect((await heard(page)).sounds).toEqual([]);
 

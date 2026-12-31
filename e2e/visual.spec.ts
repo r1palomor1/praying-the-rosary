@@ -107,6 +107,7 @@ const someTextsAreMissing = async (context: BrowserContext) => {
     await context.route(BIBLE_BOOK, (route) => (route.request().url().includes('GEN') ? route.fallback() : route.abort()));
     await context.route(/\/api\/readings/, (route) => route.abort());
 };
+const DAYS_OPEN = { bible_start_date: '2026-12-12', bible_completed_days: '[1,2,3,4,5,6]', bible_completed_chapters: '{}', bible_chapter_chunk_progress: '{}' };
 const FIRST_DAY = { bible_start_date: TODAY, bible_completed_days: '[]', bible_completed_chapters: '{}', bible_chapter_chunk_progress: '{}' };
 
 const VIEWS: Record<string, View> = {
@@ -179,6 +180,20 @@ const VIEWS: Record<string, View> = {
     'daily-readings': { address: 'daily-readings', whole: true },
     'bible-in-year': { address: 'bible-in-year', whole: true },
     'bible-progress': { address: 'bible-in-year', open: (page, t) => button(page, t.bibleProgress).click() },
+    'bible-largest-text': { address: 'bible-in-year', fontSize: 'xl', sizes: PHONE, whole: true },
+    'bible-days-open': { address: 'bible-in-year', data: DAYS_OPEN, sizes: PHONE, whole: true },
+    'bible-catch-up': { address: 'bible-in-year', data: DAYS_OPEN, open: (page) => page.locator('.bible-waiting button').click() },
+    'bible-reader': { address: 'bible-in-year', open: (page) => page.locator('.bible-chapter').first().click() },
+    'bible-reader-largest-text': { address: 'bible-in-year', fontSize: 'xl', sizes: PHONE, open: (page) => page.locator('.bible-chapter').first().click() },
+    'bible-reader-voice': {
+        address: 'bible-in-year',
+        open: async (page) => {
+            await takeOverSpeech(page);
+            await page.locator('.bible-chapter').first().click();
+            await page.getByRole('button', { name: /^(Listen|Escuchar)$/ }).click();
+        },
+    },
+    'bible-playing': { address: 'bible-in-year', sizes: PHONE, open: async (page) => { await takeOverSpeech(page); await page.locator('.bible-day-listen').click(); } },
     'bible-year-read': { address: 'bible-in-year', data: YEAR_READ, sizes: PHONE, whole: true },
     'first-screen-bible-year-read': { address: 'prayer-selection', data: YEAR_READ, sizes: PHONE, whole: true },
     'bible-text-missing': { address: 'bible-in-year', data: FIRST_DAY, prepare: someTextsAreMissing, sizes: PHONE, whole: true },

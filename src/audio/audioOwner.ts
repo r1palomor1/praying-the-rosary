@@ -15,6 +15,8 @@ export type AudioOwner = 'rosary' | 'sacred' | 'sacred-quick-play' | 'bible' | '
 /** They may have a voice of the app: src/voices/readingVoice.ts. The Rosary has its recordings. */
 const READERS: readonly AudioOwner[] = ['bible', 'readings', 'ai-chat', 'inspiration'];
 
+const hasVoiceOfApp = (owner: AudioOwner) => READERS.includes(owner) && readingVoice.isChosen;
+
 interface AudioClaim {
     onLost: () => void;
 }
@@ -22,10 +24,13 @@ interface AudioClaim {
 export class AudioToken {
     readonly owner: AudioOwner;
     readonly onLost: () => void;
+    /** The voice of the phone speaks, and not one of the app. */
+    isByPhone: boolean;
 
     constructor(owner: AudioOwner, onLost: () => void) {
         this.owner = owner;
         this.onLost = onLost;
+        this.isByPhone = !hasVoiceOfApp(owner);
     }
 
     get isValid(): boolean {
@@ -40,14 +45,16 @@ export class AudioToken {
         if (!this.isValid) return false;
         const end = () => { if (this.isValid) onEnd?.(); };
         const speakWithPhone = (texts: SpokenSegment[]) => {
+            this.isByPhone = true;
             ttsManager.setOnEnd(end);
             void ttsManager.speakSegments(texts, { continues });
         };
         readingVoice.stop();
-        if (!READERS.includes(this.owner) || !readingVoice.isChosen) {
+        if (!hasVoiceOfApp(this.owner)) {
             speakWithPhone(segments);
             return true;
         }
+        this.isByPhone = false;
         ttsManager.stop();
         readingVoice.speak(segments, {
             onEnd: end,

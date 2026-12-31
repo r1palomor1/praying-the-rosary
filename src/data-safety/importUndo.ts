@@ -106,6 +106,8 @@ function undoDays(old: BibleJourney, imported: BibleJourney, now: BibleJourney):
         completed_chapters: toChapters(chapters),
         ...(now.chunk_progress && { chunk_progress: now.chunk_progress }),
         ...(now.plan && { plan: now.plan }),
+        // A choice in Catch up that was made since stays
+        from_day: now.from_day === imported.from_day ? old.from_day : now.from_day,
     };
     // The import can have brought its plan with it. A plan that was chosen since stays.
     return changePlan(undone, now.plan === imported.plan ? old.plan : now.plan);

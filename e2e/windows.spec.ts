@@ -14,6 +14,7 @@ const DATA = /^(Data Management|Gestión de Datos)/;
 
 interface Opened { address: string; open: (page: Page) => Promise<unknown>; staysOpen?: boolean; /** Asks the storage or the internet first, and says so meanwhile. */ looksFirst?: boolean; data?: Record<string, string>; prepare?: (context: BrowserContext) => Promise<unknown> }
 const YEAR_READ = { bible_start_date: '2025-11-01', bible_completed_days: JSON.stringify(Array.from({ length: 365 }, (_, index) => index + 1)) };
+const DAYS_OPEN = { bible_start_date: '2026-12-12', bible_completed_days: '[1,2,3,4,5,6]', bible_completed_chapters: '{}', bible_chapter_chunk_progress: '{}' };
 const beginAgain = (page: Page) => button(page, /^(Begin a new journey|Comenzar un nuevo camino)$/).click();
 
 const WINDOWS: Record<string, Opened> = {
@@ -41,6 +42,8 @@ const WINDOWS: Record<string, Opened> = {
     'AI topics': { address: 'daily-readings', looksFirst: true, open: (page) => button(page, /^(Ask AI Companion|Preguntar al Compañero IA)$/).click() },
     'Sacred progress': { address: 'sacred-prayers', open: (page) => button(page, /^(Progress|Progreso)$/).click() },
     'Bible progress': { address: 'bible-in-year', open: (page) => button(page, /^(View Progress|Ver progreso)$/).click() },
+    'Bible, catch up': { address: 'bible-in-year', data: DAYS_OPEN, open: (page) => button(page, /^(Catch up|Ponerse al día)$/).click() },
+    'a Bible chapter': { address: 'bible-in-year', open: (page) => page.locator('.bible-chapter').first().click() },
     'a new Bible journey, on Home': { address: 'prayer-selection', data: YEAR_READ, open: beginAgain },
     'a new Bible journey, in the Bible': { address: 'bible-in-year', data: YEAR_READ, open: beginAgain },
     'a Bible day marked by hand': {
@@ -131,7 +134,7 @@ for (const [name, opened] of Object.entries(WINDOWS)) {
     });
 
     test(`${name}: a tap beside it ${opened.staysOpen ? 'does not close it' : 'closes it'}`, async ({ page }) => {
-        test.skip(name === 'Settings', 'it covers the whole screen');
+        test.skip(['Settings', 'a Bible chapter'].includes(name), 'it covers the whole screen');
         await page.setViewportSize({ width: 375, height: 812 });
         await start(page, opened);
         const count = await page.locator('dialog[open]').count();

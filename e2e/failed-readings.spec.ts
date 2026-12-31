@@ -1,6 +1,6 @@
 /** Phase 4.4, T4.4.2: a text that could not be loaded is never read aloud, and never counts as read. */
 import type { BrowserContext, Page, Route } from '@playwright/test';
-import { BIBLE_BOOK, TODAY, expect, heavyUser, inventBible, startWithData, stored, test } from './app';
+import { BIBLE_BOOK, TODAY, bibleChapters, bibleDay, expect, heavyUser, inventBible, listenToBible, startWithData, stored, test } from './app';
 
 const CORS = { 'access-control-allow-origin': '*' };
 const FAILURES: Record<string, (route: Route) => unknown> = {
@@ -58,8 +58,8 @@ for (const language of ['en', 'es'] as const) {
                 await listen(page);
                 await expect(page.getByText(t.failed)).toHaveCount(2);
                 await expect(button(page, t.again)).toHaveCount(2);
-                await expect(button(page, t.playAll)).toBeDisabled();
-                await expect(page.locator('.reading-section-sacred').getByRole('button')).toHaveCount(2);
+                await expect(listenToBible(page)).toBeDisabled();
+                await expect(page.locator('.bible-reading').getByRole('button')).toHaveCount(2);
                 expect(await page.locator('.bible-container').innerText()).not.toMatch(/unavailable|\[|undefined/i);
                 await page.clock.runFor(5000);
                 expect(await heard(page)).toBe('');
@@ -73,8 +73,8 @@ for (const language of ['en', 'es'] as const) {
             await context.route(BIBLE_BOOK, () => {});
             await page.goto('/#/bible-in-year');
             await listen(page);
-            await expect(page.locator('.loading-container')).toBeVisible();
-            await expect(button(page, t.playAll)).toBeDisabled();
+            await expect(page.locator('.ui-skeleton')).toBeVisible();
+            await expect(listenToBible(page)).toBeDisabled();
             await page.clock.runFor(21_000);
             await expect(page.getByText(t.failed)).toHaveCount(2);
             expect(await heard(page)).toBe('');
@@ -88,20 +88,21 @@ for (const language of ['en', 'es'] as const) {
             await page.goto('/#/bible-in-year');
             await listen(page);
             await expect(page.getByText(t.failed)).toHaveCount(1);
-            await button(page, t.playAll).click();
+            await listenToBible(page).click();
             await expect.poll(() => heard(page)).toContain('Invented two.');
-            await expect(button(page, t.playAll)).toBeVisible();
+            await expect(listenToBible(page), 'it has ended').toHaveText(/^(Go on|Seguir)$/);
+            await expect(page.locator('.bible-bar')).toHaveCount(0);
             expect(await heard(page)).not.toMatch(UNREAL);
             expect(await heard(page), 'the reading of the day is not complete').not.toMatch(t.blessing);
             expect(await stored(page, 'bible_completed_chapters')).toEqual({ 1: language === 'es' ? ['Génesis 1', 'Génesis 2'] : ['Genesis 1', 'Genesis 2'] });
             expect(await stored(page, 'bible_completed_days')).toEqual([]);
-            await expect(page.locator('.day-counter-small')).toHaveText('99%');
+            await expect(page.locator('.bible-day-percent')).toHaveText(/^99%/);
 
             isBack = true;
             await button(page, t.again).click();
             await expect(page.getByText(t.failed)).toHaveCount(0);
             expect(await stored(page, 'bible_completed_days'), 'loaded is not read').toEqual([]);
-            await button(page, t.playAll).click();
+            await listenToBible(page).click();
             await expect.poll(() => stored(page, 'bible_completed_days')).toEqual([1]);
             await expect.poll(() => heard(page)).toMatch(t.blessing);
         });
@@ -118,15 +119,15 @@ for (const language of ['en', 'es'] as const) {
             expect(await readingData(page)).toBe(before);
             await button(page, t.mark).click();
             await button(page, t.yes).click();
-            await expect(button(page, t.done)).toBeDisabled();
+            await expect(page.locator('.bible-day-done')).toHaveText(t.done);
             expect(await stored(page, 'bible_completed_days')).toEqual([1]);
 
             await page.evaluate(() => localStorage.setItem('bible_completed_days', '[]'));
             await bibleAnswers(context, { PSA: (route) => route.fallback() });
             await page.reload();
-            await expect(page.locator('.reading-section-sacred')).toHaveCount(2);
+            await expect(page.locator('.bible-reading')).toHaveCount(2);
             await button(page, t.mark).click();
-            await expect(button(page, t.done)).toBeDisabled();
+            await expect(page.locator('.bible-day-done')).toHaveText(t.done);
             expect(await stored(page, 'bible_completed_days')).toEqual([1]);
         });
 
@@ -225,15 +226,15 @@ test('the Bible: a book that comes late is not shown on another day', async ({ p
     const late: Route[] = [];
     await context.route(BIBLE_BOOK, (route) => (route.request().url().includes('ACT') ? late.push(route) : route.fallback()));
     await page.goto('/#/bible-in-year');
-    await expect(page.locator('.date-text')).toHaveText(/Day 322$/);
+    await expect(bibleDay(page)).toHaveText(/Day 322$/);
     await expect.poll(() => late.length).toBe(1);
     await button(page, 'View Progress').click();
     await page.getByRole('dialog').getByText('21', { exact: true }).click();
-    await expect(page.locator('.date-text')).toHaveText(/Day 320$/);
-    await expect(page.locator('.chapter-label').first()).toHaveText('Luke 20');
-    const before = await page.locator('.sacred-content').innerText();
+    await expect(bibleDay(page)).toHaveText(/Day 320$/);
+    await expect.poll(async () => (await bibleChapters(page))[0]).toBe('Luke 20');
+    const before = await page.locator('.bible-readings').innerText();
     await late[0].fallback();
     await page.waitForTimeout(500);
-    expect(await page.locator('.sacred-content').innerText()).toBe(before);
+    expect(await page.locator('.bible-readings').innerText()).toBe(before);
     expect(before).not.toContain('Acts');
 });

@@ -75,7 +75,7 @@ describe('key registry', () => {
         const stored = Object.keys(storageDumps.heavyUser);
         const unused = KEY_REGISTRY.filter((entry) => !stored.some((key) => findKeyEntry(key) === entry)).map((e) => String(e.key));
         expect(unused.sort()).toEqual(
-            ['/^.+__unreadable_\\d+$/', HISTORY_QUARANTINE_KEY, IMPORT_UNDO_KEY, INTENTIONS_KEY, JOURNEY_ARCHIVE_KEY, LAST_EXPORT_KEY, LITURGICAL_DAY_KEY, PROGRESS_ARCHIVE_KEY, REMINDER_SNOOZE_KEY, 'bible_backup_plan', 'bible_plan', 'prayer_engine_v2'].sort(),
+            ['/^.+__unreadable_\\d+$/', HISTORY_QUARANTINE_KEY, IMPORT_UNDO_KEY, INTENTIONS_KEY, JOURNEY_ARCHIVE_KEY, LAST_EXPORT_KEY, LITURGICAL_DAY_KEY, PROGRESS_ARCHIVE_KEY, REMINDER_SNOOZE_KEY, 'bible_backup_plan', 'bible_catch_up', 'bible_plan', 'prayer_engine_v2'].sort(),
         );
     });
 

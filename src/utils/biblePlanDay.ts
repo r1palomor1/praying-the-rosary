@@ -9,6 +9,8 @@ interface PlanPlace {
     completedDays: readonly number[];
     /** `YYYY-MM-DD` */
     today: string;
+    /** "Go on with today" in Catch up: the days before this one wait, and are not asked for. See src/bible/catchUp.ts */
+    fromDay?: number | null;
 }
 
 const isDate = (startDate: string | null): startDate is string => !!startDate && /^\d{4}-\d{2}-\d{2}$/.test(startDate);
@@ -28,11 +30,26 @@ export function isYearRead(completedDays: readonly number[]): boolean {
     return Array.from({ length: PLAN_DAYS }, (_, index) => index + 1).every((day) => completed.has(day));
 }
 
-/** Always a day of the plan, 1 to 365: the first one that was missed, otherwise the day of today, and after the whole year the last one. */
-export function getPlanDay({ startDate, completedDays, today }: PlanPlace): number {
+/** Every day before today that was not read. */
+export function openDaysOf({ startDate, completedDays, today }: PlanPlace): number[] {
+    if (!isDate(startDate)) return [];
+    const completed = new Set(completedDays);
+    const before = Math.min(Math.max(diffDays(startDate, today), 0), PLAN_DAYS);
+    return Array.from({ length: before }, (_, index) => index + 1).filter((day) => !completed.has(day));
+}
+
+/** The same without the days that wait since "Go on with today". */
+export const missedDaysOf = (place: PlanPlace): number[] => openDaysOf(place).filter((day) => day >= (place.fromDay ?? 1));
+
+/**
+ * Always a day of the plan, 1 to 365: the first one that was missed, otherwise the day of today, and after the whole year
+ * the last one. When the year is over, the days that waited are asked for too.
+ */
+export function getPlanDay(place: PlanPlace): number {
+    const { startDate, completedDays, today } = place;
     if (isYearRead(completedDays)) return PLAN_DAYS;
     const todays = dayOfToday(startDate, today);
-    const completed = new Set(completedDays);
-    for (let day = 1; day < todays; day++) if (!completed.has(day)) return day;
-    return todays;
+    const next = missedDaysOf(place).find((day) => day < todays);
+    if (next) return next;
+    return todays === PLAN_DAYS && completedDays.includes(PLAN_DAYS) ? openDaysOf(place)[0] ?? PLAN_DAYS : todays;
 }

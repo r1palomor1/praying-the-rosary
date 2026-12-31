@@ -15,7 +15,7 @@ function namesIn(selector: string): Record<string, string> {
 }
 
 const base = namesIn(':root');
-const ACCENTS = ['joyful', 'luminous', 'sorrowful', 'glorious', 'sacred'];
+const ACCENTS = ['joyful', 'luminous', 'sorrowful', 'glorious', 'sacred', 'bible'];
 const accents: Record<string, Record<string, string>> = { 'no accent': base, ...Object.fromEntries(ACCENTS.map((name) => [name, namesIn(`[data-accent="${name}"]`)])) };
 
 function brightness(colour: string): number {

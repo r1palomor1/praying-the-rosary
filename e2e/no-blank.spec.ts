@@ -93,7 +93,7 @@ test('B-07: all 365 Bible days done and a start more than a year ago', async ({ 
     await page.goto('/');
     await page.locator('button.prayer-card', { hasText: 'BIBLE' }).click();
     await expect(page.getByRole('heading', { name: '365 Days of Grace' })).toBeVisible();
-    await expect(page.locator('.date-text')).toContainText('Day 365');
+    await expect(page.locator('.bible-day-name')).toContainText('Day 365');
     await expect(page.getByRole('alert')).toHaveCount(0);
     await button(page, 'Back').click();
     await openRosaryHome(page);
