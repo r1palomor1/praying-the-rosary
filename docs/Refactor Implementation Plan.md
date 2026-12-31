@@ -2025,11 +2025,11 @@ Tick a task only when its "Done when" is met. Tick a phase only when its exit ch
 
 ### Phase 4.6 — Better voices outside the Rosary
 
-- [ ] **T4.6.1** Voice files · Enhance
-- [ ] **T4.6.2** Pronunciation without eSpeak · Enhance
-- [ ] **T4.6.3** The voices speak in the app · Enhance
-- [ ] **T4.6.4** Choose and download a voice in Settings · Enhance
-- [ ] **Phase 4.6 exit check passed and confirmed by the owner**
+- [x] **T4.6.1** Voice files · Enhance
+- [x] **T4.6.2** Pronunciation without eSpeak · Enhance
+- [x] **T4.6.3** The voices speak in the app · Enhance
+- [x] **T4.6.4** Choose and download a voice in Settings · Enhance
+- [x] **Phase 4.6 exit check passed and confirmed by the owner** — *December 30, 2026. The AI answers use the same voices, but can only be heard once the AI works again (Phase 5.1)*
 
 ## Category 5 — AI features
 
