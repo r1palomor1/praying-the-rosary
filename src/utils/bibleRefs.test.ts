@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import biblePlan from '../data/bibleInYearPlan.json';
 import { BIBLE_BOOKS, bibleBookNames, bookNamed } from './bibleBooks';
 import { paragraphsOf, plainText, titleOf, type BibleBookText } from './biblePassage';
-import { parseCitation, parseMassCitation } from './bibleRefs';
+import { MASS_NUMBERS, parseCitation, parseMassCitation, versesOfTitle } from './bibleRefs';
 
 const books = new Map<string, BibleBookText>();
 const bookText = (language: 'en' | 'es', id: string) => {
@@ -95,7 +95,36 @@ describe('the readings of the Mass count some verses otherwise', () => {
     it.each([
         ['Malachi 3:1-4, 23-24', ['MAL 3:1-4', 'MAL 4:5-6']], ['Malachi 3:13-20a', ['MAL 3:13-18', 'MAL 4:1-2']], ['Malachi 3:19-20', ['MAL 4:1-2']],
         ['Joel 3:1-5', ['JOL 2:28-32']], ['Joel 4:12-21', ['JOL 3:12-21']], ['Joel 2:12-18', ['JOL 2:12-18']], ['Isaiah 11:1-10', ['ISA 11:1-10']],
+        ['Isaiah 8:23—9:3', ['ISA 9:1-1', 'ISA 9:2-4']], ['Isaiah 9:1-6', ['ISA 9:2-7']], ['Micah 5:1-4a', ['MIC 5:2-5']], ['Hosea 14:2-10', ['HOS 14:1-9']],
+        ['2 Samuel 18:9-10, 14b, 24-25a, 30–19:3', ['2SA 18:9-10', '2SA 18:14-14', '2SA 18:24-25', '2SA 18:30-', '2SA 18:33-33', '2SA 19:1-2']],
+        ['Zechariah 2:14-17', ['ZEC 2:10-13']], ['Romans 16:25-27', ['ROM 14:24-26']], ['Romans 16:3-9, 16, 22-27', ['ROM 16:3-9', 'ROM 16:16-16', 'ROM 16:22-24', 'ROM 14:24-26']],
+        ['2 Corinthians 13:11-13', ['2CO 13:11-12', '2CO 13:14-14']], ['Jonah 1:1—2:2, 11', ['JON 1', 'JON 1:17-17', 'JON 2:1-1', 'JON 2:10-10']],
+        ['Psalm 67:2-3, 5, 6, 8', ['PSA 67:1-2', 'PSA 67:4-4', 'PSA 67:5-5', 'PSA 67:7-7']], ['Psalm 51:3-4, 18-19, 20-21ab', ['PSA 51:1-2', 'PSA 51:16-17', 'PSA 51:18-19']],
+        ['Psalm 13:4-5, 6abc', ['PSA 13:3-4', 'PSA 13:5-6']], ['Psalm 23:1-3a, 3b-4, 5, 6', ['PSA 23:1-3', 'PSA 23:4-4', 'PSA 23:5-5', 'PSA 23:6-6']],
+        // The halves of verse 8 are one verse here
+        ['Psalm 96:7-8a, 8b-9, 10', ['PSA 96:7-8', 'PSA 96:9-9', 'PSA 96:10-10']], ['Psalm 29:1-2, 3-4, 3, 9-10', ['PSA 29:1-2', 'PSA 29:3-4', 'PSA 29:9-10']],
+        ['Isaiah 38:1-6, 21-22, 7-8', ['ISA 38:1-6', 'ISA 38:21-22', 'ISA 38:7-8']], ['1 Samuel 2:1, 4-5, 6-7, 8abcd', ['1SA 2:1-1', '1SA 2:4-5', '1SA 2:6-7', '1SA 2:8-8']],
+        ['Sirach 36:1, 4-5a, 10-17', ['SIR 36:1-2', 'SIR 36:5-6', 'SIR 36:11-17']],
     ])('%s', (citation, refs) => expect(short(parseMassCitation(citation))).toEqual(refs));
+
+    const versesOf = (language: 'en' | 'es', book: string, chapter: number) => bookText(language, book).chapters[chapter - 1].paragraphs
+        .filter(({ kind }) => kind !== 'heading').flatMap(({ verses }) => verses.map(({ v }) => Number(v)));
+
+    it.each(['en', 'es'] as const)('each group of verses that moves ends where its chapter ends, or where the next group begins (%s)', (language) => {
+        for (const [book, at, from, to, chapter, plus] of MASS_NUMBERS) {
+            const verses = versesOf(language, book, chapter);
+            expect(verses, `${book} ${at}:${from}-${to}`).toEqual(expect.arrayContaining([from + plus, to + plus]));
+            const goesOn = MASS_NUMBERS.some((row) => row[0] === book && row[4] === chapter && row[2] + row[5] === to + plus + 1);
+            if (!goesOn) expect(Math.max(...verses), `${book} ${at}:${from}-${to}`).toBe(to + plus);
+        }
+    });
+
+    it('only a psalm with a title counts it as a verse', () => {
+        for (let psalm = 1; psalm <= 150; psalm++) {
+            const hasTitle = bookText('en', 'PSA').chapters[psalm - 1].paragraphs[0].kind === 'heading';
+            if (versesOfTitle(psalm) > 0) expect(hasTitle, `Psalm ${psalm}`).toBe(true);
+        }
+    });
 
     it('and they are the right verses', () => {
         expect(textOf('en', parseMassCitation('Malachi 3:23'))).toMatch(/Elijah the prophet/);

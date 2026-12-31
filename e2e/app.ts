@@ -116,6 +116,8 @@ async function prepare(context: BrowserContext, unexpected: string[], savedLangu
     await context.addInitScript(installInstantSpeech);
     await replaceTheOutsideWorld(context, unexpected);
     await inventBible(context);
+    // Only the server has readings: what the app does without it is in mass-readings.spec.ts
+    await context.route('**/readings/v1/**', (route) => route.abort());
     // Without the recordings the voice of the phone says everything, and a test can decide when it has finished
     if (!recordings) await context.route('**/audio/v1/**', (route) => route.abort());
 }

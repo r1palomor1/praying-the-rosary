@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { BIBLE_BOOKS } from './bibleBooks';
-import { chapterNameForVoice, forVoice, getChapterChunks, getDailyReadingChunks, placeIn } from './bibleParser';
+import { chapterNameForVoice, forVoice, getChapterChunks, getDailyReadingChunks, placeIn, placeInReading } from './bibleParser';
 import { paragraphsOf, plainText, type BibleBookText } from './biblePassage';
 
 describe('the response of a psalm', () => {
@@ -49,4 +49,9 @@ describe('a chapter of the Bible in parts for the voice', () => {
         const text = 'One.\n\nTwo.\n\nThree.';
         expect([-1, 0, 1, 2, 30].map((saved) => placeIn(text, saved))).toEqual([-1, 0, 1, -1, -1]);
     });
+});
+
+describe('the place where a reading of the Mass was left', () => {
+    const text = ['One.', 'Two.', 'Three.'].join('\n');
+    it.each([[-1, -1], [0, 0], [1, 1], [2, -1], [9, -1]])('%i is %i in a text of three parts', (saved, place) => expect(placeInReading(text, 'en', saved)).toBe(place));
 });

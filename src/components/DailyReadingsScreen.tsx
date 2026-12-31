@@ -19,11 +19,12 @@ import {
     getDailyReadingsActiveChunkIndex,
     getDailyReadingsPlaying
 } from '../hooks/useDailyReadingsPlayback';
-import { getDailyReadingChunks, chunkBibleText, withoutVerseOfResponse } from '../utils/bibleParser';
+import { getDailyReadingChunks, chunkBibleText, placeInReading, withoutVerseOfResponse } from '../utils/bibleParser';
 import { hasWords } from '../utils/bibleReadings';
 import { READINGS_CHANGED_EVENT, markReadingsRead, type LoadedDay } from '../utils/dailyReadingsHistory';
 import { SettingsModalV2 as SettingsModal } from './settings/SettingsModalV2';
 import { apiGet } from '../services/apiClient';
+import { loadReadings, type DayOfReadings } from '../services/massReadings';
 import { fetchLiturgicalDay, getLiturgicalColorHex } from '../utils/liturgicalCalendar';
 import { citationForVoice } from '../utils/citationForVoice';
 import { formatCitation } from '../utils/textSanitizer';
@@ -33,26 +34,6 @@ import { AITopicSelectionModal, type TopicOption } from './AITopicSelectionModal
 import { MarkByHand } from './shared/MarkByHand';
 import { MissingText } from './shared/MissingText';
 import './DailyReadingsScreen.css';
-
-interface Reading {
-    title: string;
-    citation?: string;
-    text: string;
-}
-
-interface DailyReadingsData {
-    date: string;
-    source: string;
-    title?: string;
-    lectionary?: string;
-    readings: Reading[];
-    /** Missing when a server from before Phase 4.3 answers. */
-    v2?: {
-        source: { name: string; url: string; copyright: string };
-        /** In the order of `readings`. An alternative can be read in place of the reading. */
-        readings: { alternatives: { citation: string; text: string }[] }[];
-    };
-}
 
 interface DailyReflection {
     title: string;
@@ -77,7 +58,7 @@ export default function DailyReadingsScreen({ onBack }: { onBack: () => void }) 
     const { language } = useApp();
     useEffect(prepareReadingVoice, []);
     const [currentDate, setCurrentDate] = useState(new Date());
-    const [data, setData] = useState<DailyReadingsData | null>(null);
+    const [data, setData] = useState<DayOfReadings | null>(null);
     // The day `data` belongs to, YYYY-MM-DD
     const [loadedDate, setLoadedDate] = useState('');
     const [reflection, setReflection] = useState<DailyReflection | null>(null);
@@ -282,13 +263,6 @@ export default function DailyReadingsScreen({ onBack }: { onBack: () => void }) 
         return () => window.removeEventListener(READINGS_CHANGED_EVENT, handleReadingsChanged);
     }, [currentDate, storedVersion]);
 
-    const formatDateParam = (date: Date) => {
-        const mm = (date.getMonth() + 1).toString().padStart(2, '0');
-        const dd = date.getDate().toString().padStart(2, '0');
-        const yy = date.getFullYear().toString().slice(-2);
-        return `${mm}${dd}${yy}`;
-    };
-
     const fetchReadings = async (date: Date) => {
         // Only kill audio the screen itself started (isPlaying = screen's Play All / individual player).
         // Church icon audio is tracked by the hook, not this screen's isPlaying state,
@@ -308,7 +282,7 @@ export default function DailyReadingsScreen({ onBack }: { onBack: () => void }) 
             setLiturgicalColor(color);
             setLiturgicalData(liturgy);
 
-            const usccbData = await load<DailyReadingsData>('readings', { date: formatDateParam(date), lang: language });
+            const usccbData = await loadReadings(getDateKey(date), language);
             setData(usccbData);
             if (usccbData) setLoadedDate(getDateKey(date));
 
@@ -541,7 +515,7 @@ export default function DailyReadingsScreen({ onBack }: { onBack: () => void }) 
             speaker.stop();
 
             const normTitle = normalizeReadingTitle(title);
-            const savedProgress = getReadingChunkProgress(id);
+            const savedProgress = placeInReading(text, language, getReadingChunkProgress(id));
             const skipHeaders = savedProgress >= 0;
 
             const day = getLoadedDay();
@@ -692,7 +666,7 @@ export default function DailyReadingsScreen({ onBack }: { onBack: () => void }) 
             if (!hasWords(reading.text)) return;
             if (!isAllComplete && completedItems.includes(id)) return; // Skip if already completed unless replaying
             
-            const savedProgress = getReadingChunkProgress(id);
+            const savedProgress = placeInReading(reading.text, language, getReadingChunkProgress(id));
             const skipHeaders = savedProgress >= 0;
 
             const place = citationForVoice(reading.citation, language);
@@ -741,7 +715,7 @@ export default function DailyReadingsScreen({ onBack }: { onBack: () => void }) 
 
         if (reflection && (isAllComplete || !completedItems.includes('reflection'))) {
             const id = 'reflection';
-            const savedProgress = getReadingChunkProgress(id);
+            const savedProgress = placeInReading(reflection.content, language, getReadingChunkProgress(id));
             const skipHeaders = savedProgress >= 0;
 
             if (!skipHeaders) {
@@ -872,6 +846,13 @@ export default function DailyReadingsScreen({ onBack }: { onBack: () => void }) 
     const missingReadings = language === 'es'
         ? 'Las lecturas no se pudieron cargar. Revisa tu conexión, o léelas en tu propia Biblia.'
         : 'The readings could not be loaded. Check your connection, or read them in your own Bible.';
+    const ourBibleNote = data?.fromOurBible === 'all'
+        ? (language === 'es'
+            ? 'El texto oficial no se pudo cargar. Estos son los pasajes de la Misa de este día, con las palabras de la Santa Biblia libre.'
+            : 'The official text could not be loaded. These are the passages of this day’s Mass, in the words of the World English Bible.')
+        : (language === 'es'
+            ? 'El salmo oficial no se pudo cargar. Este es el mismo salmo, con las palabras de la Santa Biblia libre.'
+            : 'The official psalm could not be loaded. This is the same psalm, in the words of the World English Bible.');
     const missingReading = language === 'es'
         ? 'Este texto no se pudo cargar. También puedes leerlo en tu propia Biblia.'
         : 'This text could not be loaded. You can also read it in your own Bible.';
@@ -1024,6 +1005,8 @@ export default function DailyReadingsScreen({ onBack }: { onBack: () => void }) 
                     {!loading && !readingsToRender?.length && (
                         <MissingText message={missingReadings} onRetry={() => fetchReadings(currentDate)} />
                     )}
+
+                    {!loading && data?.fromOurBible && <MissingText message={ourBibleNote} onRetry={() => fetchReadings(currentDate)} />}
 
                     {!loading && readingsToRender && readingsToRender.map((reading, index) => {
                         const readingId = `usccb-${index}`;

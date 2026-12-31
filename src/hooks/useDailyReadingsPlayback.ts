@@ -2,11 +2,12 @@ import { useState, useRef, useCallback, useEffect, useMemo } from 'react';
 import { useApp } from '../context/AppContext';
 import { useDataVersion } from '../data-safety/dataEvents';
 import type { Language } from '../types';
-import { getDailyReadingChunks } from '../utils/bibleParser';
+import { getDailyReadingChunks, placeInReading } from '../utils/bibleParser';
 import { citationForVoice } from '../utils/citationForVoice';
 import { hasWords } from '../utils/bibleReadings';
 import { READINGS_CHANGED_EVENT, markReadingsRead, type LoadedDay } from '../utils/dailyReadingsHistory';
 import { apiGet } from '../services/apiClient';
+import { loadReadings, type Reading } from '../services/massReadings';
 import { getLiturgicalColorHex } from '../utils/liturgicalCalendar';
 import { useLiturgicalDay } from './useLiturgicalDay';
 import { useTextOnDemand } from './useTextOnDemand';
@@ -61,12 +62,6 @@ if (typeof window !== 'undefined') {
 }
 // ─────────────────────────────────────────────────────────────────────────────
 
-interface Reading {
-    title: string;
-    citation?: string;
-    text: string;
-}
-
 interface DailyReflection {
     title: string;
     content: string;
@@ -88,9 +83,8 @@ const isAllThere = (readings: Reading[]) => readings.every(({ text }) => hasWord
 
 /** `date` is YYYY-MM-DD. Fails when there are no readings. */
 async function loadReadingsOfDay(date: string, language: Language): Promise<ReadingsOfDay> {
-    const [year, month, day] = date.split('-');
-    const { title = '', readings } = await apiGet<{ title?: string; readings?: Reading[] }>('readings', { date: `${month}${day}${year.slice(-2)}`, lang: language }, { limitMs: TIME_LIMIT_MS });
-    if (!readings?.some(({ text }) => hasWords(text))) throw new Error('There are no readings for this day');
+    const { title = '', readings = NO_READINGS } = await loadReadings(date, language) ?? {};
+    if (readings.length === 0) throw new Error('There are no readings for this day');
     try {
         const { reflection } = await apiGet<{ reflection: DailyReflection | null }>('vatican-reflection', { date, lang: language }, { limitMs: TIME_LIMIT_MS });
         return { title, readings, reflection: reflection ?? null, isReflectionMissing: false };
@@ -275,7 +269,7 @@ export function useDailyReadingsPlayback(
             if (!allComplete && completedIds.includes(id)) return; // Skip if already completed
 
             const normTitle = normalizeReadingTitle(reading.title);
-            const savedProgress = getReadingChunkProgress(id);
+            const savedProgress = placeInReading(reading.text, language, getReadingChunkProgress(id));
             const skipHeaders = savedProgress >= 0;
 
             const place = citationForVoice(reading.citation, language);
@@ -326,7 +320,7 @@ export function useDailyReadingsPlayback(
         if (reflection) {
             const id = 'reflection';
             if (allComplete || !completedIds.includes(id)) {
-                const savedProgress = getReadingChunkProgress(id);
+                const savedProgress = placeInReading(reflection.content, language, getReadingChunkProgress(id));
                 const skipHeaders = savedProgress >= 0;
 
                 if (!skipHeaders) {
@@ -476,8 +470,8 @@ export function useDailyReadingsPlayback(
                 completedChunksCount += numChunks;
             } else {
                 const savedProgress = getReadingChunkProgress(id);
-                if (savedProgress >= 0) {
-                    completedChunksCount += Math.min(savedProgress + 1, numChunks);
+                if (savedProgress >= 0 && savedProgress < numChunks - 1) {
+                    completedChunksCount += savedProgress + 1;
                 }
             }
         });
@@ -492,8 +486,8 @@ export function useDailyReadingsPlayback(
                 completedChunksCount += numChunks;
             } else {
                 const savedProgress = getReadingChunkProgress(id);
-                if (savedProgress >= 0) {
-                    completedChunksCount += Math.min(savedProgress + 1, numChunks);
+                if (savedProgress >= 0 && savedProgress < numChunks - 1) {
+                    completedChunksCount += savedProgress + 1;
                 }
             }
         }

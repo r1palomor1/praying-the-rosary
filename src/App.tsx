@@ -17,6 +17,7 @@ import { useAppNavigation } from './navigation/useAppNavigation';
 import { useInUse } from './pwa/inUse';
 import { useAppUpdate } from './pwa/useAppUpdate';
 import { keepWeekOfBible } from './services/bibleWeek';
+import { keepWeekOfReadings } from './services/massReadings';
 import { recordRosaryCompletion, recordSacredCompletion } from './services/completions';
 import { useLockedPhone } from './hooks/useLockedPhone';
 import { useLockScreen } from './hooks/useLockScreen';
@@ -136,7 +137,7 @@ function AppContent() {
 
   // Not at once: the first screen comes first
   useEffect(() => {
-    const timer = setTimeout(() => void keepWeekOfBible(language), 5_000);
+    const timer = setTimeout(() => void keepWeekOfBible(language).then(() => keepWeekOfReadings(language)), 5_000);
     return () => clearTimeout(timer);
   }, [language]);
 

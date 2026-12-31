@@ -5,7 +5,7 @@
 import type { Language } from '../types';
 import { BIBLE_BOOKS } from '../utils/bibleBooks';
 import { paragraphsOf, plainText, titleOf, type BibleBookText, type BibleParagraph } from '../utils/biblePassage';
-import { parseCitation } from '../utils/bibleRefs';
+import { parseCitation, type BibleRef } from '../utils/bibleRefs';
 import { fetchKept, openStore, withLimit } from './keptFiles';
 import { createOfflineFiles } from './offlineFiles';
 
@@ -61,8 +61,10 @@ function openBook(id: string, language: Language): Promise<BibleBookText> {
 }
 
 /** All of what a citation of the plan asks for, or a BibleTextError. */
-export async function getPassage(citation: string, language: Language): Promise<BibleChapter[]> {
-    const refs = parseCitation(citation);
+export const getPassage = (citation: string, language: Language): Promise<BibleChapter[]> => getPassageOf(parseCitation(citation), citation, language);
+
+/** The same for a citation that was already read. `citation` is only for the message. */
+export async function getPassageOf(refs: readonly BibleRef[], citation: string, language: Language): Promise<BibleChapter[]> {
     if (refs.length === 0) throw new BibleTextError('unknown', `There is no "${citation}"`);
     return Promise.all(refs.map(async (ref) => {
         const book = await openBook(ref.book, language).catch((error) => {
@@ -75,9 +77,12 @@ export async function getPassage(citation: string, language: Language): Promise<
 }
 
 /** Puts the books of these citations on the device, one after the other. What fails is fetched when it is needed. */
-export async function keepBooksOf(citations: readonly string[], language: Language): Promise<void> {
+export const keepBooksOf = (citations: readonly string[], language: Language): Promise<void> =>
+    keepBooks(citations.flatMap(parseCitation).map(({ book }) => book), language);
+
+export async function keepBooks(ids: readonly string[], language: Language): Promise<void> {
     if (!(await openStore(BIBLE_CACHE))) return;
-    for (const id of new Set(citations.flatMap(parseCitation).map(({ book }) => book))) {
+    for (const id of new Set(ids)) {
         try {
             await withLimit(TIME_LIMIT_MS, (signal) => fetchKept(BIBLE_CACHE, addressOf(id, language), signal));
         } catch {

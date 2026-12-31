@@ -7,7 +7,7 @@ const WORDS = {
 type Words = typeof WORDS.en;
 
 /** "7:54-59", "8b-12", "3cd" or "5-2:2". The letters are parts of a verse, and are not said. */
-const VERSES = /^(?:(\d+):)?(\d+)[a-z]{0,4}(?:-(?:(\d+):)?(\d+)[a-z]{0,4})?$/;
+const VERSES = /^(?:(\d+):)?(\d+)[a-z]*(?:-(?:(\d+):)?(\d+)[a-z]*)?$/;
 
 /** "a", "a, and b", "a, b, and c" */
 const list = (parts: string[], and: string) => parts.map((part, index) => (index > 0 && index === parts.length - 1 ? `${and} ${part}` : part)).join(', ');
@@ -67,7 +67,7 @@ export function citationForVoice(citation: string | undefined, language: string)
         .replace(/\s*[-\u2010-\u2015]\s*/g, '-')
         .replace(/^(?:cfr?|see|véase)\.? /i, '')
         .replace(/ ?\(\d+\)/g, '') // Psalm 19 (18): the other way to count
-        .replace(/(\d[a-z]{0,4}) (?:or|o) .*$/, '$1'); // The shorter form is not what is read
+        .replace(/(\d[a-z]*) (?:or|o) .*$/, '$1'); // The shorter form is not what is read
 
     const said: string[] = [];
     let hasOneChapter = false;

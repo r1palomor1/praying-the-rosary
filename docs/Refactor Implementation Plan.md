@@ -1047,6 +1047,12 @@ Fixes B-11 and the server half of B-12.
   - Compare its citations with the USCCB feed for the last 10 days and list any differences for the owner.
   - The list has data for 2026 and 2027 only. The daily check (T4.1.5) must warn from October 1 when next year's file is missing.
 - **Done when:** with every website blocked, today's readings still open.
+- **Built on December 31, 2026, with these changes:**
+  - It is all in the app (`src/services/massReadings.ts`), so `api/_lib/readings/citations.js` was not needed.
+  - The Mass counts some verses otherwise than our Bible, above all in the psalms. `parseMassCitation` corrects this. How to add a year: `scripts/readings/README.md`.
+  - The books of the next seven days are kept on the device by themselves, for someone who reads Daily Readings, and not with mobile data.
+  - The list was the same as the USCCB feed on all days that it still had (December 25 to 31). It leaves out the readings after an "Or".
+  - Offline there is no Alleluia, so a mark can move to another reading when the official text comes back on the same day (T4.4.5).
 
 #### T4.3.6 — Put the chain behind the existing route [Fix]
 

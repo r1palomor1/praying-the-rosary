@@ -95,3 +95,9 @@ export const getDailyReadingChunks = (text: string, language: string): string[] 
     });
     return chunks;
 };
+
+/**
+ * The same for a reading of the Mass. Its place can be from another text of the same passage, such as the official one
+ * after the one of our Bible. Behind the end, everything would be passed over in silence, and it would never count as read.
+ */
+export const placeInReading = (text: string, language: string, saved: number): number => (saved < getDailyReadingChunks(text, language).length - 1 ? saved : -1);
