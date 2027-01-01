@@ -1288,6 +1288,17 @@ Fixes B-13. Needs O-2, O-3 and O-4.
 
 **Checked on the official pages on December 26, 2026:** Hugging Face gives free accounts no credits. Cloudflare still gives 10,000 neurons a day, and Groq 100 requests a day per model. Both offer models that are much newer than the Llama 3.1 8B used until now. Check again before building.
 
+**Next phase, agreed with the owner.** State of the code on January 1, 2027, to know before building:
+
+- All three routes still use Hugging Face and always fail: `api/ai-chat.js` (Llama 3.1 8B, then Mistral 7B, 300 tokens), `api/sermon.js`, `api/translate.js` (one request for each sentence). `api/health.js` only says whether the old key exists.
+- **Leak (T5.1.1), moderate:** `ai-chat.js` still writes the length and the first six characters of the key into the log of Vercel, which only the owner can read. `[AI Debug]` is gone from the app already.
+- `api/_lib/rateLimiter.js` always says yes. `runChain` and `askProvider` in `api/_lib/chain.js` are ready and tested (T4.1.3), and the app only gets codes (`http.js`).
+- In the app: `AIContext.tsx` asks `ai-chat`, `InspirationAIScreen.tsx` asks `sermon` and `translate`, `AIChatWindow.tsx` asks `translate`, all through `apiPost`. The form of the answers must stay, because an open app can be older than the server.
+- The Bible in both languages and the day of the Church are in the app and can be read on the server with `ownFile` in `api/_lib/http.js`. So T5.1.4, step 5 needs no new source.
+- The voices of Phase 4.6 also read the AI answers, and were never heard with one. Check it in this phase.
+- Saved reflections and inspirations are data of the owner (`savedReflections.ts`, `savedInspirations.ts`): their keys and shapes stay.
+- Waits for the owner: the accounts and keys (O-2, O-3, O-4; for Preview and for Production), OpenRouter yes or no (recommended: no, since some of its free models may keep prompts), the text for someone who thinks of harming themselves, in both languages, and the choice of the model by its answers.
+
 #### T5.1.1 — Stop leaking details [Fix]
 
 - **Files:** `api/ai-chat.js:21-31`, `api/_lib/errorHandler.js`, `AIContext.tsx:34-70`.
