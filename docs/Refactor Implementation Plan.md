@@ -2055,11 +2055,11 @@ Tick a task only when its "Done when" is met. Tick a phase only when its exit ch
 
 - [x] **T4.4.1** Stop the day-366 crash · Fix
 - [x] **T4.4.2** Never read or complete an error · Fix
-- [ ] **T4.4.3** Bible progress that does not depend on language · Fix — *all points are built and in the live app (84e361c, 41d6eca); the owner tests it on January 1, 2027*
+- [x] **T4.4.3** Bible progress that does not depend on language · Fix — *live (84e361c, 41d6eca), confirmed by the owner on the phone on January 1, 2027*
 - [x] **T4.4.4** A beautiful Bible page · Enhance — *live since December 31, 2026 (8a09ad2), confirmed by the owner on the phone*
 - [x] **T4.4.5** Daily Readings that always show something · Fix — *live since December 31, 2026 (e469119), confirmed by the owner on the phone*
-- [x] **T4.4.6** Keep the reading history · Fix
-- [ ] **Phase 4.4 exit check passed and confirmed by the owner** — *still open: T4.4.3 points 1 to 4. T4.4.6 passed the tests; the owner can see the book marks on the phone once Phase 4.3 brings the readings back*
+- [x] **T4.4.6** Keep the reading history · Fix — *the owner saw the book marks on the phone on January 1, 2027*
+- [x] **Phase 4.4 exit check passed and confirmed by the owner** — *January 1, 2027: every task is live and was confirmed on the phone. On the finished build, in both languages: network on (284 tests), slow and off all pass, with R1 (Home in about a third of a second, in all three), R6 and R12. Found, minor: when the server answers very slowly, Daily Readings shows only the page outline for up to 20 seconds before the passages come out of our Bible (`TIME_LIMIT_MS` in `src/readings/loadDay.ts`)*
 
 ### Phase 4.5 — The liturgical calendar
 
