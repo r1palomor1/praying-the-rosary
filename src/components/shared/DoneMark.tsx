@@ -1,9 +1,9 @@
 import { Icon } from '../ui/Icon';
 
-/** The round check on a card of the first screen. `label` says what it means. */
+/** The round check on a card of the first screen, a little quieter than the small text beside it. `label` says what it means. */
 export function DoneMark({ color, label }: { color: string; label: string }) {
     return (
-        <div style={{
+        <div className="done-mark" style={{
             backgroundColor: 'rgba(255, 255, 255, 0.05)',
             border: `1px solid ${color}`,
             borderRadius: '50%',
@@ -12,9 +12,9 @@ export function DoneMark({ color, label }: { color: string; label: string }) {
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            boxShadow: `0 0 10px ${color}30`,
+            opacity: 0.7,
         }}>
-            <Icon name="done" size={18} strokeWidth={2.5} color={color} label={label} />
+            <Icon name="done" size={18} strokeWidth={2} color={color} label={label} />
         </div>
     );
 }

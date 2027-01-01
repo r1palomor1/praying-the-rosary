@@ -1171,7 +1171,7 @@ Fixes B-07, B-08 and the screen half of B-12. If Phase 6.1 is not finished, do t
 
 ## Phase 4.5 — The liturgical calendar
 
-**Built on January 1, 2027, on the test branch.** The owner approved the design in pictures, the texts of the seasons and colours, and the one download (`@romcal/calendar.united-states` 3.0.0-dev.119). How the calendar is made, what is corrected in it and how to add a year: `scripts/liturgy/README.md`.
+**Built on January 1, 2027, and live.** The owner approved the design in pictures, the texts of the seasons and colours, and the one download (`@romcal/calendar.united-states` 3.0.0-dev.119). How the calendar is made, what is corrected in it and how to add a year: `scripts/liturgy/README.md`.
 
 What is different from the tasks below:
 
@@ -2095,10 +2095,10 @@ Tick a task only when its "Done when" is met. Tick a phase only when its exit ch
 
 ### Phase 4.5 — The liturgical calendar
 
-- [ ] **T4.5.1** Calendar data inside the app · Change — *built and on the test branch since January 1, 2027; waits for the owner's check on the phone*
-- [ ] **T4.5.2** Correct weekday and names · Fix — *built and on the test branch since January 1, 2027; waits for the owner's check on the phone*
-- [ ] **T4.5.3** Today in the Church · Enhance — *built and on the test branch since January 1, 2027; waits for the owner's check on the phone*
-- [ ] **Phase 4.5 exit check passed and confirmed by the owner**
+- [x] **T4.5.1** Calendar data inside the app · Change — *live since January 1, 2027 (36b488e), confirmed by the owner on the phone*
+- [x] **T4.5.2** Correct weekday and names · Fix — *live since January 1, 2027 (36b488e), confirmed by the owner on the phone*
+- [x] **T4.5.3** Today in the Church · Enhance — *live since January 1, 2027 (36b488e), confirmed by the owner on the phone*
+- [x] **Phase 4.5 exit check passed and confirmed by the owner** — *January 1, 2027. On the finished build, in both languages: the right day, season and colour with the network off, R1 (Home in about a third of a second) and R2. A wish of the owner after it: the button and the checkmarks on Home are as quiet as the small text of the cards (`e2e/church.spec.ts`); saved, and it goes live with the next release*
 
 ### Phase 4.6 — Better voices outside the Rosary
 

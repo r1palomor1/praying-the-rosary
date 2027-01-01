@@ -201,3 +201,38 @@ for (const language of ['en', 'es'] as const) {
         });
     });
 }
+
+/** Asked for by the owner on January 1, 2027: the eyes went straight to the white of the button and of the checkmarks. */
+for (const [colour, day] of Object.entries({ white: '2027-01-02', green: '2027-01-20', violet: '2027-02-14', red: '2027-01-21', rose: '2026-12-13' })) {
+    test(`on a ${colour} day, the button and the checkmarks on Home are as quiet as the small text of the cards`, async ({ page, context }) => {
+        await context.clock.setSystemTime(`${day}T09:00:00-06:00`);
+        await startWithData(context, {
+            bible_start_date: day, bible_completed_days: '[1]', dailyReadings_history: JSON.stringify([day]),
+            sacred_last_completed: day, sacred_prayer_history: JSON.stringify([{ date: day }]), rosary_last_completed: day, rosary_prayer_history: JSON.stringify([{ date: day, mysteryType: 'joyful' }]),
+        });
+        await page.goto('/');
+        await expect(page.locator('.done-mark')).toHaveCount(4);
+        const light = await page.evaluate(() => {
+            const canvas = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true })!;
+            /** How light a colour is on the blue of the cards, from 0 to 1. */
+            const on = (color: string, opacity = 1) => {
+                canvas.globalAlpha = 1; canvas.fillStyle = '#1B2543'; canvas.fillRect(0, 0, 1, 1);
+                canvas.globalAlpha = opacity; canvas.fillStyle = color; canvas.fillRect(0, 0, 1, 1);
+                const [r, g, b] = [...canvas.getImageData(0, 0, 1, 1).data].map((value) => (value / 255 <= 0.04045 ? value / 255 / 12.92 : ((value / 255 + 0.055) / 1.055) ** 2.4));
+                return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+            };
+            const style = (selector: string) => getComputedStyle(document.querySelector(selector)!);
+            const shown = (selector: string, inner: string) => on(getComputedStyle(document.querySelector(`${selector} ${inner}`)!)[inner === 'path' ? 'fill' : 'stroke'], Number(style(selector).opacity));
+            return {
+                ground: on('transparent'), small: on(style('.card-subtitle').color), words: on(style('.liturgical-open').color),
+                vestment: shown('.liturgical-open .church-vestment', 'path'), mark: shown('.done-mark', 'svg'), glow: style('.done-mark').boxShadow,
+            };
+        });
+        expect(light.words).toBeCloseTo(light.small, 2);
+        for (const one of [light.vestment, light.mark]) {
+            expect(one).toBeLessThan(light.small);
+            expect((one + 0.05) / (light.ground + 0.05), 'and still easy to see').toBeGreaterThanOrEqual(3);
+        }
+        expect(light.glow).toBe('none');
+    });
+}

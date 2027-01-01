@@ -74,10 +74,11 @@
     border: 1px solid rgba(212, 175, 55, 0.65);
     border-radius: 20px;
     background: rgba(212, 175, 55, 0.1);
-    color: var(--text-strong);
+    /* As the small text of the cards, so that the eyes do not go to the button first */
+    color: rgba(255, 255, 255, 0.8);
     font-family: var(--font-ui);
     font-size: 0.84375rem;
-    font-weight: 600;
+    font-weight: 500;
     white-space: nowrap;
     cursor: pointer;
 }
@@ -92,6 +93,7 @@
 .liturgical-open .church-vestment {
     width: 21px;
     height: 21px;
+    opacity: 0.7;
 }
 
 .liturgical-open .lucide {
