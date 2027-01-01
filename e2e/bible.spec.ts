@@ -47,6 +47,32 @@ test.describe('T4.4.1: the day of the plan', () => {
     }
 });
 
+/** As on the cards of the Rosary and of Daily Readings: nothing is left to read today. */
+for (const [language, done] of [['en', 'Up to date'], ['es', 'Al día']] as const) {
+    const cases: [name: string, started: number | null, completed: number[], more: Record<string, string>, hasCheck: boolean][] = [
+        ['the first day was read', 0, [1], {}, true],
+        ['all days up to today were read', 11, upTo(12), {}, true],
+        ['today was not read yet', 11, upTo(11), {}, false],
+        ['today was read, and a day before it is missing', 11, upTo(12).filter((day) => day !== 7), {}, false],
+        ['the missed days wait since "Go on with today"', 11, [1, 2, 12], { bible_catch_up: JSON.stringify({ start_date: daysAgo(11), from_day: 12 }) }, true],
+        ['the days that wait, and today was not read yet', 11, [1, 2], { bible_catch_up: JSON.stringify({ start_date: daysAgo(11), from_day: 12 }) }, false],
+        ['it was never begun', null, [], {}, false],
+    ];
+    for (const [name, started, completed, more, hasCheck] of cases) {
+        test(`the check on the card of the Bible, ${language}: ${name}`, async ({ page, context }) => {
+            await startBible(context, started ?? 0, completed, language);
+            await context.addInitScript(([more, isBegun]) => {
+                for (const [key, value] of Object.entries(more)) localStorage.setItem(key, value);
+                if (!isBegun) localStorage.removeItem('bible_start_date');
+            }, [more, started !== null] as const);
+            await page.goto('/');
+            await expect(bibleCard(page, language)).toBeVisible();
+            await expect(bibleCard(page, language).getByRole('img', { name: done, exact: true })).toHaveCount(hasCheck ? 1 : 0);
+            await expect(bibleCard(page, language).locator('.card-chevron')).toHaveCount(hasCheck ? 0 : 1);
+        });
+    }
+}
+
 for (const language of ['en', 'es'] as const) {
     test.describe(`T4.4.1: all 365 days read, ${language}`, () => {
         const t = WORDS[language];

@@ -8,6 +8,7 @@ import { useBackupReminder } from '../services/backupReminder';
 import { BackupDot } from './settings/BackupReminder';
 import { SettingsModalV2 as SettingsModal } from './settings/SettingsModalV2';
 import { AIModal } from './AIModal';
+import { DoneMark } from './shared/DoneMark';
 import { BibleYearCelebration } from './BibleYearCelebration';
 import { getVersionInfo, type VersionInfo } from '../utils/version';
 import { LiturgicalCard } from './LiturgicalCard';
@@ -58,6 +59,8 @@ export function PrayerSelectionScreen({ onSelectRosary, onStartRosaryWithContinu
 
     // Bible Progress
     const { missedDays, planDay, isYearComplete, isDayComplete, bibleStartDate } = useBibleProgress();
+    /** Today's day was read, and no other is asked for. Days that wait since "Go on with today" are not. */
+    const isBibleUpToDate = bibleStartDate !== null && missedDays.length === 0 && isDayComplete(planDay);
 
     // Rosary quick play from church icon
     const rosaryPlayback = useQuickPlay(currentMysterySet, language);
@@ -265,6 +268,8 @@ export function PrayerSelectionScreen({ onSelectRosary, onStartRosaryWithContinu
             sacredPrayersSubtitle: 'Communion with the Most High',
             dailyReadings: 'Daily Readings',
             dailyReadingsSubtitle: 'The living word of God',
+            doneToday: 'Completed today',
+            upToDate: 'Up to date',
             bibleInAYear: 'Bible in a Year',
             bibleInAYearSubtitle: 'Day {day} of 365',
             bibleYearRead: 'All 365 days read',
@@ -288,6 +293,8 @@ export function PrayerSelectionScreen({ onSelectRosary, onStartRosaryWithContinu
             sacredPrayersSubtitle: 'Comunión con el Altísimo',
             dailyReadings: 'Lecturas Diarias',
             dailyReadingsSubtitle: 'La palabra viva de Dios',
+            doneToday: 'Completado hoy',
+            upToDate: 'Al día',
             bibleInAYear: 'Biblia en un Año',
             bibleInAYearSubtitle: 'Día {day} de 365',
             bibleYearRead: 'Los 365 días leídos',
@@ -495,19 +502,7 @@ export function PrayerSelectionScreen({ onSelectRosary, onStartRosaryWithContinu
                         </p>
                     </div>
                     {dailyReadingsPlayback.isComplete ? (
-                        <div style={{
-                            backgroundColor: 'rgba(255, 255, 255, 0.05)',
-                            border: `1px solid ${dailyReadingsPlayback.liturgicalColor}`,
-                            borderRadius: '50%',
-                            width: '28px',
-                            height: '28px',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            boxShadow: `0 0 10px ${dailyReadingsPlayback.liturgicalColor}30`
-                        }}>
-                            <Icon name="done" size={18} strokeWidth={2.5} color={dailyReadingsPlayback.liturgicalColor} label={language === 'es' ? 'Completado hoy' : 'Completed today'} />
-                        </div>
+                        <DoneMark color={dailyReadingsPlayback.liturgicalColor} label={t.doneToday} />
                     ) : (
                         <ChevronRight className="card-chevron" size={24} />
                     )}
@@ -644,7 +639,9 @@ export function PrayerSelectionScreen({ onSelectRosary, onStartRosaryWithContinu
                                 })()}
                         </p>
                     </div>
-                    <ChevronRight className="card-chevron" size={24} />
+                    {isBibleUpToDate
+                        ? <DoneMark color={biblePlayback.liturgicalColor} label={t.upToDate} />
+                        : <ChevronRight className="card-chevron" size={24} />}
                 </button>
 
                 {isYearComplete && <BibleYearCelebration onKeepReading={() => onKeepReadingBible?.()} />}
@@ -749,19 +746,7 @@ export function PrayerSelectionScreen({ onSelectRosary, onStartRosaryWithContinu
                         </p>
                     </div>
                     {isRosaryCompleted ? (
-                        <div style={{
-                            backgroundColor: 'rgba(255, 255, 255, 0.05)', // Subtle glassy background
-                            border: `1px solid ${rosaryColorHex}`, // Colored border matches text
-                            borderRadius: '50%',
-                            width: '28px',
-                            height: '28px',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            boxShadow: `0 0 10px ${rosaryColorHex}30` // Subtle glow matching theme
-                        }}>
-                            <Icon name="done" size={18} strokeWidth={2.5} color={rosaryColorHex} label={language === 'es' ? 'Completado hoy' : 'Completed today'} />
-                        </div>
+                        <DoneMark color={rosaryColorHex} label={t.doneToday} />
                     ) : (
                         <ChevronRight className="card-chevron" size={24} />
                     )}
@@ -886,19 +871,7 @@ export function PrayerSelectionScreen({ onSelectRosary, onStartRosaryWithContinu
                         </p>
                     </div>
                     {isSacredCompleted ? (
-                        <div style={{
-                            backgroundColor: 'rgba(255, 255, 255, 0.05)',
-                            border: `1px solid ${rosaryColorHex}`,
-                            borderRadius: '50%',
-                            width: '28px',
-                            height: '28px',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            boxShadow: `0 0 10px ${rosaryColorHex}30`
-                        }}>
-                            <Icon name="done" size={18} strokeWidth={2.5} color={rosaryColorHex} label={language === 'es' ? 'Completado hoy' : 'Completed today'} />
-                        </div>
+                        <DoneMark color={rosaryColorHex} label={t.doneToday} />
                     ) : (
                         <ChevronRight className="card-chevron" size={24} />
                     )}
