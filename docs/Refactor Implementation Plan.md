@@ -1171,6 +1171,16 @@ Fixes B-07, B-08 and the screen half of B-12. If Phase 6.1 is not finished, do t
 
 ## Phase 4.5 — The liturgical calendar
 
+**Next phase, agreed with the owner.** State of the code on January 1, 2027, to know before building:
+
+- The name of the day comes only from the server (`api/liturgy.js`). Without internet, Home shows the saved answer of that day, or else only the season and its colour (`seasonOf` in `liturgicalCalendar.ts`). "Third Week in Ordinary Time" is gone already, and step 5 of T4.5.1 lacks only the week.
+- The weekday of the server is wrong ("Monday" on Friday, January 1, 2027), but nobody sees it: `LiturgicalCard.tsx` takes it from the date. Not serious.
+- `romcal` and `@romcal/calendar.general-roman` are both 3.0.0-dev.119. A newer version and the calendar of the United States are downloads: tell the owner name, source and size first, and wait for the yes.
+- In 2027 the United States keep Epiphany on Sunday, January 3, and the General Roman Calendar on January 6. Good days to compare the two calendars.
+- Daily Readings has its own list of passages inside the app (T4.3.5). The title of the day there and on Home must agree.
+- The two short texts for each season need the owner's approval, in both languages, before they are built in.
+- Lessons of Phase 2.5: the design in pictures comes first. Never two nearly equal numbers on a screen, and a time span always shows its dates.
+
 #### T4.5.1 — Calendar data inside the app [Change]
 
 - **Files:** new `scripts/liturgy/generate-calendar.mjs`, output `public/liturgy/v1/{year}.{en,es}.json`; `liturgicalCalendar.ts`; `api/liturgy.js`.
