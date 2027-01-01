@@ -7,6 +7,8 @@ export interface ChatMessage {
     role: 'user' | 'ai';
     content: string;
     isError?: boolean;
+    /** The approved words for someone in danger, or about it. They are no answer of the AI. */
+    help?: 'person' | 'topic';
 }
 export type Turn = Pick<ChatMessage, 'role' | 'content'>;
 
@@ -17,11 +19,12 @@ const LONGEST = 1_200;
 export const LONGEST_QUESTION = 1_000;
 export const LONGEST_THEME = 4_000;
 
-/** The last questions that were answered, each with its answer. So "And why?" has a meaning. */
+/** The last questions that were answered by the AI, each with its answer. So "And why?" has a meaning. */
 export function lastTurns(messages: readonly ChatMessage[]): Turn[] {
     return messages
-        .flatMap((question, index): Turn[] => {
-            const answer = messages[index + 1];
+        .filter(({ help }) => !help)
+        .flatMap((question, index, all): Turn[] => {
+            const answer = all[index + 1];
             return question.role === 'user' && answer?.role === 'ai' && !answer.isError ? [question, answer] : [];
         })
         .slice(-MOST_MESSAGES)

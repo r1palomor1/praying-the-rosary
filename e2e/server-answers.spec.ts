@@ -6,9 +6,9 @@ const CORS = { 'access-control-allow-origin': '*' };
 const REFLECTION = { reflection: { title: 'Invented words of the Popes', content: 'Invented reflection.' } };
 const WORDS = {
     en: { noPopes: 'The words of the Popes could not be loaded.', missing: 'The readings could not be loaded', again: 'Try again', ask: 'Ask a spiritual question...', send: 'Send message', companion: 'Ask AI Companion',
-        sorry: 'I am sorry, I could not process your request at this time.', build: 'Build Inspiration', noInspiration: 'The inspiration could not be created. Please try again later.' },
+        resting: 'The companion is resting. Please try again in a moment.', build: 'Build Inspiration' },
     es: { noPopes: 'Las palabras de los Papas no se pudieron cargar.', missing: /Las lecturas no se pudieron cargar/, again: 'Intentar de nuevo', ask: 'Haz una pregunta espiritual...', send: 'Enviar mensaje', companion: 'Preguntar al Compañero IA',
-        sorry: 'Lo siento, no pude procesar tu solicitud en este momento.', build: 'Crear Inspiración', noInspiration: 'No se pudo crear la inspiración. Inténtalo de nuevo más tarde.' },
+        resting: 'El compañero está descansando. Inténtalo de nuevo en un momento.', build: 'Crear Inspiración' },
 };
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const FAILURES: Record<string, (route: Route) => unknown> = {
@@ -64,12 +64,12 @@ for (const language of ['en', 'es'] as const) {
             await button(page, t.companion).first().click();
             await page.getByPlaceholder(t.ask).fill('An invented private question');
             await button(page, t.send).click();
-            await expect(page.getByText(t.sorry)).toBeVisible();
+            await expect(page.getByText(t.resting)).toBeVisible();
             expect(logged.join(' ')).not.toMatch(/private question|AI Debug/);
 
             await page.goto('/#/inspiration-ai');
             await page.getByRole('button', { name: t.build }).click();
-            await expect(page.locator('.inspiration-error-msg')).toHaveText(t.noInspiration);
+            await expect(page.locator('.inspiration-error-msg')).toHaveText(t.resting);
         });
     });
 }

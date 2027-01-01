@@ -1,13 +1,16 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Send, AlertCircle, ChevronDown, ChevronUp, Play, Square, Bookmark, BookmarkCheck, Trash2, Star } from 'lucide-react';
+import { Send, ChevronDown, ChevronUp, Play, Square, Bookmark, BookmarkCheck, Trash2, Star } from 'lucide-react';
 import { useAI } from '../context/AIContext';
 import { translateTexts } from '../services/translate';
 import { requestAudio, stopAudioOf } from '../audio/audioOwner';
 import { lastTurns, LONGEST_QUESTION, spokenParagraphs, type ChatMessage } from '../utils/aiConversation';
+import { helpText, ORIGINAL, pauseText, RESTING, spokenHelp } from '../utils/aiTexts';
+import { dangerIn } from '../utils/inDanger';
 import { localISODate } from '../utils/dates';
-import { scrollToEnd } from '../utils/scrolling';
+import { scrollToStartOf } from '../utils/scrolling';
 import { saveReflection, loadReflections, deleteReflection, updateReflectionFlags, updateReflectionTranslation, deriveCategory, type SavedReflection } from '../utils/savedReflections';
 
+import { AIHelp } from './AIHelp';
 import { EmptyState } from './ui/EmptyState';
 import './AIChatWindow.css';
 
@@ -42,6 +45,7 @@ export function AIChatWindow({ contextStr = '', topicName, source = 'Daily Readi
   const [expandedCards, setExpandedCards] = useState<Set<string>>(new Set());
   const [expandedCategories, setExpandedCategories] = useState<Set<string>>(new Set());
   const [translating, setTranslating] = useState(false);
+  const [isNotTranslated, setIsNotTranslated] = useState(false);
 
   const messagesRef = useRef<HTMLDivElement>(null);
   const guideRef = useRef<HTMLDivElement>(null);
@@ -72,7 +76,11 @@ export function AIChatWindow({ contextStr = '', topicName, source = 'Daily Readi
   };
 
 
-  useEffect(() => { scrollToEnd(messagesRef.current); }, [messages, isLoading]);
+  // The last question and what was answered, from the first line on. Help for someone in danger comes before the question
+  useEffect(() => {
+    const question = messages.map(({ role }) => role).lastIndexOf('user');
+    if (question >= 0) scrollToStartOf(messagesRef.current?.children[messages[question + 1]?.help ? question + 1 : question]);
+  }, [messages, isLoading]);
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
@@ -97,6 +105,7 @@ export function AIChatWindow({ contextStr = '', topicName, source = 'Daily Readi
 
       // What was written in the other language is translated once, when it is looked at here
       const needsTranslation = fresh.filter(r => (r.lang || 'en') !== language && !r.response_translated);
+      setIsNotTranslated(false);
       if (needsTranslation.length === 0) return;
 
       let isLeft = false;
@@ -105,7 +114,10 @@ export function AIChatWindow({ contextStr = '', topicName, source = 'Daily Readi
         for (const item of needsTranslation) {
           const translated = await translateTexts([item.topic, item.question, item.response], item.lang === 'es' ? 'es' : 'en', lang);
           // The next one would fail too. It is tried again when this list is opened
-          if (!translated) break;
+          if (!translated) {
+            if (!isLeft) setIsNotTranslated(true);
+            break;
+          }
           updateReflectionTranslation(item.id, { topic_translated: translated[0], question_translated: translated[1], response_translated: translated[2] });
           if (isLeft) return;
           setSavedItems(loadReflections());
@@ -171,9 +183,9 @@ export function AIChatWindow({ contextStr = '', topicName, source = 'Daily Readi
   };
 
   /** The Rosary, if it was being said, pauses, and waits for the person after the answer. */
-  const speak = (answer: string) => {
+  const speak = (text: string) => {
     const isDone = () => setPlayingMsgId(null);
-    const segments = spokenParagraphs(answer, lang).map((text) => ({ text, gender: 'female' as const, postPause: 400 }));
+    const segments = spokenParagraphs(text, lang).map((text) => ({ text, gender: 'female' as const, postPause: 400 }));
     requestAudio('ai-chat', { onLost: isDone }).speak(segments, isDone);
   };
 
@@ -253,6 +265,11 @@ export function AIChatWindow({ contextStr = '', topicName, source = 'Daily Readi
     const userMsg: Message = { id: `user-${Date.now()}`, role: 'user', content: userText };
     setMessages(prev => [...prev, userMsg]);
     setInputValue('');
+
+    // Here, before anything is sent. What someone in danger writes stays on the device, and is kept nowhere
+    const help = dangerIn(userText);
+    if (help) setMessages(prev => [...prev, { id: `help-${Date.now()}`, role: 'ai', content: helpText(help, lang), help }]);
+    if (help === 'person') return;
     setIsLoading(true);
 
     const reply = await sendMessage({
@@ -264,7 +281,7 @@ export function AIChatWindow({ contextStr = '', topicName, source = 'Daily Readi
     if ('error' in reply) {
       setMessages(prev => [...prev, {
         id: `ai-${Date.now()}`, role: 'ai',
-        content: language === 'es' ? 'Lo siento, no pude procesar tu solicitud en este momento.' : 'I am sorry, I could not process your request at this time.',
+        content: reply.error === 'rate_limited' ? pauseText(lang, reply.waitMs) : RESTING[lang],
         isError: true,
       }]);
     } else {
@@ -374,6 +391,7 @@ export function AIChatWindow({ contextStr = '', topicName, source = 'Daily Readi
         {isExpanded && (
           <div className="ai-saved-card-v2-content" onClick={e => e.stopPropagation()}>
             <div className="ai-saved-card-v2-response">
+              {originLang !== language && !item.response_translated && isNotTranslated && <span className="ai-original">{ORIGINAL[lang]}</span>}
               {(originLang !== language && item.response_translated) ? item.response_translated : item.response}
               {(originLang !== language && !item.response_translated && translating) && (
                 <span className="ai-translating-indicator"> {language === 'es' ? '(traduciendo...)' : '(translating...)'}</span>
@@ -432,20 +450,19 @@ export function AIChatWindow({ contextStr = '', topicName, source = 'Daily Readi
             {messages.map((msg) => {
               return (
                 <div key={msg.id} className={`ai-message-wrapper ${msg.role}`}>
-                  <div className={`ai-message ${msg.role}`}>
-                    {msg.isError && <AlertCircle size={16} style={{ marginRight: '8px', color: '#ff6b6b', flexShrink: 0 }} />}
-                    {msg.content}
+                  <div className={`ai-message ${msg.role} ${msg.isError ? 'quiet' : ''}`}>
+                    {msg.help ? <AIHelp kind={msg.help} language={lang} /> : msg.content}
                   </div>
                   {msg.role === 'ai' && !msg.isError && (
                     <div className="ai-message-actions">
                       <button
                         className={`ai-action-btn ai-play-btn ${playingMsgId === msg.id ? 'playing' : ''}`}
-                        onClick={() => handlePlayMessage(msg.id, msg.content)}
+                        onClick={() => handlePlayMessage(msg.id, msg.help ? spokenHelp(msg.help, lang) : msg.content)}
                         aria-label={playingMsgId === msg.id ? (language === 'es' ? 'Detener audio' : 'Stop audio') : (language === 'es' ? 'Reproducir audio' : 'Play audio')}
                       >
                         {playingMsgId === msg.id ? <Square size={14} fill="currentColor" /> : <Play size={14} fill="currentColor" style={{ marginLeft: '2px' }} />}
                       </button>
-                      <button
+                      {!msg.help && <><button
                         className={`ai-action-btn ai-save-btn ${msg.savedId && !savedItems.find(r => r.id === msg.savedId)?.isTemporary ? 'saved' : ''}`}
                         onClick={() => handleToggleBookmark(msg)}
                         aria-label={msg.savedId && !savedItems.find(r => r.id === msg.savedId)?.isTemporary ? (language === 'es' ? 'Guardado' : 'Saved') : (language === 'es' ? 'Guardar reflexión' : 'Save reflection')}
@@ -459,7 +476,7 @@ export function AIChatWindow({ contextStr = '', topicName, source = 'Daily Readi
                         title={language === 'es' ? 'Favorito' : 'Favorite'}
                       >
                         <Star size={16} fill={savedItems.find(r => r.id === msg.savedId)?.isFavorite ? 'currentColor' : 'none'} color={savedItems.find(r => r.id === msg.savedId)?.isFavorite ? 'inherit' : 'currentColor'} />
-                      </button>
+                      </button></>}
                     </div>
                   )}
                 </div>

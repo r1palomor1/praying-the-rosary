@@ -1,7 +1,9 @@
 /** What the three routes of the AI share: who may ask, how often, and what a failure looks like. */
 import { nodeRoute, corsHeaders, fail, isoDate, ownFile, RequestError, sendJson } from '../http.js';
 import { addressOf, allowRequest } from '../rateLimiter.js';
+import { helpText } from '../../../src/utils/aiTexts.js';
 import { churchDayOf, SEASON_NAMES } from '../../../src/utils/churchYear.js';
+import { dangerIn } from '../../../src/utils/inDanger.js';
 import { modelsToAsk } from './client.js';
 
 /** A browser always says from where a question comes, and no page can change that. */
@@ -30,13 +32,15 @@ const log = (name, tried, started) =>
 
 /**
  * `read` checks the question and throws a RequestError. `run` gets what it gave, and the tools to answer, and gives
- * `{ body, source, tried }`.
+ * `{ body, source, tried }`. `atOnce` may have an answer that needs no AI: then no limit counts, and the log is silent.
  */
-export const aiRoute = ({ name, kind, failure, fields }, read, run) => nodeRoute({ method: 'POST', failure }, async (req) => {
+export const aiRoute = ({ name, kind, failure, fields, atOnce }, read, run) => nodeRoute({ method: 'POST', failure }, async (req) => {
     if (!isFromTheApp(req.headers)) return fail(403, 'forbidden');
     const body = req.body;
     if (!body || typeof body !== 'object' || Array.isArray(body) || Object.keys(body).some((field) => field !== 'model' && !fields.includes(field))) throw new RequestError();
     const question = read(body);
+    const ready = atOnce?.(question);
+    if (ready) return sendJson(200, ready);
     const models = body.model === undefined ? modelsToAsk() : oneModel(body.model);
     if (models.length === 0) return fail(503, 'ai_not_configured');
 
@@ -59,6 +63,12 @@ export const aiRoute = ({ name, kind, failure, fields }, read, run) => nodeRoute
         return fail(502, failure);
     }
 });
+
+// ─── Someone in danger ─────────────────────────────────────────────────────
+
+// The app looks for it itself, and sends nothing. This is for versions of it from before January 2027.
+export const helpFor = (text, language) => (dangerIn(text) === 'person' ? { response: helpText('person', language) } : null);
+export const withHelp = (text, language, answer) => (dangerIn(text) === 'topic' ? `${helpText('topic', language)}\n\n${answer}` : answer);
 
 // ─── Reading a question ────────────────────────────────────────────────────
 

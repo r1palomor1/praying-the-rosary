@@ -1,0 +1,18 @@
+.ai-help {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75em;
+}
+
+.ai-help p {
+    margin: 0;
+}
+
+/* Easy to hit, without moving the lines apart */
+.ai-help a {
+    padding: 0.6em 0;
+    color: var(--accent-text, #d4af37);
+    font-weight: 700;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+}

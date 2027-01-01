@@ -419,13 +419,29 @@
 
 /* ── Error ── */
 .inspiration-error-msg {
-  background: rgba(224, 122, 122, 0.1);
-  border: 1px solid #e07a7a;
-  color: #e07a7a;
-  padding: 12px;
-  border-radius: 12px;
-  font-size: 0.85rem;
-  margin-top: 10px;
+  /* The companion rests. Nothing is wrong, so nothing is red */
+  color: var(--inspiration-text-dim);
+  font-size: 0.95rem;
+  line-height: 1.6;
+}
+
+.inspiration-help {
+  font-size: 1rem;
+  line-height: 1.6;
+}
+
+.inspiration-help:not(:last-child) {
+  margin-bottom: 16px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid rgba(244, 231, 212, 0.15);
+}
+
+/* Above a text that could not be translated */
+.inspiration-original {
+  display: block;
+  margin-bottom: 8px;
+  color: var(--inspiration-text-dim);
+  font-size: 0.85em;
 }
 
 /* ── Source Select List (Starters) ── */

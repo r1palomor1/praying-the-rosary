@@ -1,6 +1,6 @@
 import { placesToCheck, withTrueQuotes } from './_lib/ai/answer.js';
 import { askAI } from './_lib/ai/client.js';
-import { aboutTheDay, aiRoute, dayOf, oneOf, textOf } from './_lib/ai/route.js';
+import { aboutTheDay, aiRoute, dayOf, helpFor, oneOf, textOf, withHelp } from './_lib/ai/route.js';
 import { openPassages, passagesFor } from './_lib/ai/scripture.js';
 import { languageOf, RequestError } from './_lib/http.js';
 import { bibleBlock, companionPrompt, line, notesBlock, together } from './_lib/prompts.js';
@@ -33,13 +33,15 @@ const read = ({ mysteryName, contextStr, language, userPrompt, source, history, 
         isOfMass: place === 'Daily Readings' || place === 'Words of the Pope',
         history: historyOf(history),
         date: dayOf(date),
+        isOldApp: place === undefined,
     };
 };
 
 export default aiRoute(
-    { name: 'ai-chat', kind: 'ask', failure: 'ai_unavailable', fields: ['mysteryName', 'contextStr', 'language', 'userPrompt', 'source', 'history', 'date'] },
+    { name: 'ai-chat', kind: 'ask', failure: 'ai_unavailable', fields: ['mysteryName', 'contextStr', 'language', 'userPrompt', 'source', 'history', 'date'],
+        atOnce: ({ question, language }) => helpFor(question, language) },
     read,
-    async ({ language, question, topic, notes, isOfMass, history, date }, { request, models }) => {
+    async ({ language, question, topic, notes, isOfMass, history, date, isOldApp }, { request, models }) => {
         // What was asked about before may be meant again: "And what does the next verse say?"
         const earlier = history.filter(({ role }) => role === 'user').map(({ content }) => content);
         const [passages, today] = await Promise.all([
@@ -53,6 +55,7 @@ export default aiRoute(
         ], { language, maxTokens: MAX_TOKENS, models });
 
         const more = await openPassages(placesToCheck(text, passages.map(({ ref }) => ref)), language, request);
-        return { body: { response: withTrueQuotes(text, [...passages, ...more], [question, topic, notes, ...earlier]) }, source, tried };
+        const answer = withTrueQuotes(text, [...passages, ...more], [question, topic, notes, ...earlier]);
+        return { body: { response: isOldApp ? withHelp(question, language, answer) : answer }, source, tried };
     },
 );

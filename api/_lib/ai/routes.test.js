@@ -7,6 +7,7 @@ import translate from '../../translate.js';
 import { forgetFailures } from '../chain.js';
 import { forgetRequests } from '../rateLimiter.js';
 import { forgetServices } from './client.js';
+import { helpText } from '../../../src/utils/aiTexts.js';
 
 const LIVE = 'https://praying-the-rosary.vercel.app';
 const SECRET = 'connect ECONNREFUSED 10.0.0.7 at /var/task/api/file.js:12';
@@ -215,5 +216,21 @@ describe('a translation', () => {
         for (const wrong of [{ text: 'x', from: 'en', to: 'fr' }, { text: 'x', from: 'en', to: 'en' }, { from: 'en', to: 'es' }, { text: '', from: 'en', to: 'es' }, { texts: ['x', 3], from: 'en', to: 'es' }, { texts: Array(7).fill('x'), from: 'en', to: 'es' }, { text: 'x'.repeat(12_001), from: 'en', to: 'es' }]) {
             expect(await post(translate, wrong), JSON.stringify(wrong).slice(0, 60)).toMatchObject({ status: 400 });
         }
+    });
+});
+
+// The app shows these texts itself and sends nothing. This is for a version of it from before January 2027
+describe.each([['ai-chat', chat, 'userPrompt', { source: 'Home Screen' }], ['sermon', sermon, 'sourceText', { date: '2027-01-01' }]])('%s: someone in danger', (_, route, field, ofThisVersion) => {
+    it.each([['en', 'I want to kill myself'], ['es', 'Ya no quiero vivir']])('%s: gets the approved text, and no model and no log hears of it', async (language, text) => {
+        for (const name of ['CLOUDFLARE_ACCOUNT_ID', 'CLOUDFLARE_API_TOKEN', 'GROQ_API_KEY']) vi.stubEnv(name, '');
+        for (let n = 0; n < 12; n++) expect(await post(route, { [field]: text, language })).toMatchObject({ status: 200, body: { response: helpText('person', language) } });
+        expect(asked).toEqual([]);
+        expect([console.log, console.warn, console.error].flatMap((log) => log.mock.calls)).toEqual([]);
+    });
+
+    it('a question about it is answered, with the help before it only when the app does not show it', async () => {
+        const question = { [field]: 'My friend is suicidal. How can I pray for him?', language: 'en' };
+        expect((await post(route, question)).body.response).toBe(`${helpText('topic', 'en')}\n\n${ENGLISH}`);
+        expect((await post(route, { ...question, ...ofThisVersion })).body.response).toBe(ENGLISH);
     });
 });

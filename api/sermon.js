@@ -1,6 +1,6 @@
 import { placesToCheck, withTrueQuotes } from './_lib/ai/answer.js';
 import { askAI } from './_lib/ai/client.js';
-import { aboutTheDay, aiRoute, dayOf, oneOf, textOf } from './_lib/ai/route.js';
+import { aboutTheDay, aiRoute, dayOf, helpFor, oneOf, textOf, withHelp } from './_lib/ai/route.js';
 import { openPassages, passagesFor } from './_lib/ai/scripture.js';
 import { languageOf } from './_lib/http.js';
 import { bibleBlock, knownStyles, line, preacherPrompt, together } from './_lib/prompts.js';
@@ -20,7 +20,8 @@ const read = ({ sourceText, mode, tone, duration, language, date }) => ({
 });
 
 export default aiRoute(
-    { name: 'sermon', kind: 'ask', failure: 'ai_unavailable', fields: ['sourceText', 'mode', 'tone', 'duration', 'language', 'date'] },
+    { name: 'sermon', kind: 'ask', failure: 'ai_unavailable', fields: ['sourceText', 'mode', 'tone', 'duration', 'language', 'date'],
+        atOnce: ({ theme, language }) => helpFor(theme, language) },
     read,
     async ({ theme, mode, tone, duration, language, date }, { request, models }) => {
         const [, , citation] = READING.exec(theme) ?? [];
@@ -34,6 +35,8 @@ export default aiRoute(
         ], { language, maxTokens: TOKENS[duration], temperature: mode === 'abstract' ? 0.85 : 0.7, headStartMs: duration === 'long' ? 22_000 : 15_000, models });
 
         const more = await openPassages(placesToCheck(text, passages.map(({ ref }) => ref)), language, request);
-        return { body: { response: withTrueQuotes(text, [...passages, ...more], [theme]) }, source, tried };
+        const answer = withTrueQuotes(text, [...passages, ...more], [theme]);
+        // Only versions of the app from before January 2027 send no date
+        return { body: { response: date ? answer : withHelp(theme, language, answer) }, source, tried };
     },
 );

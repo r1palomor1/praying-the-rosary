@@ -15,6 +15,11 @@ it('a question that got no answer does not go along, and neither does the sorry'
     expect(lastTurns([user('Lost'), ai('Sorry', { isError: true })])).toEqual([]);
 });
 
+it('a question of someone in danger never goes along, and the text that was shown for it neither', () => {
+    const talk = [user('In danger'), ai('Help', { help: 'person' }), user('Who is Joseph?'), ai('Help', { help: 'topic' }), ai('The husband of Mary.')];
+    expect(lastTurns(talk).map(({ content }) => content)).toEqual(['Who is Joseph?', 'The husband of Mary.']);
+});
+
 it('a long answer is shortened, because only the thread is needed', () => {
     expect(lastTurns([user('a'), ai('x'.repeat(5000))])[1].content).toHaveLength(1200);
 });

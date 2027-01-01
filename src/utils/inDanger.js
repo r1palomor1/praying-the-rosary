@@ -1,5 +1,6 @@
 /**
- * Whether someone writes about harming themselves. Then a text that the owner approved is shown, and not one of the AI.
+ * Whether someone writes about harming themselves. Then the app shows a text that the owner approved (aiTexts.js), and not
+ * one of the AI.
  *
  * The app looks here before it sends anything, so it works without internet, and the words stay on the device. The server
  * looks too, for versions of the app before January 2027. JavaScript, because both read it.

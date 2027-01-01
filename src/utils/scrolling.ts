@@ -22,8 +22,13 @@ export function showInTheMiddle(element: Element | null | undefined): void {
     (isPage ? window : area).scrollBy({ top: by, behavior: still ? 'instant' : 'smooth' });
 }
 
-/** Shows the end of a list, such as the newest message. Only the list moves, never the window or the page around it. */
-export function scrollToEnd(list: Element | null | undefined): void {
-    if (!list || list.scrollHeight <= list.clientHeight) return;
-    list.scrollTo({ top: list.scrollHeight, behavior: wantsLessMotion() ? 'instant' : 'smooth' });
+/**
+ * Shows a message of a list from its first line on, and everything after it that has room. When all of it has room, that is
+ * the end of the list. Only the list moves, never the window or the page around it.
+ */
+export function scrollToStartOf(message: Element | null | undefined): void {
+    const list = message?.parentElement;
+    if (!message || !list || list.scrollHeight <= list.clientHeight) return;
+    const top = list.scrollTop + message.getBoundingClientRect().top - list.getBoundingClientRect().top - parseFloat(getComputedStyle(list).paddingTop);
+    list.scrollTo({ top, behavior: wantsLessMotion() ? 'instant' : 'smooth' });
 }

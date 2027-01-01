@@ -1288,7 +1288,7 @@ Fixes B-13. Needs O-2, O-3 and O-4.
 
 **Checked on the official pages on December 26, 2026:** Hugging Face gives free accounts no credits. Cloudflare still gives 10,000 neurons a day, and Groq 100 requests a day per model. Both offer models that are much newer than the Llama 3.1 8B used until now. Check again before building.
 
-**Built on January 1, 2027, all but what needs the accounts. Not uploaded yet, and not confirmed by the owner.** The owner put the accounts off on that day ("we can hold off on the account setup"). So no answer of a real model has been seen yet. Without keys, each route answers 503 `ai_not_configured`; the live app loses nothing, because its AI has always failed since Hugging Face stopped being free.
+**Built on January 1, 2027, all but what needs the accounts. In the test app since that day, not in the live app, and not confirmed by the owner yet.** The owner put the accounts off on that day ("we can hold off on the account setup"). So no answer of a real model has been seen yet. Without keys, each route answers 503 `ai_not_configured`; the live app loses nothing, because its AI has always failed since Hugging Face stopped being free.
 
 *Limits, read again on the official pages on January 1, 2027.* Cloudflare: 10,000 neurons a day, new at 00:00 UTC, then it stops with an error and never bills; 300 requests a minute; no training with the texts, and they are not kept. Groq: for each model 10 requests a minute, 100 a day, 8,000 tokens a minute, 200,000 a day; texts are not kept by default, and its page says nothing about training.
 
@@ -1302,13 +1302,17 @@ Fixes B-13. Needs O-2, O-3 and O-4.
 
 *Different from the tasks below, on purpose:* no OpenRouter (the owner's decision). No translator of the browser (T5.1.5), because it would put the verses of the Bible into free words. `InspirationAIScreen.tsx` keeps its old pieces of speech, because the saved place in an inspiration is counted in them; for Phase 5.2.
 
+*The words of the app itself, approved by the owner on January 1, 2027* (`src/utils/aiTexts.js`; change none without asking):
+
+- **Someone in danger.** `src/utils/inDanger.js` recognises it in both languages, in the talk and in the own text of an inspiration, before anything is sent. The app answers by itself, also without internet: call or text 988, and 911, and every number can be tapped. The question goes to nobody, is not saved, and does not go along with the next one. (What is typed into the own text of an inspiration stays there as a draft on the device, as before.) A question about the subject, or about someone else, is answered by the AI, with a short help above the answer. The server does the same for versions of the app from before this day.
+- "The companion is resting", "Let us pause for a few minutes" with the time, and "Shown in the original language". They are quiet, no longer red. After the last of the 60 questions of a day the first sentence of the pause is left out, and "tomorrow" stands before the time.
+- A long answer is shown from its first line on. Before, the talk jumped to its end.
+
 **What is left, in this order:**
 
-1. The owner approves the texts for a person in danger (988), for "the companion is resting", for "asked too often" and for a translation that failed. `src/utils/inDanger.js` recognises such a question in both languages and is tested, but **nothing uses it yet**. The AI must not go live with keys before this is built in: the app answers by itself and sends nothing.
-2. All checks on the finished build, then the upload to the test branch.
-3. When the owner is ready, one at a time: Cloudflare (O-2), Groq (O-3), the keys in Vercel for Preview and for Production (O-4), and a new deployment. The token of Cloudflare is shown only once: make it at the moment when it goes into Vercel.
-4. With the keys: see whether Cloudflare accepts `reasoning_effort` and `chat_template_kwargs` in this form of request (its pages do not say so clearly), then `scripts/ai/README.md` for the answers of the models side by side. The owner chooses. The field `model` is accepted only on a preview.
-5. The exit check, and the owner removes the old key at Hugging Face and in Vercel.
+1. When the owner is ready, one at a time: Cloudflare (O-2), Groq (O-3), the keys in Vercel for Preview and for Production (O-4), and a new deployment. The token of Cloudflare is shown only once: make it at the moment when it goes into Vercel.
+2. With the keys: see whether Cloudflare accepts `reasoning_effort` and `chat_template_kwargs` in this form of request (its pages do not say so clearly), then `scripts/ai/README.md` for the answers of the models side by side. The owner chooses. The field `model` is accepted only on a preview.
+3. The exit check, and the owner removes the old key at Hugging Face and in Vercel.
 
 #### T5.1.1 — Stop leaking details [Fix]
 
@@ -2139,10 +2143,10 @@ Tick a task only when its "Done when" is met. Tick a phase only when its exit ch
 
 ### Phase 5.1 — AI routes that repair themselves
 
-- [ ] **T5.1.1** Stop leaking details · Fix — *built January 1, 2027, not uploaded yet*
+- [ ] **T5.1.1** Stop leaking details · Fix — *built January 1, 2027, in the test app*
 - [ ] **T5.1.2** One AI client with several providers · Fix — *built January 1, 2027, tested with invented services; waits for the accounts*
-- [ ] **T5.1.3** Fair-use limits · Fix — *built on the server January 1, 2027; the text in the app waits for the owner's approval*
-- [ ] **T5.1.4** Safe input and better answers · Fix — *built January 1, 2027, except step 8 (988), whose text waits for the owner's approval*
+- [ ] **T5.1.3** Fair-use limits · Fix — *built January 1, 2027, in the test app*
+- [ ] **T5.1.4** Safe input and better answers · Fix — *built January 1, 2027, with the approved texts of step 8 (988), in the test app; the answers wait for the accounts*
 - [ ] **T5.1.5** Translation without the old models · Fix — *built January 1, 2027, without the translator of the browser; waits for the accounts*
 - [ ] **T5.1.6** Remove Hugging Face · Change — *gone from the code January 1, 2027; the owner still removes the old key*
 - [ ] **T5.1.7** A small quality check · Upgrade — *questions and script ready January 1, 2027; waits for the accounts*

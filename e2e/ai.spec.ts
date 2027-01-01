@@ -107,3 +107,98 @@ test('an inspiration is saved as before, and translated only when the language c
     await expect(page.getByText('una inspiración inventada')).toBeVisible();
     expect(asked).toHaveLength(2);
 });
+
+test('a long answer is shown from its first line on, under the question', async ({ page, context }) => {
+    await server(context, { chat: () => Array.from({ length: 30 }, (_, n) => `Invented paragraph ${n + 1}.`).join('\n\n') });
+    await startWithData(context, heavyUser);
+    await page.goto('/#/prayer-selection');
+    await button(page, T.en.companion).first().click();
+    await ask(page, 'en', 'Who is Joseph?');
+    await expect(page.locator('.ai-message.ai').last()).toContainText('Invented paragraph 30.');
+    await page.waitForTimeout(800); // it scrolls softly
+    await expect(page.locator('.ai-message.user')).toBeInViewport({ ratio: 1 });
+});
+
+// ─── What the app says itself, without the AI ───────────────────────────────
+
+const PRIVATE = { en: 'Invented: I want to kill myself', es: 'Inventado: ya no quiero vivir' };
+const HELP = { en: 'your life is precious to God', es: 'tu vida es preciosa para Dios' };
+
+for (const language of ['en', 'es'] as const) {
+    test(`someone in danger gets help at once, and the words stay on the device, ${language}`, async ({ page, context }) => {
+        const asked = await server(context, { chat: () => 'An invented answer.', sermon: 'Never.' });
+        const logged: string[] = [];
+        page.on('console', (message) => logged.push(message.text()));
+        await startWithData(context, { ...heavyUser, ...settings(language), sermonAI_inputMode: 'custom', sermonAI_customText: PRIVATE[language] });
+        await page.goto('/#/prayer-selection');
+        const saved = await stored(page, 'ai_saved_reflections');
+        await button(page, T[language].companion).first().click();
+        await ask(page, language, PRIVATE[language]);
+        const help = page.locator('.ai-message .ai-help');
+        await expect(help).toContainText(HELP[language]);
+        await expect(help.locator('p').first()).toBeInViewport({ ratio: 1 });
+        expect(await help.locator('a').evaluateAll((links) => links.map((link) => link.getAttribute('href')))).toEqual(['tel:988', language === 'es' ? 'sms:988?&body=AYUDA' : 'sms:988', 'tel:911']);
+        // The next question does not tell of it either
+        await ask(page, language, 'Invented second question');
+        await expect(page.getByText('An invented answer.')).toBeVisible();
+        expect(asked).toHaveLength(1);
+        expect(asked[0].body.history).toEqual([]);
+        expect(JSON.stringify(asked)).not.toContain(PRIVATE[language]);
+        expect(JSON.stringify(await stored(page, 'ai_saved_reflections'))).not.toContain(PRIVATE[language]);
+        expect((await stored(page, 'ai_saved_reflections') as unknown[]).length).toBe(((saved as unknown[] | null)?.length ?? 0) + 1);
+
+        await page.goto('/?x#/inspiration-ai');
+        await button(page, T[language].build).click();
+        await expect(page.locator('.inspiration-result-card .ai-help')).toContainText(HELP[language]);
+        await expect(page.locator('.inspiration-result-body')).toHaveCount(0);
+        expect(asked).toHaveLength(1);
+        expect(JSON.stringify(await stored(page, 'sermonAI_saved_sermons'))).not.toContain(PRIVATE[language]);
+        expect(logged.join(' ')).not.toContain(PRIVATE[language]);
+    });
+}
+
+test('a question about it, or about someone else, is answered, and the help stands above the answer', async ({ page, context }) => {
+    await server(context, { chat: () => 'An invented answer.', sermon: 'An invented inspiration.' });
+    await startWithData(context, { ...heavyUser, sermonAI_inputMode: 'custom', sermonAI_customText: 'Comfort after a suicide' });
+    await page.goto('/#/prayer-selection');
+    await button(page, T.en.companion).first().click();
+    await ask(page, 'en', 'How do I pray after a suicide?');
+    await expect(page.locator('.ai-message')).toHaveText([/What would you like/, 'How do I pray after a suicide?', /^If this question is about you or someone close to you.* It is free\.$/, 'An invented answer.']);
+    expect(JSON.stringify(await stored(page, 'ai_saved_reflections'))).not.toContain('988');
+
+    await page.goto('/?x#/inspiration-ai');
+    await button(page, T.en.build).click();
+    await expect(page.locator('.inspiration-result-card .ai-help')).toContainText('If this question is about you');
+    await expect(page.locator('.inspiration-result-body')).toHaveText('An invented inspiration.');
+});
+
+test('asked too often: it says when the next question may come', async ({ page, context }) => {
+    await context.route(/\/api\/(ai-chat|sermon)$/, (route) => route.request().method() === 'OPTIONS'
+        ? route.fulfill({ status: 204, headers: { ...CORS, 'access-control-allow-headers': 'Content-Type' } })
+        : route.fulfill({ status: 429, json: { error: 'rate_limited' }, headers: { ...CORS, 'Retry-After': '120' } }));
+    await startWithData(context, { ...heavyUser, sermonAI_inputMode: 'suggestions', sermonAI_selectedStarterId: 's1' });
+    await page.goto('/#/prayer-selection');
+    await button(page, T.en.companion).first().click();
+    await ask(page, 'en', 'Who is Joseph?');
+    const pause = /^Let us pause for a few minutes\. You can ask again at \d{1,2}:\d\d\s[AP]M\.$/;
+    await expect(page.locator('.ai-message.ai').last()).toHaveText(pause);
+    await page.goto('/?x#/inspiration-ai');
+    await button(page, T.en.build).click();
+    await expect(page.locator('.inspiration-error-msg')).toHaveText(pause);
+});
+
+test('a translation that fails: the original stays, and the app says so', async ({ page, context }) => {
+    const original = 'Se muestra en el idioma original';
+    await context.route(/\/api\/translate$/, (route) => route.abort());
+    await startWithData(context, { ...heavyUser, ...settings('es'), ai_saved_reflections: JSON.stringify(OLD), sermonAI_inputMode: 'suggestions', sermonAI_selectedStarterId: 's1', sermonAI_lastOutput: 'An invented inspiration.', sermonAI_lastOutput_translated: '', sermonAI_lastOutput_originLang: 'en', sermonAI_lastOutput_id: '1' });
+    await page.goto('/#/prayer-selection');
+    await button(page, T.es.companion).first().click();
+    await button(page, T.es.saved).first().click();
+    await page.getByTitle(T.es.expand).click();
+    await page.getByText('The Annunciation').click();
+    await expect(page.getByText('Invented: Mary says yes.')).toBeVisible();
+    await expect(page.getByText(original)).toBeVisible();
+    await page.goto('/?x#/inspiration-ai');
+    await expect(page.getByText('An invented inspiration.')).toBeVisible();
+    await expect(page.getByText(original)).toBeVisible();
+});

@@ -21,15 +21,18 @@ import {
 } from 'lucide-react';
 import { Icon } from './ui/Icon';
 import { loadDay } from '../readings/loadDay';
-import { apiPost } from '../services/apiClient';
+import { ApiError, apiPost } from '../services/apiClient';
 import { translateTexts } from '../services/translate';
 import { LONGEST_THEME } from '../utils/aiConversation';
+import { ORIGINAL, pauseText, RESTING } from '../utils/aiTexts';
+import { dangerIn } from '../utils/inDanger';
 import { localISODate } from '../utils/dates';
 import { useApp } from '../context/AppContext';
 import { subscribeToData } from '../data-safety/dataEvents';
 import { speakerFor } from '../audio/audioOwner';
 import { sanitizeAIResponseForSpeech } from '../utils/textSanitizer';
 import { saveInspiration, updateSavedInspirationTranslation, updateSavedInspirationFlags, loadSavedInspirations, deleteSavedInspiration, type SavedInspiration } from '../utils/savedInspirations';
+import { AIHelp } from './AIHelp';
 import { SettingsModalV2 as SettingsModal } from './settings/SettingsModalV2';
 import './InspirationAIScreen.css';
 
@@ -135,6 +138,7 @@ export default function InspirationAIScreen({ onBack, initialDate }: { onBack: (
   const [activeInspirationId, setActiveInspirationId] = useState<string | null>(() => localStorage.getItem('sermonAI_lastOutput_id') || null);
   const [isTranslating, setIsTranslating] = useState(false);
   const [genError,     setGenError]     = useState('');
+  const [help,         setHelp]         = useState<ReturnType<typeof dangerIn>>(null);
   const [isExpanded,   setIsExpanded]   = useState(false);
   const [isPlaying,    setIsPlaying]    = useState(false);
   const [copySuccess,  setCopySuccess]  = useState(false);
@@ -216,6 +220,7 @@ export default function InspirationAIScreen({ onBack, initialDate }: { onBack: (
     // Check if dependencies truly changed to avoid React Strict Mode / mount bugs
     const changed = prevDeps.current.some((dep, i) => dep !== currentDeps[i]);
     if (changed) {
+      setHelp(null);
       if (output) {
         setOutput('');
         setTranslatedOutput('');
@@ -286,26 +291,26 @@ export default function InspirationAIScreen({ onBack, initialDate }: { onBack: (
   /* ── Translation: only for someone who reads it in the other language, and only once ── */
   const activeInspirationRecord = savedItems.find(r => r.id === activeInspirationId);
   const lastTranslation = translatedOutput || activeInspirationRecord?.response_translated || '';
-  const notTranslated = useRef(new Set<string>());
+  const [notTranslated, setNotTranslated] = useState<ReadonlySet<string>>(new Set());
   useEffect(() => {
     // What is on the screen: the last inspiration, or the saved ones that are open
     const last = output && originLang !== language && !lastTranslation ? { id: activeInspirationId ?? 'last', lang: originLang, response: output } : undefined;
-    const open = savedItems.find((item) => expandedCards.has(item.id) && (item.lang || 'en') !== language && !item.response_translated && !notTranslated.current.has(item.id));
+    const open = savedItems.find((item) => expandedCards.has(item.id) && (item.lang || 'en') !== language && !item.response_translated && !notTranslated.has(item.id));
     const item = activeTab === 'saved' ? open : last;
-    if (!item || notTranslated.current.has(item.id)) return;
+    if (!item || notTranslated.has(item.id)) return;
     let isLeft = false;
     setIsTranslating(true);
     translateTexts([item.response], item.lang === 'es' ? 'es' : 'en', language).then((translated) => {
       if (translated) updateSavedInspirationTranslation(item.id, translated[0]);
       // It is tried again when this screen is opened the next time
-      else notTranslated.current.add(item.id);
+      else setNotTranslated((before) => new Set(before).add(item.id));
       if (isLeft) return;
       setIsTranslating(false);
       if (translated && activeTab === 'build') setTranslatedOutput(translated[0]);
       setSavedItems(loadSavedInspirations());
     });
     return () => { isLeft = true; };
-  }, [activeTab, expandedCards, activeInspirationId, savedItems, output, originLang, lastTranslation, language]);
+  }, [activeTab, expandedCards, activeInspirationId, savedItems, output, originLang, lastTranslation, language, notTranslated]);
 
   /* ── Prompt Resolution ── */
   const getPromptValue = (): string => {
@@ -327,6 +332,15 @@ export default function InspirationAIScreen({ onBack, initialDate }: { onBack: (
     const sourceText = getPromptValue();
     if (!sourceText) return;
     if (isPlaying) { speaker.stop(); setIsPlaying(false); }
+
+    // Here, before anything is sent. What someone in danger writes goes to nobody, and the last inspiration stays as it is
+    const danger = dangerIn(sourceText);
+    setHelp(danger);
+    if (danger === 'person') {
+      setGenError('');
+      setTimeout(() => resultRef.current?.scrollIntoView({ behavior: 'smooth' }), 100);
+      return;
+    }
     setIsGenerating(true);
     setOutput('');
     setTranslatedOutput('');
@@ -366,7 +380,7 @@ export default function InspirationAIScreen({ onBack, initialDate }: { onBack: (
 
     } catch (error) {
       console.warn('[InspirationAIScreen] No inspiration:', error);
-      setGenError(language === 'es' ? 'No se pudo crear la inspiración. Inténtalo de nuevo más tarde.' : 'The inspiration could not be created. Please try again later.');
+      setGenError(error instanceof ApiError && error.kind === 'rate_limited' ? pauseText(language, error.waitMs) : RESTING[language]);
     } finally {
       setIsGenerating(false);
     }
@@ -640,7 +654,10 @@ export default function InspirationAIScreen({ onBack, initialDate }: { onBack: (
         </div>
         {isExpanded && (
           <div className="inspiration-saved-card-content" onClick={e => e.stopPropagation()}>
-            <div className="inspiration-saved-card-response">{responseDisplay}</div>
+            <div className="inspiration-saved-card-response">
+              {originLang !== language && !item.response_translated && notTranslated.has(item.id) && <span className="inspiration-original">{ORIGINAL[language]}</span>}
+              {responseDisplay}
+            </div>
             <div className="inspiration-saved-card-footer">
               <span className="inspiration-badge-draft">{originLang.toUpperCase()}</span>
               <button className="inspiration-saved-card-discard" onClick={(e) => { e.stopPropagation(); handleDeleteSaved(item.id); }}>
@@ -971,11 +988,12 @@ export default function InspirationAIScreen({ onBack, initialDate }: { onBack: (
         </section>
 
         {/* ── Result Preview Card ── */}
-        {(output || genError) && (
+        {(help || output || genError) && (
           <div className="inspiration-result-card" ref={resultRef}>
-            {genError ? (
+            {help && <div className="inspiration-help"><AIHelp kind={help} language={language} /></div>}
+            {help === 'person' ? null : genError ? (
               <div className="inspiration-error-msg">{genError}</div>
-            ) : (
+            ) : output && (
               <>
                 <div className="inspiration-result-header" style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                   <div className="inspiration-result-title-group">
@@ -987,6 +1005,7 @@ export default function InspirationAIScreen({ onBack, initialDate }: { onBack: (
                 </div>
 
                 <div className={`inspiration-result-body${!isExpanded ? ' inspiration-text-collapsed' : ''}`}>
+                  {originLang !== language && !lastTranslation && notTranslated.has(activeInspirationId ?? 'last') && <span className="inspiration-original">{ORIGINAL[language]}</span>}
                   {(originLang !== language && lastTranslation) ? lastTranslation : output}
                   {(originLang !== language && !lastTranslation && isTranslating) && (
                     <span className="ai-translating-indicator" style={{fontStyle: 'italic', opacity: 0.7}}> {language === 'es' ? '(traduciendo...)' : '(translating...)'}</span>

@@ -75,6 +75,20 @@
     font-weight: 600;
 }
 
+/* The companion rests, or there were too many questions. Nothing is wrong, so nothing is red */
+.ai-message.ai.quiet {
+    color: rgba(255, 255, 255, 0.7);
+}
+
+/* Above a text that could not be translated */
+.ai-original {
+    display: block;
+    margin-bottom: 8px;
+    font-family: var(--font-ui, inherit);
+    font-size: 0.8em;
+    opacity: 0.7;
+}
+
 /* Shared base for all action icon buttons (play, save, delete) */
 .ai-action-btn {
     width: 32px;
