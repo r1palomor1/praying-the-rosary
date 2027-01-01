@@ -1,39 +1,13 @@
-import type { MysterySetType, DayOfWeek } from '../types';
+import type { MysterySetType } from '../types';
+import { localISODate } from './dates';
+import { mysteryOfDay } from './mysteryOfDay';
 import { mysterySets } from '../data/mysteries';
-
-// Map day of week to mystery set type
-const dayToMysteryMap: Record<DayOfWeek, MysterySetType> = {
-    monday: 'joyful',
-    tuesday: 'sorrowful',
-    wednesday: 'glorious',
-    thursday: 'luminous',
-    friday: 'sorrowful',
-    saturday: 'joyful',
-    sunday: 'glorious'
-};
-
-/**
- * Get the current day of the week as a DayOfWeek type
- */
-export function getCurrentDay(): DayOfWeek {
-    const days: DayOfWeek[] = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
-    const today = new Date().getDay();
-    return days[today];
-}
-
-/**
- * Get the mystery set type for a given day
- */
-export function getMysteryForDay(day: DayOfWeek): MysterySetType {
-    return dayToMysteryMap[day];
-}
 
 /**
  * Get the mystery set type for today
  */
 export function getTodaysMystery(): MysterySetType {
-    const today = getCurrentDay();
-    return getMysteryForDay(today);
+    return mysteryOfDay(localISODate());
 }
 
 /**
@@ -62,4 +36,3 @@ export function getFormattedDate(locale: string = 'en-US'): string {
         day: 'numeric'
     });
 }
-

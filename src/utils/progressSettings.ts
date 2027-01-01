@@ -3,7 +3,6 @@
  */
 
 import { writeText } from '../data-safety/safeStorage';
-import { diffDays, localISODate } from './dates';
 
 const ROSARY_START_DATE_KEY = 'rosary_start_date';
 const SACRED_START_DATE_KEY = 'sacred_start_date';
@@ -104,110 +103,4 @@ export function getProgressSettings(): ProgressSettings {
         sacredStartDate: getSacredStartDate(),
         bibleStartDate: getBibleStartDate()
     };
-}
-
-/**
- * Calculate days between two dates (inclusive of both start and end)
- * Example: Jan 3 to Jan 5 = 3 days (3, 4, 5)
- */
-export function daysBetween(start: Date, end: Date): number {
-    return diffDays(localISODate(start), localISODate(end)) + 1; // +1 to include both start and end dates
-}
-
-/**
- * Calculate YTD goal based on start date
- * Returns number of days from start date to end of year
- */
-export function calculateYTDGoal(year: number, startDateStr: string | null, daysInYear: number): number {
-    if (!startDateStr) {
-        return daysInYear; // Full year
-    }
-
-    // Parse date as local (avoid timezone issues)
-    const [y, m, d] = startDateStr.split('-').map(Number);
-    const startDate = new Date(y, m - 1, d); // month is 0-indexed
-    const startYear = startDate.getFullYear();
-
-    // If start date is before current year, use full year
-    if (startYear < year) {
-        return daysInYear;
-    }
-
-    // If start date is after current year, return 0
-    if (startYear > year) {
-        return 0;
-    }
-
-    // Calculate days from start date to Dec 31
-    const endOfYear = new Date(year, 11, 31);
-    const days = daysBetween(startDate, endOfYear);
-    return days;
-}
-
-/**
- * Calculate MTD goal based on start date
- * Returns number of days from start date to end of month
- */
-export function calculateMTDGoal(year: number, month: number, startDateStr: string | null, daysInMonth: number): number {
-    if (!startDateStr) {
-        return daysInMonth; // Full month
-    }
-
-    // Parse date as local (avoid timezone issues)
-    const [y, m, d] = startDateStr.split('-').map(Number);
-    const startDate = new Date(y, m - 1, d);
-    const monthStart = new Date(year, month, 1);
-    const monthEnd = new Date(year, month + 1, 0);
-
-    // If start date is before this month, use full month
-    if (startDate < monthStart) {
-        return daysInMonth;
-    }
-
-    // If start date is after this month, return 0
-    if (startDate > monthEnd) {
-        return 0;
-    }
-
-    // Calculate days from start date to end of month
-    return daysBetween(startDate, monthEnd);
-}
-
-/**
- * Calculate day of year from start date
- * Returns number of days from start date to today (or end of year if viewing past year)
- */
-export function calculateDayOfYearFromStart(year: number, month: number, startDateStr: string | null, currentDayOfYear: number): number {
-    if (!startDateStr) {
-        return currentDayOfYear; // Use regular day of year
-    }
-
-    // Parse date as local (avoid timezone issues)
-    const [y, m, d] = startDateStr.split('-').map(Number);
-    const startDate = new Date(y, m - 1, d);
-    const startYear = startDate.getFullYear();
-
-    // If start date is before current year, use regular day of year
-    if (startYear < year) {
-        return currentDayOfYear;
-    }
-
-    // If start date is after current year, return 0
-    if (startYear > year) {
-        return 0;
-    }
-
-    // Calculate days from start date to current point in year
-    const today = new Date();
-    const isCurrentYear = year === today.getFullYear();
-    const endDate = isCurrentYear
-        ? new Date(year, month, Math.min(today.getDate(), new Date(year, month + 1, 0).getDate()))
-        : new Date(year, month + 1, 0); // End of viewing month
-
-    // If we're before the start date, return 0
-    if (endDate < startDate) {
-        return 0;
-    }
-
-    return daysBetween(startDate, endDate);
 }

@@ -23,6 +23,9 @@
     --text: #CBD5E1;
     --text-quiet: #94A3B8;
 
+    /* Letters on --accent-bead */
+    --on-bead: #0F172A;
+
     --hairline: #334155;
     /* The edge of something that can be pressed or filled in */
     --outline: #74849C;
@@ -78,7 +81,7 @@
 /*
  * One accent per screen, chosen with data-accent on its root element. Without it, or with "gold": the app's gold.
  * --accent and --accent-fill are for fills and borders, --accent-text for letters and thin lines,
- * --on-accent for letters on --accent.
+ * --on-accent for letters on --accent. --accent-bead is a day on a calendar or a bead, with the letters --on-bead.
  */
 :root,
 [data-accent="gold"] {
@@ -88,6 +91,7 @@
     --accent-text: #D4AF37;
     --accent-glow: rgba(212, 175, 55, 0.4);
     --accent-tint: rgba(212, 175, 55, 0.12);
+    --accent-bead: #D4AF37;
     --on-accent: #1C1917;
 }
 
@@ -98,6 +102,7 @@
     --accent-text: #88A8D7;
     --accent-glow: rgba(59, 91, 140, 0.4);
     --accent-tint: rgba(59, 91, 140, 0.18);
+    --accent-bead: #6E93CC;
     --on-accent: #FFFFFF;
 }
 
@@ -108,6 +113,7 @@
     --accent-text: #BD98DD;
     --accent-glow: rgba(110, 74, 141, 0.4);
     --accent-tint: rgba(110, 74, 141, 0.18);
+    --accent-bead: #B48AD8;
     --on-accent: #FFFFFF;
 }
 
@@ -118,6 +124,7 @@
     --accent-text: #DD8D9D;
     --accent-glow: rgba(139, 42, 61, 0.4);
     --accent-tint: rgba(139, 42, 61, 0.18);
+    --accent-bead: #D9697E;
     --on-accent: #FFFFFF;
 }
 
@@ -128,6 +135,7 @@
     --accent-text: #D6B36D;
     --accent-glow: rgba(197, 160, 89, 0.4);
     --accent-tint: rgba(197, 160, 89, 0.12);
+    --accent-bead: #D6B36D;
     --on-accent: #161925;
 }
 
@@ -138,6 +146,7 @@
     --accent-text: #B897EC;
     --accent-glow: rgba(91, 33, 182, 0.4);
     --accent-tint: rgba(91, 33, 182, 0.18);
+    --accent-bead: #A583DF;
     --on-accent: #FFFFFF;
 }
 
@@ -149,6 +158,7 @@
     --accent-text: #CFA868;
     --accent-glow: rgba(168, 125, 62, 0.4);
     --accent-tint: rgba(168, 125, 62, 0.14);
+    --accent-bead: #CFA868;
     --on-accent: #15171A;
 }
 

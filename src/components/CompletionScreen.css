@@ -1,171 +1,205 @@
-.completion-container {
+/*
+ * The end of the Rosary. The picture of the closing prayers grows bright, the five mysteries light up in turn, and then the
+ * rest appears. The title and the buttons are there at once: nobody has to wait. Nothing changes its place.
+ */
+.rosary-complete {
+    --gold: #E9CF8F;
     min-height: 100vh;
     min-height: 100dvh;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    padding: var(--spacing-xl);
-    background: linear-gradient(135deg, var(--color-primary-dark) 0%, var(--color-primary) 50%, var(--color-primary-light) 100%);
-    color: white;
-    text-align: center;
-    position: relative;
-    overflow: hidden;
+    background: var(--surface-0);
 }
 
-/* Confetti background effect */
-.completion-container::before {
+.rosary-complete :is(h1, h2, p, ul, li, dl, dd, dt) {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+/* ===== The picture ===== */
+
+.rosary-complete-picture {
+    position: relative;
+    height: clamp(190px, 31vh, 300px);
+    overflow: hidden;
+    /* It fades into the page */
+    -webkit-mask-image: linear-gradient(#000 45%, transparent);
+    mask-image: linear-gradient(#000 45%, transparent);
+    animation: rosary-complete-dawn 2.4s var(--ease) both;
+}
+
+/* On a wide screen a blurred copy lies beside the picture */
+.rosary-complete-picture::before {
     content: '';
     position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    background-image: radial-gradient(circle, rgba(255, 255, 255, 0.15) 2px, transparent 2.5px);
-    background-size: 30px 30px;
-    animation: confetti-fall 20s linear infinite;
-    pointer-events: none;
+    inset: -30px;
+    background: var(--picture) 50% 25% / cover;
+    filter: blur(22px) brightness(0.75);
 }
 
-.completion-container .completion-content {
-    background: rgba(255, 255, 255, 0.1);
-    -webkit-backdrop-filter: blur(12px);
-    backdrop-filter: blur(12px);
-    padding: var(--spacing-2xl);
-    border-radius: var(--radius-2xl);
-    border: 1px solid rgba(255, 255, 255, 0.2);
-    max-width: 500px;
+.rosary-complete-picture::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: var(--picture) 50% 20% / 118% no-repeat;
+}
+
+@media (min-width: 600px) {
+    .rosary-complete-picture::after {
+        background: var(--picture) 50% 11% / 640px no-repeat;
+        -webkit-mask-image: linear-gradient(90deg, transparent calc(50% - 320px), #000 calc(50% - 220px), #000 calc(50% + 220px), transparent calc(50% + 320px));
+        mask-image: linear-gradient(90deg, transparent calc(50% - 320px), #000 calc(50% - 220px), #000 calc(50% + 220px), transparent calc(50% + 320px));
+    }
+}
+
+.rosary-complete-body {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-2);
+    max-width: 480px;
+    margin: -58px auto 0;
+    padding: 0 max(var(--space-5), var(--safe-right)) calc(var(--space-6) + var(--safe-bottom)) max(var(--space-5), var(--safe-left));
+    text-align: center;
+}
+
+/* ===== The five mysteries ===== */
+
+.rosary-complete-mysteries {
+    display: flex;
+    justify-content: center;
+    gap: 9px;
+}
+
+.rosary-complete-mysteries li {
+    width: 57px;
+    height: 57px;
+    overflow: hidden;
+    border: 2px solid var(--gold);
+    border-radius: 50%;
+    box-shadow: 0 0 16px rgba(233, 207, 143, 0.55);
+    animation: rosary-complete-light 900ms var(--ease) calc(700ms + var(--turn) * 380ms) backwards;
+}
+
+.rosary-complete-mysteries img {
+    display: block;
     width: 100%;
-    box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.2), 0 10px 10px -5px rgba(0, 0, 0, 0.1);
-    animation: completion-appear var(--transition-slow);
-    z-index: 1;
+    height: 100%;
+    object-fit: cover;
+    transform: scale(2.3);
+    transform-origin: var(--face);
 }
 
-.completion-container .completion-icon {
-    font-size: 5rem;
-    margin-bottom: var(--spacing-lg);
-    display: inline-block;
-    animation: completion-bounce 2s infinite;
-    filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.2));
+/* ===== The words ===== */
+
+.rosary-complete .completion-title {
+    margin-top: var(--space-2);
+    font-size: 1.5625rem;
+    color: var(--text-strong);
 }
 
-.completion-container .completion-title {
-    font-size: var(--font-size-4xl);
-    margin-bottom: var(--spacing-md);
-    color: white;
-    text-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+.rosary-complete-set {
+    font-size: 1.1875rem;
+    line-height: 1.4;
+    color: var(--accent-text);
 }
 
-.completion-container .completion-subtitle {
-    font-size: var(--font-size-xl);
-    margin-bottom: var(--spacing-2xl);
-    color: rgba(255, 255, 255, 0.9);
+.rosary-complete-blessing {
+    font-size: 1.1875rem;
+    font-style: italic;
+    line-height: 1.4;
+    color: var(--text-strong);
+    animation: rosary-complete-appear 900ms var(--ease) 2.5s backwards;
+}
+
+.rosary-complete-numbers {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    border-block: 1px solid var(--hairline);
+    animation: rosary-complete-appear 900ms var(--ease) 2.9s backwards;
+}
+
+.rosary-complete .rosary-complete-numbers {
+    margin: var(--space-2) 0;
+    padding: var(--space-3) 0;
+}
+
+.rosary-complete-numbers div + div {
+    border-left: 1px solid var(--hairline);
+}
+
+.rosary-complete-numbers dd {
+    font-family: var(--font-heading);
+    font-size: 2.125rem;
+    font-weight: 700;
+    line-height: 1.15;
+    color: var(--gold);
+}
+
+.rosary-complete-numbers dt {
+    font-size: 0.9375rem;
+    line-height: 1.35;
+    color: var(--text);
+}
+
+.rosary-complete-numbers dt span {
+    display: block;
+}
+
+.rosary-complete-intentions {
+    margin-bottom: var(--space-2);
+    animation: rosary-complete-appear 900ms var(--ease) 3.3s backwards;
+}
+
+.rosary-complete-intentions h2 {
+    font-family: var(--font-ui);
+    font-size: 0.875rem;
     line-height: 1.6;
+    color: var(--text-quiet);
 }
 
-.completion-container .btn {
-    background: white;
-    color: var(--color-primary);
-    font-size: var(--font-size-lg);
-    padding: var(--spacing-lg) var(--spacing-2xl);
-    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
-    transition: all var(--transition-base);
+.rosary-complete-intentions li {
+    font-size: 1.125rem;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+    color: var(--text-strong);
 }
 
-.completion-container .btn:hover {
-    transform: translateY(-2px) scale(1.05);
-    box-shadow: 0 10px 15px rgba(0, 0, 0, 0.2);
-    background: white;
+.rosary-complete-intentions svg {
+    vertical-align: -3px;
+    color: #FBBF24;
 }
 
-@keyframes confetti-fall {
-    0% {
-        background-position: 0 0;
-    }
-
-    100% {
-        background-position: 0 600px;
-    }
+.rosary-complete-intentions p {
+    font-size: 1rem;
+    line-height: 1.4;
+    color: var(--text);
 }
 
-@keyframes completion-appear {
+.rosary-complete-buttons {
+    display: grid;
+    gap: var(--space-2);
+}
+
+/* ===== The reveal ===== */
+
+@keyframes rosary-complete-dawn {
+    from { filter: brightness(0.3) saturate(0.6); }
+}
+
+@keyframes rosary-complete-light {
     from {
-        opacity: 0;
-        transform: scale(0.9);
-    }
-
-    to {
-        opacity: 1;
-        transform: scale(1);
+        border-color: var(--hairline);
+        box-shadow: none;
+        filter: brightness(0.35) saturate(0.3);
     }
 }
 
-@keyframes completion-bounce {
-
-    0%,
-    20%,
-    50%,
-    80%,
-    100% {
-        transform: translateY(0);
-    }
-
-    40% {
-        transform: translateY(-20px);
-    }
+@keyframes rosary-complete-appear {
+    from { opacity: 0; }
 }
 
-/* Mobile Responsive Styles */
-@media (max-width: 768px) {
-    .completion-container {
-        padding: var(--spacing-md);
-    }
-
-    .completion-container .completion-content {
-        padding: var(--spacing-xl);
-        max-width: 100%;
-        margin: 0 auto;
-    }
-
-    .completion-container .completion-icon {
-        font-size: 3.5rem;
-        margin-bottom: var(--spacing-md);
-    }
-
-    .completion-container .completion-title {
-        font-size: var(--font-size-2xl);
-        word-wrap: break-word;
-        overflow-wrap: break-word;
-        hyphens: auto;
-    }
-
-    .completion-container .completion-subtitle {
-        font-size: var(--font-size-base);
-        margin-bottom: var(--spacing-lg);
-    }
-
-    .completion-container .completion-actions {
-        display: flex;
-        flex-direction: column;
-        gap: var(--spacing-sm);
-        width: 100%;
-    }
-
-    .completion-container .btn {
-        width: 100%;
-        justify-content: center;
-        font-size: var(--font-size-base);
-        padding: var(--spacing-md) var(--spacing-lg);
-    }
-}
-
-/* Tablet Responsive Styles */
-@media (min-width: 769px) and (max-width: 1024px) {
-    .completion-container .completion-content {
-        padding: var(--spacing-2xl);
-    }
-
-    .completion-container .completion-title {
-        font-size: var(--font-size-3xl);
+@media (prefers-reduced-motion: reduce) {
+    .rosary-complete :is(div, li, p, dl, section) {
+        animation: none;
     }
 }

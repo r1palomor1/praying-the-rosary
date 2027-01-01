@@ -125,24 +125,3 @@ export function hasSacredCompletionOnDate(date: string): boolean {
     const history = getSacredPrayerHistory();
     return history.some(completion => completion.date === date);
 }
-
-/**
- * Helper to get the mystery type color associated with a specific date
- * (Used to match Rosary day coloring)
- */
-export function getMysteryTypeForDate(dateStr: string): 'joyful' | 'sorrowful' | 'glorious' | 'luminous' {
-    const dateObj = new Date(dateStr + 'T12:00:00');
-    const dayOfWeek = dateObj.getDay(); // 0 = Sunday
-
-    const dayToMystery = {
-        0: 'glorious',   // Sunday
-        1: 'joyful',     // Monday
-        2: 'sorrowful',  // Tuesday
-        3: 'glorious',   // Wednesday
-        4: 'luminous',   // Thursday
-        5: 'sorrowful',  // Friday
-        6: 'joyful'      // Saturday
-    } as const;
-
-    return dayToMystery[dayOfWeek as keyof typeof dayToMystery];
-}

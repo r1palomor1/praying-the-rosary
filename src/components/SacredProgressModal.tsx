@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import { hasSacredCompletionOnDate, getMysteryTypeForDate } from '../utils/sacredHistory';
 import { localISODate } from '../utils/dates';
-import { getAvailableYears, getEnhancedYTDStats, isYearEndArchiveView } from '../utils/yearlyHistory';
+import { mysteryOfDay } from '../utils/mysteryOfDay';
+import { lastDayOf, monthNumbers, readRecord, runUntil, yearNumbers } from '../utils/prayerRecord';
 import { EnhancedStatsCards } from './EnhancedStatsCards';
 import { Dialog } from './ui/Dialog';
 import './shared/Calendar.css';
@@ -21,22 +21,20 @@ export function SacredProgressModal({ onClose }: SacredProgressModalProps) {
     const currentYear = currentDate.getFullYear();
     const currentMonth = currentDate.getMonth();
 
-    // Get enhanced YTD stats with MTD breakdown
-    const stats = getEnhancedYTDStats(currentYear, currentMonth, 'sacred');
-    const availableYears = getAvailableYears('sacred');
-    const isArchiveView = isYearEndArchiveView(currentYear, currentMonth);
+    const today = localISODate();
+    const monthKey = localISODate(new Date(currentYear, currentMonth, 1)).slice(0, 7);
+    const lastDay = lastDayOf(monthKey);
+    const until = today < lastDay ? today : lastDay;
+    const record = readRecord('sacred');
+    const firstYear = Number((record.dates[0] ?? today).slice(0, 4));
+    const thisYear = Number(today.slice(0, 4));
+    const availableYears = Array.from({ length: thisYear - firstYear + 1 }, (_, index) => thisYear - index);
+    // December of a year that is over
+    const isArchiveView = currentYear < thisYear && currentMonth === 11;
 
     const translations = {
         en: {
             title: 'Your Prayer Journey',
-            streak: 'Day Streak',
-            total: 'Total Completed',
-            totalYTD: 'Total Completed YTD',
-            bestStreak: 'Best streak',
-            thisMonth: 'This month MTD',
-            yearEndMonth: 'Year-End Total',
-            days: 'days',
-            times: 'times',
             close: 'Close',
             previousMonth: 'Previous month',
             nextMonth: 'Next month',
@@ -45,14 +43,6 @@ export function SacredProgressModal({ onClose }: SacredProgressModalProps) {
         },
         es: {
             title: 'Tu Camino de Oración',
-            streak: 'Días Seguidos',
-            total: 'Total Completado',
-            totalYTD: 'Total Completado ATF',
-            bestStreak: 'Mejor racha',
-            thisMonth: 'Este mes MTD',
-            yearEndMonth: 'Total de Fin de Año',
-            days: 'días',
-            times: 'veces',
             close: 'Cerrar',
             previousMonth: 'Mes anterior',
             nextMonth: 'Mes siguiente',
@@ -87,8 +77,7 @@ export function SacredProgressModal({ onClose }: SacredProgressModalProps) {
         for (let day = 1; day <= daysInMonth; day++) {
             const date = new Date(currentYear, currentMonth, day);
             const dateStr = localISODate(date);
-            const isCompleted = hasSacredCompletionOnDate(dateStr);
-            const mysteryType = isCompleted ? getMysteryTypeForDate(dateStr) : null;
+            const isCompleted = record.days.has(dateStr);
 
             const today = new Date();
             const isToday = date.getDate() === today.getDate() &&
@@ -105,7 +94,7 @@ export function SacredProgressModal({ onClose }: SacredProgressModalProps) {
                 >
                     <span
                         className={`${isCompleted ? 'sacred-day-badge' : 'day-number-v2'} ${showTodayHighlight ? 'today-number' : ''}`}
-                        data-mystery-type={isCompleted && mysteryType ? mysteryType : undefined}
+                        data-accent={isCompleted ? mysteryOfDay(dateStr) : undefined}
                     >
                         {day}
                     </span>
@@ -136,23 +125,13 @@ export function SacredProgressModal({ onClose }: SacredProgressModalProps) {
 
             {/* Enhanced Stats Cards */}
             <EnhancedStatsCards
-                ytdTotal={stats.totalCompletions}
-                ytdCurrentStreak={stats.currentStreak}
-                ytdBestStreak={stats.bestStreak}
-                ytdProgress={stats.yearProgress}
-                ytdGoal={stats.daysInYear}
-                ytdLastYear={stats.ytdLastYear}
-                mtdTotal={stats.mtdTotal}
-                mtdCurrentStreak={stats.mtdCurrentStreak}
-                mtdBestStreak={stats.mtdBestStreak}
-                mtdProgress={stats.monthProgress}
-                mtdGoal={stats.daysInMonth}
-                mtdLastYear={stats.mtdLastYear}
-                yearOverYearPercent={stats.yearOverYearPercent}
+                yearNumbers={yearNumbers(record, currentYear, until)}
+                monthNumbers={monthNumbers(record, monthKey, until)}
+                streak={runUntil(record, until)}
                 year={currentYear}
                 monthName={monthNames[language][currentMonth]}
+                lastDayOfMonth={Number(lastDay.slice(8))}
                 language={language}
-                prayerType="prayers"
             />
 
             {/* Calendar */}

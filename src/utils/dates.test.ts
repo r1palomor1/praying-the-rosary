@@ -2,9 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getTodaysDevotion } from '../data/devotions';
 import { addDays, daysInYear, diffDays, localISODate, parseLocalDate, utcISODate } from './dates';
 import { calculateCurrentStreak, calculateLongestStreak, savePrayerCompletion } from './prayerHistory';
-import { calculateDayOfYearFromStart, daysBetween } from './progressSettings';
+import { longestRun, readRecord, runUntil } from './prayerRecord';
 import { calculateSacredCurrentStreak, calculateSacredLongestStreak } from './sacredHistory';
-import { calculateMTDBestStreak, calculateStreakUpToDate, getDayOfYear, getDaysInYear } from './yearlyHistory';
 
 /** The days after which the clocks change in the three test zones, plus year and leap-day edges. */
 const EDGE_DAYS = [
@@ -70,7 +69,6 @@ describe('dates', () => {
 
     it('knows leap years', () => {
         expect([2024, 2026, 2028, 2100, 2000].map(daysInYear)).toEqual([366, 365, 366, 365, 366]);
-        expect(getDaysInYear(2028)).toBe(366);
     });
 });
 
@@ -90,8 +88,7 @@ describe('streaks and day counts when the clocks change', () => {
             expect(calculateLongestStreak(), when).toBe(3);
             expect(calculateSacredCurrentStreak(), when).toBe(3);
             expect(calculateSacredLongestStreak(), when).toBe(3);
-            const daysThisYear = [1, 2, 3].filter((n) => addDays(day, -n).slice(0, 4) === day.slice(0, 4)).length;
-            expect(calculateStreakUpToDate(now, 'rosary'), when).toBe(daysThisYear);
+            expect(runUntil(readRecord('rosary'), localISODate(now)), when).toBe(3);
         }
     });
 
@@ -99,16 +96,8 @@ describe('streaks and day counts when the clocks change', () => {
         for (const [year, month, length] of [[2026, 2, 31], [2026, 9, 31], [2026, 10, 30], [2028, 1, 29]]) {
             const first = localISODate(new Date(year, month, 1));
             pray(Array.from({ length }, (_, n) => addDays(first, n)));
-            expect(calculateMTDBestStreak(year, month, 'rosary')).toBe(length);
+            expect(longestRun(readRecord('rosary'), first, addDays(first, length - 1))).toBe(length);
         }
-    });
-
-    it('counts summer days from a start in winter', () => {
-        expect(daysBetween(new Date(2026, 0, 1), new Date(2026, 6, 1))).toBe(182);
-        expect(getDayOfYear(new Date(2026, 6, 1))).toBe(182);
-        expect(getDayOfYear(at('2026-12-31', 23, 59))).toBe(365);
-        vi.setSystemTime(at('2026-07-01', 9, 0));
-        expect(calculateDayOfYearFromStart(2026, 6, '2026-01-01', 0)).toBe(182);
     });
 
     it('the daily devotion changes at midnight, not at 1 AM in summer', () => {

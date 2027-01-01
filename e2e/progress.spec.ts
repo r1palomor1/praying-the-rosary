@@ -78,7 +78,8 @@ test.describe("last night's Rosary", () => {
         await expect(page.locator('.mystery-card-title')).toHaveText('The Luminous Mysteries');
         await card(page).getByRole('button', { name: 'Continue' }).click();
         for (let step = 42; step <= 91; step++) await nextButton(page).click();
-        await expect(page.locator('.completion-title')).toHaveText('Rosary Completed: The Glorious Mysteries');
+        await expect(page.locator('.completion-title')).toHaveText('Rosary Completed');
+        await expect(page.locator('.rosary-complete-set')).toHaveText('The Glorious Mysteries');
         await expect.poll(() => stored(page, HISTORY)).toEqual([{ date: TOMORROW, mysteryType: 'glorious' }]);
 
         await page.getByRole('button', { name: 'Return Home' }).click();
@@ -270,7 +271,8 @@ test.describe('nothing is recorded that was not prayed', () => {
         await startWithData(context, { ...progress('glorious', 90, now), ...progress('joyful', 20, now) });
         await startPraying(page);
         await nextButton(page).click();
-        await expect(page.locator('.completion-title')).toHaveText('Rosary Completed: The Glorious Mysteries');
+        await expect(page.locator('.completion-title')).toHaveText('Rosary Completed');
+        await expect(page.locator('.rosary-complete-set')).toHaveText('The Glorious Mysteries');
         expect(await stored(page, 'rosary_prayer_progress_joyful')).toMatchObject({ currentStepIndex: 20 });
     });
 });

@@ -3,7 +3,7 @@ import { subscribeToData } from '../data-safety/dataEvents';
 import { BackupManager as OldBackupManager } from '../test/legacy/backupManager-34c862c';
 import { BackupManager } from '../utils/backupManager';
 import { calculateCurrentStreak } from '../utils/prayerHistory';
-import { getEnhancedYTDStats } from '../utils/yearlyHistory';
+import { readRecord, yearNumbers } from '../utils/prayerRecord';
 import { importBackup } from './importBackup';
 import { addRosary, removeRosary, rosariesOn } from './calendarEdits';
 import { recordRosaryCompletion } from './completions';
@@ -33,7 +33,7 @@ describe('adding a forgotten Rosary', () => {
         expect(history().map((entry: { date: string }) => entry.date)).toEqual(['2026-12-20', '2026-12-21', '2026-12-22', TODAY]);
         expect(history()[1]).toEqual({ date: '2026-12-21', mysteryType: 'joyful', source: 'manual' });
         expect(calculateCurrentStreak()).toBe(4);
-        expect(getEnhancedYTDStats(2026, 11, 'rosary').totalCompletions).toBe(4);
+        expect(yearNumbers(readRecord('rosary'), 2026, TODAY).total).toBe(4);
         expect(localStorage.getItem('rosary_last_completed'), 'a past day does not move it back').toBe(TODAY);
     });
 

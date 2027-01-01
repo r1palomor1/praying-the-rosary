@@ -48,7 +48,8 @@ test(`R3: Next goes through all ${STEPS} steps to the completion screen`, async 
         await expect.poll(async () => (await stepOnScreen(page)).text.trim(), { message: `text of step ${step}`, intervals: [10, 20, 50] }).not.toBe('');
         await nextButton(page).click();
     }
-    await expect(page.locator('.completion-title')).toHaveText('Rosary Completed: The Glorious Mysteries');
+    await expect(page.locator('.completion-title')).toHaveText('Rosary Completed');
+    await expect(page.locator('.rosary-complete-set')).toHaveText('The Glorious Mysteries');
     expect(await stored(page, PROGRESS)).toMatchObject({ currentStepIndex: STEPS - 1 });
 });
 
@@ -172,8 +173,9 @@ for (const version of ['2.0', '1.0'] as const) {
         const statsOnProgress = async (on: Page) => {
             await openRosaryHome(on);
             await on.getByRole('button', { name: 'Progress', exact: true }).click();
-            await expect(on.locator('.stat-value').first()).toBeVisible();
-            return on.locator('.enhanced-stats-container-v2').innerText();
+            await expect(on.locator('.faithful-days')).toBeVisible();
+            // The file of before has no history of the Daily Readings
+            return (await on.locator(version === '2.0' ? '.progress-card' : '.faithful-days, .year-card').allInnerTexts()).join('\n');
         };
         /** The exact stored text: also the order of every list must be the same. */
         const prayerDataIn = (all: Record<string, string>) =>

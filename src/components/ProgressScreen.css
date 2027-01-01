@@ -1,49 +1,482 @@
-/* The Progress page. Its calendar is in shared/Calendar.css. */
-.progress-container-v2 {
-    display: flex;
-    flex-direction: column;
+/* The Progress page. A day that was prayed has the colour of its mysteries: --accent-bead in tokens.css. */
+.progress-page {
     width: 100%;
     max-width: 600px;
     min-height: 100vh;
     min-height: 100dvh;
     margin: 0 auto;
-    padding-bottom: calc(100px + var(--mini-player-height));
-    background: var(--color-bg-primary);
+    padding: var(--space-6) var(--space-4) calc(120px + var(--mini-player-height));
+    background: var(--surface-0);
 }
 
-.progress-container-v2 .progress-header-v2 {
-    padding: var(--spacing-xl) 1.5rem var(--spacing-sm);
-    background: var(--color-bg-primary);
-}
-
-.progress-container-v2 .progress-title-v2 {
+.progress-page :is(h1, h2, p) {
     margin: 0;
-    font-family: var(--font-heading);
-    font-size: calc(var(--font-size-3xl) - 3px);
-    font-weight: 700;
-    letter-spacing: var(--letter-spacing-tight);
+}
+
+.progress-page .progress-header {
+    margin-bottom: var(--space-4);
     text-align: center;
+}
+
+.progress-page .progress-header h1 {
+    font-size: 1.5625rem;
+    letter-spacing: var(--letter-spacing-tight);
     color: #E8D4E5;
 }
 
-.progress-container-v2 .progress-date {
-    margin: 0.5rem 0 0 0;
+.progress-page .progress-header p {
+    margin-top: var(--space-1);
     font-size: 1rem;
-    font-weight: 500;
-    letter-spacing: 0.02em;
-    text-align: center;
-    color: rgba(232, 212, 229, 0.6);
+    line-height: 1.5;
+    color: var(--text);
 }
 
-.progress-container-v2 .progress-main-v2 {
+.progress-page .progress-cards {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-4);
+}
+
+.progress-page .progress-card {
+    padding: var(--space-5) var(--space-4);
+    border: 1px solid var(--hairline);
+    border-radius: var(--corner-large);
+    background: var(--surface-1);
+}
+
+.progress-page .progress-card h2 {
+    font-size: 1.0625rem;
+    color: var(--text-strong);
+}
+
+.progress-page .progress-card-header {
     display: flex;
-    flex: 1;
-    flex-direction: column;
-    gap: var(--spacing-md);
-    padding: 0 1.5rem var(--spacing-lg);
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: var(--space-2);
 }
 
-.progress-container-v2 .bottom-section {
+.progress-page .progress-card-header h2 {
+    text-align: center;
+}
+
+.progress-page .progress-card-header button:disabled {
+    opacity: 0.3;
+    cursor: default;
+}
+
+/* Only for a screen reader */
+.progress-page .progress-spoken {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+/* ===== Faithful days ===== */
+
+.progress-page .faithful-days {
+    background: radial-gradient(120% 90% at 50% 0, #2B2740, var(--surface-1));
+    text-align: center;
+}
+
+.progress-page .faithful-days-count {
+    margin-bottom: var(--space-3);
+    font-size: 1.125rem;
+    line-height: 1.5;
+    color: var(--text);
+}
+
+.progress-page .faithful-days-count strong {
+    display: block;
+    font-family: var(--font-heading);
+    font-size: 3.5rem;
+    line-height: 1.15;
+    color: #E9CF8F;
+}
+
+.progress-page .faithful-days-decade {
+    display: flex;
+    justify-content: center;
+    gap: 9px;
+    margin-top: 10px;
+}
+
+.progress-page .day-bead {
+    width: 19px;
+    height: 19px;
+    border: 2px solid #64748B;
+    border-radius: 50%;
+}
+
+.progress-page .day-bead.is-prayed {
+    border: none;
+    background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.55), transparent 45%), var(--accent-bead);
+    box-shadow: 0 0 9px var(--accent-glow);
+}
+
+/* Before the first Rosary of all */
+.progress-page .day-bead.is-before {
+    border: none;
+    background: var(--hairline);
+}
+
+.progress-page .day-bead.is-today {
+    outline: 2px solid var(--text-strong);
+    outline-offset: 2px;
+}
+
+.progress-page .faithful-days-words {
+    display: grid;
+    gap: var(--space-1);
+    margin-top: var(--space-4);
+    font-size: 1.0625rem;
+    line-height: 1.4;
+    color: var(--text);
+}
+
+.progress-page .faithful-days-words strong {
+    color: var(--text-strong);
+}
+
+/* ===== The last 7 days ===== */
+
+.progress-page .last-seven table {
+    width: 100%;
+    margin-top: var(--space-2);
+    border-collapse: collapse;
+}
+
+.progress-page .last-seven :is(th, td) {
+    position: relative;
+    padding: 5px 0;
+    font-family: var(--font-ui);
+    line-height: 1.4;
+}
+
+.progress-page .last-seven thead th {
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--text-quiet);
+}
+
+.progress-page .last-seven thead th.is-today {
+    color: var(--text-strong);
+}
+
+.progress-page .last-seven tbody th {
+    padding-right: var(--space-2);
+    font-size: 0.9375rem;
+    font-weight: 600;
+    text-align: left;
+    color: var(--text-strong);
+}
+
+.progress-page .seven-mark {
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    margin: 0 auto;
+    border: 2px solid #64748B;
+    border-radius: 50%;
+}
+
+.progress-page .seven-mark.is-today {
+    border: 2px dashed var(--text);
+}
+
+.progress-page .seven-mark.is-done {
+    border: none;
+    background: var(--accent-bead);
+    color: var(--on-bead);
+}
+
+/* The Daily Readings have no colour of their own: theirs is that of the day */
+.progress-page .is-readings .seven-mark.is-done {
+    background: #7FB7A3;
+}
+
+.progress-page .last-seven-waiting {
+    display: grid;
+    gap: var(--space-3);
+    margin-top: var(--space-4);
+    padding-top: var(--space-4);
+    border-top: 1px solid var(--hairline);
+}
+
+.progress-page .last-seven-waiting p {
+    font-size: 1.0625rem;
+    line-height: 1.4;
+    color: var(--text);
+}
+
+.progress-page .last-seven-waiting button {
+    border-color: var(--accent);
+    color: var(--accent-text);
+}
+
+/* ===== The month ===== */
+
+.progress-page .month-card {
+    scroll-margin-top: var(--space-4);
+}
+
+.progress-page .month-days {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    row-gap: 2px;
+}
+
+.progress-page .month-weekday {
+    font-family: var(--font-ui);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    line-height: 1.8;
+    text-align: center;
+    color: var(--text-quiet);
+}
+
+.progress-page .month-day {
+    position: relative;
+    display: grid;
+    place-items: center;
+    min-height: var(--tap);
+    padding: 0;
+    border: none;
+    background: none;
+    cursor: pointer;
+}
+
+.progress-page .month-day-number {
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    border: 1.5px solid #64748B;
+    border-radius: 50%;
+    font-family: var(--font-body);
+    font-size: 1rem;
+    line-height: 1;
+    color: var(--text);
+}
+
+.progress-page .month-day.is-prayed .month-day-number {
+    border: none;
+    background: var(--accent-bead);
+    font-weight: 600;
+    color: var(--on-bead);
+}
+
+.progress-page .month-day.is-today .month-day-number {
+    outline: 2px solid var(--text-strong);
+    outline-offset: 2px;
+}
+
+.progress-page .month-day:disabled {
+    cursor: default;
+}
+
+.progress-page .month-day:disabled .month-day-number {
+    border: none;
+    color: #64748B;
+}
+
+.progress-page :is(.month-day, .year-month):focus-visible {
+    outline: 2px solid var(--text-strong);
+    outline-offset: -1px;
+    border-radius: var(--corner-small);
+}
+
+/* A small book on the days whose Daily Readings were read */
+.progress-page .month-book {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: var(--surface-0);
+    color: var(--text-strong);
+}
+
+.progress-page .month-book svg {
+    width: 12px;
+    height: 12px;
+    stroke-width: 2.5;
+}
+
+.progress-page .month-day .month-book {
+    position: absolute;
+    right: calc(50% - 22px);
+    bottom: calc(50% - 21px);
+}
+
+.progress-page .month-legend {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-2) var(--space-3);
+    margin: var(--space-4) 0 0;
+    padding: 0;
+    font-size: 1rem;
+    line-height: 1.4;
+    list-style: none;
+    color: var(--text);
+}
+
+.progress-page .month-legend li {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.progress-page .month-legend .is-wide {
+    grid-column: 1 / -1;
+}
+
+.progress-page .month-legend strong {
+    color: var(--text-strong);
+}
+
+.progress-page .month-legend-dot {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    margin: 0 1px;
+    border-radius: 50%;
+    background: var(--accent-bead);
+}
+
+/* ===== The year ===== */
+
+.progress-page .year-months {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-2);
+}
+
+@media (min-width: 600px) {
+    .progress-page .year-months {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+}
+
+.progress-page .year-month {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+    padding: var(--space-2);
+    border: 1px solid transparent;
+    border-radius: var(--corner-medium);
+    background: none;
+    text-align: left;
+    cursor: pointer;
+}
+
+.progress-page .year-month:disabled {
+    cursor: default;
+}
+
+.progress-page .year-month[aria-current] {
+    border-color: var(--text-quiet);
+    background: rgba(255, 255, 255, 0.04);
+}
+
+.progress-page .year-month-name {
+    font-size: 0.8125rem;
+    font-weight: 600;
+    line-height: 1.4;
+    color: var(--text);
+}
+
+.progress-page .year-month-days {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 2.5px;
+    width: 100%;
+    margin-top: var(--space-1);
+}
+
+.progress-page .year-day {
+    aspect-ratio: 1;
+    border: 1px solid #64748B;
+    border-radius: 50%;
+}
+
+.progress-page .year-day.is-prayed {
+    border: none;
+    background: var(--accent-bead);
+}
+
+.progress-page .year-day.is-later {
+    border: none;
+    background: rgba(51, 65, 85, 0.5);
+}
+
+/* ===== The goal ===== */
+
+.progress-page .goal-line {
+    display: grid;
+    gap: var(--space-2);
+    margin-top: var(--space-4);
+    padding-top: var(--space-4);
+    border-top: 1px solid var(--hairline);
+}
+
+.progress-page .goal-line-total,
+.progress-page .goal-line-more {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-1) var(--space-3);
+    font-size: 0.9375rem;
+    line-height: 1.5;
+    color: var(--text);
+}
+
+.progress-page .goal-line-total strong {
+    font-size: 1.125rem;
+    color: var(--text-strong);
+}
+
+.progress-page .goal-line-more {
+    color: var(--text-quiet);
+}
+
+/* Two in a line */
+@media (min-width: 600px) {
+    .progress-page .goal-line-more span {
+        flex: 1 1 45%;
+    }
+
+    .progress-page .goal-line-more span:nth-child(even) {
+        text-align: right;
+    }
+}
+
+.progress-page .goal-line-bar {
+    height: 8px;
+    overflow: hidden;
+    border-radius: 4px;
+    background: rgba(255, 255, 255, 0.1);
+}
+
+.progress-page .goal-line-bar span {
+    display: block;
+    height: 100%;
+    border-radius: 4px;
+    background: #D4AF37;
+}
+
+.progress-page .year-card .goal-line-bar span {
+    background: #A78BFA;
+}
+
+.progress-page .bottom-section {
     position: fixed;
     bottom: 0;
     left: 50%;
@@ -51,23 +484,4 @@
     width: 100%;
     max-width: 600px;
     transform: translateX(-50%);
-}
-
-@media (max-width: 768px) {
-    .progress-container-v2 {
-        padding-bottom: calc(120px + var(--mini-player-height));
-    }
-
-    .progress-container-v2 .progress-header-v2 {
-        padding: var(--spacing-lg) 1.5rem var(--spacing-sm);
-    }
-
-    .progress-container-v2 .progress-title-v2 {
-        font-size: var(--font-size-2xl);
-    }
-
-    .progress-container-v2 .progress-main-v2 {
-        gap: var(--spacing-lg);
-        padding: 0 1.5rem var(--spacing-md);
-    }
 }

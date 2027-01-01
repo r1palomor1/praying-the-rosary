@@ -1,6 +1,6 @@
 import { Home } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import './CompletionScreen.css';
+import './SacredCompletionScreen.css';
 
 interface SacredCompletionScreenProps {
     onHome: () => void;

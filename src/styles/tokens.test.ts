@@ -63,6 +63,13 @@ describe('the shared colours', () => {
         });
     }
 
+    for (const [name, accent] of Object.entries(accents)) {
+        it(`a day on a calendar in the accent "${name}" can be seen, and its number read`, () => {
+            expect(contrast(accent['--accent-bead'], base['--surface-1'])).toBeGreaterThanOrEqual(3);
+            expect(contrast(base['--on-bead'], accent['--accent-bead'])).toBeGreaterThanOrEqual(4.5);
+        });
+    }
+
     it('white letters can be read on the colour for danger', () => {
         expect(contrast('#FFFFFF', base['--danger'])).toBeGreaterThanOrEqual(4.5);
     });

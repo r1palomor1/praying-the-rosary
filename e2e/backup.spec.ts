@@ -200,7 +200,7 @@ test.describe('every screen shows the new numbers without reloading', () => {
         await rosaryCard(page).click();
         await page.getByRole('button', { name: 'Progress', exact: true }).click();
         const thisYear = file.data.rosary_prayer_history.filter(({ date }: { date: string }) => date.startsWith('2026')).length;
-        await expect(page.locator('.enhanced-stats-container-v2')).toContainText(`Total Rosaries${thisYear}`);
+        await expect(page.locator('.year-card .goal-line-total')).toContainText(`${thisYear} Rosaries`);
     });
 
     test('settings: start dates, language and text size at once', async ({ page }) => {

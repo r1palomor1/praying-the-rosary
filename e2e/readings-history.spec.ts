@@ -125,8 +125,8 @@ for (const [language, words] of [['en', { again: 'Previous month', day: '23 Dece
         await expect(page.locator('.date-strip-date')).toContainText('21');
         await isRemembered(page);
         await page.goto('/#/progress');
-        const books = page.locator('.calendar-day-v2 .calendar-book');
-        await expect(page.locator('.calendar-day-v2:not(.empty)')).toHaveCount(28);
+        const books = page.locator('.month-day .month-book');
+        await expect(page.locator('.month-day')).toHaveCount(28);
         await expect(books).toHaveCount(0);
         await expect(page.getByText(words.legend, { exact: true })).toHaveCount(0);
         await button(page, words.again).click();

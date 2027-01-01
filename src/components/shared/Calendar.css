@@ -1,4 +1,4 @@
-/* One month: on the Progress page, and in the window of Sacred Prayers */
+/* One month, in the window of Sacred Prayers. The Progress page has its own: progress/MonthCard.tsx */
 .calendar-section-v2 {
     padding: var(--spacing-lg);
     border: 1px solid rgba(55, 65, 81, 0.5);
@@ -131,61 +131,11 @@
     opacity: 0;
 }
 
-/* On the Progress page a day can be opened */
-.calendar-section-v2 button.calendar-day-v2 {
-    cursor: pointer;
-}
-
-.calendar-section-v2 button.calendar-day-v2:focus-visible {
-    outline: 2px solid var(--accent-text);
-    outline-offset: 2px;
-}
-
-.calendar-section-v2 button.calendar-day-v2:disabled {
-    opacity: 0.45;
-    cursor: default;
-}
-
 .calendar-section-v2 .day-number-v2 {
     z-index: 1;
     font-size: var(--font-size-sm);
     font-weight: 400;
     color: var(--color-text-primary);
-}
-
-/* A small book on the days whose Daily Readings were read */
-.calendar-section-v2 .calendar-book {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 17px;
-    height: 17px;
-    border-radius: 50%;
-    background: var(--surface-0);
-    color: var(--text-strong);
-}
-
-.calendar-section-v2 .calendar-book svg {
-    width: 11px;
-    height: 11px;
-    stroke-width: 2.5;
-}
-
-.calendar-section-v2 .calendar-day-v2 .calendar-book {
-    position: absolute;
-    right: calc(50% - 21px);
-    bottom: calc(50% - 20px);
-    z-index: 11;
-}
-
-.calendar-section-v2 .calendar-legend {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: var(--space-2);
-    margin: var(--space-4) 0 0;
-    font-size: var(--font-size-sm);
-    color: var(--color-text-secondary);
 }
 
 /* Today, with a glow behind it */

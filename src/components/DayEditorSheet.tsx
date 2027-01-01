@@ -3,9 +3,9 @@ import { Plus, Trash2 } from 'lucide-react';
 import { useToast } from '../context/ToastContext';
 import { mysterySets } from '../data/mysteries';
 import { addRosary, removeRosary, rosariesOn } from '../services/calendarEdits';
-import type { DayOfWeek, Language, MysterySetType } from '../types';
+import type { Language, MysterySetType } from '../types';
 import { parseLocalDate } from '../utils/dates';
-import { getMysteryForDay } from '../utils/mysterySelector';
+import { mysteryOfDay } from '../utils/mysteryOfDay';
 import { ConfirmModal } from './ConfirmModal';
 import { Button } from './ui/Button';
 import { IconButton } from './ui/IconButton';
@@ -13,7 +13,6 @@ import { Sheet } from './ui/Sheet';
 import './DayEditorSheet.css';
 
 const UNDO_FOR_MS = 8000;
-const WEEK: readonly DayOfWeek[] = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
 
 const TEXT = {
     en: {
@@ -53,12 +52,11 @@ interface DayEditorSheetProps {
     day: string;
     language: Language;
     nameOf: (mysteryType: MysterySetType) => string;
-    colorOf: (mysteryType: MysterySetType) => string;
     onClose: () => void;
 }
 
 /** Shows the Rosaries of one day, and lets someone add a forgotten one or remove a wrong one. */
-export function DayEditorSheet({ day, language, nameOf, colorOf, onClose }: DayEditorSheetProps) {
+export function DayEditorSheet({ day, language, nameOf, onClose }: DayEditorSheetProps) {
     const { showToast } = useToast();
     const t = TEXT[language];
     const id = useId();
@@ -66,7 +64,7 @@ export function DayEditorSheet({ day, language, nameOf, colorOf, onClose }: DayE
     const date = parseLocalDate(day);
     const dayName = new Intl.DateTimeFormat(language === 'es' ? 'es-ES' : 'en-US', { dateStyle: 'full' }).format(date);
     const prayed = rosariesOn(day);
-    const traditional = getMysteryForDay(WEEK[date.getDay()]);
+    const traditional = mysteryOfDay(day);
     const free = mysterySets.map((set) => set.type).filter((type) => !prayed.includes(type));
     const [chosen, setChosen] = useState<MysterySetType | undefined>(() => (free.includes(traditional) ? traditional : free[0]));
     const [toRemove, setToRemove] = useState<MysterySetType | null>(null);
@@ -92,7 +90,7 @@ export function DayEditorSheet({ day, language, nameOf, colorOf, onClose }: DayE
                     <ul className="day-sheet-list">
                         {prayed.map((type) => (
                             <li key={type} className="day-sheet-entry">
-                                <span className="day-sheet-dot" style={{ backgroundColor: colorOf(type) }} aria-hidden="true" />
+                                <span className="day-sheet-dot" data-accent={type} aria-hidden="true" />
                                 <span className="day-sheet-name">{nameOf(type)}</span>
                                 <IconButton label={t.remove(nameOf(type))} onClick={() => setToRemove(type)}>
                                     <Trash2 size={20} />
@@ -108,7 +106,7 @@ export function DayEditorSheet({ day, language, nameOf, colorOf, onClose }: DayE
                         {free.map((type) => (
                             <label key={type} className="day-sheet-choice">
                                 <input type="radio" name={`${id}-mystery`} checked={chosen === type} onChange={() => setChosen(type)} />
-                                <span className="day-sheet-dot" style={{ backgroundColor: colorOf(type) }} aria-hidden="true" />
+                                <span className="day-sheet-dot" data-accent={type} aria-hidden="true" />
                                 <span className="day-sheet-name">
                                     {nameOf(type)}
                                     {type === traditional && <small>{t.traditional}</small>}

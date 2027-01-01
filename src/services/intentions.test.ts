@@ -107,7 +107,7 @@ describe('they are private', () => {
     it('only these files can reach them: nothing of the AI, of the lock screen, or that sends something', () => {
         const users = listSourceFiles().filter((file) => !/\.test\.tsx?$/.test(file) && /services\/intentions'|INTENTIONS_KEY|rosary_intentions/.test(readFileSync(file, 'utf8')));
         expect(users.map((file) => file.replaceAll('\\', '/').replace(/^.*?(?=src\/)/, '')).sort()).toEqual([
-            'src/components/IntentionList.tsx', 'src/components/IntentionsSheet.tsx', 'src/components/MysteryScreen.tsx', 'src/components/PrayerOptionsSheet.tsx',
+            'src/components/CompletionScreen.tsx', 'src/components/IntentionList.tsx', 'src/components/IntentionsSheet.tsx', 'src/components/MysteryScreen.tsx', 'src/components/PrayerOptionsSheet.tsx',
             'src/context/PrayerSessionProvider.tsx', 'src/data-safety/compareData.ts', 'src/data-safety/keyRegistry.ts', 'src/data-safety/mergeBackup.ts', 'src/services/intentions.ts',
         ]);
     });

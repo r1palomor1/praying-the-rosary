@@ -17,24 +17,10 @@
     width: 32px;
     height: 32px;
     border-radius: 50%;
-    background-color: #D4AF37;
+    background-color: var(--accent-bead);
     font-size: var(--font-size-sm);
     font-weight: 600;
-    color: white;
-}
-
-.sacred-progress .sacred-day-badge[data-mystery-type="sorrowful"] {
-    background-color: #4C6EF5;
-}
-
-.sacred-progress .sacred-day-badge[data-mystery-type="glorious"] {
-    background-color: #E5E7EB;
-    color: #1F2937;
-}
-
-.sacred-progress .sacred-day-badge[data-mystery-type="luminous"] {
-    background-color: #FCD34D;
-    color: #1F2937;
+    color: var(--on-bead);
 }
 
 /* The window is narrower than the Progress page */

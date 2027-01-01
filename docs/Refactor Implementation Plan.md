@@ -810,6 +810,14 @@ Needs Phase 6.1 (design tokens).
 - **Do:** replace the plain message with a slow reveal: the mystery art brightens, five beads light in turn, then a blessing, today's total and Faithful days, and the intentions offered. Buttons: **Return home**, **Pray Sacred Prayers**, **See my journey**. Play the blessing once. Remove the unused `onRestart`. The history entry has already been saved by T2.1.1, so closing the app here loses nothing.
 - **Done when:** the screen works with reduced motion, without sound and in both languages.
 
+**Built on January 1, 2027, as in the design in pictures that the owner approved.** The boxes are ticked when the owner has tried it.
+
+- All numbers come from `src/utils/prayerRecord.ts` (only reads), and the mysteries of a weekday from `src/utils/mysteryOfDay.ts`. `yearlyHistory.ts` is gone. Days in a row now go over the first of a month and over New Year.
+- The Progress page is made of four cards in `src/components/progress/`: Faithful days, Last 7 days (Rosary, Bible and Daily Readings), the month, the year. A day of the Bible belongs to the date on which the plan has it, so its ring fills when it is read later. No new key is stored.
+- One colour for each mystery: `--accent-bead` in `tokens.css`, also for the window of Sacred Prayers, whose look is otherwise as before.
+- The end of the Rosary offers what is still open today: the Bible (when begun), then Daily Readings, then Sacred Prayers. Instead of five beads, the five mysteries that were prayed light up. Its intentions are read on the device only.
+- `SacredCompletionScreen.css` holds the old look of the end, for Sacred Prayers only, until Phase 3.
+
 **Phase 2.5 exit check:** full gate, and the owner's real numbers (imported copy) match what the live app shows, apart from the corrected "Days left".
 
 ---

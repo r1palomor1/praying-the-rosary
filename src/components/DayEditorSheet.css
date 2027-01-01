@@ -30,6 +30,7 @@
 
 .day-sheet-dot {
     flex: none;
+    background: var(--accent-bead);
     width: 14px;
     height: 14px;
     border-radius: 50%;

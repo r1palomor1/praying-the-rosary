@@ -33,6 +33,7 @@ import { cleanOldReadingPositions } from './utils/dailyReadingsHistory';
 import { getTodaysMystery } from './utils/mysterySelector';
 import { continueUnfinishedRosary, declineUnfinishedRosary, isCarriedOver, type UnfinishedRosary } from './utils/unfinishedRosary';
 import type { MysterySetType } from './types';
+import type { OpenToday } from './hooks/useOpenToday';
 
 // Lazy load screen components for code splitting
 const HomeScreen = lazy(() => import('./components/HomeScreen'));
@@ -271,7 +272,24 @@ function AppContent() {
     goBackTo('home');
   };
 
-  const handleRestart = handleBackToHome;
+  const handleOpenBible = () => {
+    setKeepsReadingBible(false);
+    navigate('bible-in-year');
+  };
+
+  const handleSeeJourney = () => {
+    handleBackToHome();
+    navigate('progress');
+  };
+
+  /** To what is still open today. Back then leads to the first screen, as when it was opened there. */
+  const handleGoOnFromRosary = (next: OpenToday['what']) => {
+    leaveRosary();
+    goBackTo(FIRST_SCREEN);
+    if (next === 'bible') handleOpenBible();
+    else if (next === 'readings') navigate('daily-readings');
+    else handleSelectSacredPrayers();
+  };
 
   const handleNavigateToMysteries = () => {
     navigate('mysteries');
@@ -355,6 +373,7 @@ function AppContent() {
             onNavigateToMysteries={handleNavigateToMysteries}
             onNavigateToPrayers={handleNavigateToPrayers}
             onStartPrayer={handleGoOnPraying}
+            onReadBible={handleOpenBible}
           />
         )}
         {currentScreen === 'prayer' && (
@@ -366,7 +385,13 @@ function AppContent() {
           />
         )}
         {currentScreen === 'complete' && (
-          <CompletionScreen onHome={handleBackToHome} onRestart={handleRestart} mysteryType={currentMysterySet} autoPlayAudio={autoPlayCompletion} />
+          <CompletionScreen
+            onHome={handleBackToHome}
+            onJourney={handleSeeJourney}
+            onNext={handleGoOnFromRosary}
+            mysteryType={currentMysterySet}
+            autoPlayAudio={autoPlayCompletion}
+          />
         )}
         {currentScreen === 'prayer-selection' && (
           <PrayerSelectionScreen
@@ -376,10 +401,7 @@ function AppContent() {
             onSelectSacredPrayers={handleSelectSacredPrayers}
             onStartSacredWithContinuous={handleStartSacredWithContinuous}
             onSelectDailyReadings={() => navigate('daily-readings')}
-            onSelectBibleInYear={() => {
-              setKeepsReadingBible(false);
-              navigate('bible-in-year');
-            }}
+            onSelectBibleInYear={handleOpenBible}
             onKeepReadingBible={() => {
               setKeepsReadingBible(true);
               navigate('bible-in-year');
