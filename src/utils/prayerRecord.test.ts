@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { storageDumps, loadIntoStorage } from '../test/fixtures';
 import { addDays } from './dates';
-import { faithfulDays, lastDays, longestRun, mysteryByDay, periodNumbers, readRecord, runUntil, yearNumbers, monthNumbers } from './prayerRecord';
+import { faithfulDays, lastDays, unbrokenRun, longestRun, mysteryByDay, periodNumbers, readRecord, runUntil, yearNumbers, monthNumbers } from './prayerRecord';
 
 const TODAY = '2026-12-23';
 const days = (from: string, count: number, without: string[] = []) =>
@@ -39,6 +39,29 @@ describe('days in a row', () => {
     it('are the same for Sacred Prayers', () => {
         prayed(days('2026-12-20', 4));
         expect(runUntil(readRecord('sacred'), TODAY)).toBe(4);
+    });
+});
+
+describe('the one number that is shown: days in a row, or else all Rosaries', () => {
+    it('two Rosaries on a day are one day, and today can still be prayed', () => {
+        const record = prayed([...days('2026-10-04', 90), '2026-12-17']);
+        expect(unbrokenRun(record, '2027-01-01')).toEqual({ days: 90, since: '2026-10-04' });
+        expect(unbrokenRun(record, '2027-01-02')).toEqual({ days: 90, since: '2026-10-04' });
+        expect(unbrokenRun(record, '2027-01-03')).toBeNull();
+    });
+
+    it('after a missed day no small number begins again, until 30 days are full', () => {
+        const record = prayed(days('2026-10-01', 90, ['2026-11-20']));
+        expect(unbrokenRun(record, '2026-11-21')).toBeNull();
+        expect(unbrokenRun(record, '2026-12-19')).toBeNull();
+        expect(unbrokenRun(record, '2026-12-20')).toEqual({ days: 30, since: '2026-11-21' });
+    });
+
+    it('who has just begun and missed nothing sees the days from the second on', () => {
+        expect(unbrokenRun(prayed(days(TODAY, 1)), TODAY)).toBeNull();
+        expect(unbrokenRun(prayed(days('2026-12-20', 4)), TODAY)).toEqual({ days: 4, since: '2026-12-20' });
+        localStorage.clear();
+        expect(unbrokenRun(readRecord('rosary'), TODAY)).toBeNull();
     });
 });
 

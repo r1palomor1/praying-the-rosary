@@ -10,7 +10,7 @@ import { useOpenToday, type OpenToday } from '../hooks/useOpenToday';
 import { useToday } from '../hooks/useToday';
 import { useIntentions } from '../services/intentions';
 import type { Language, MysterySetType } from '../types';
-import { faithfulDays, readRecord } from '../utils/prayerRecord';
+import { readRecord, unbrokenRun } from '../utils/prayerRecord';
 import { Button } from './ui/Button';
 import { Icon } from './ui/Icon';
 import './CompletionScreen.css';
@@ -29,9 +29,9 @@ const MOST_INTENTIONS = 3;
 
 const TEXT = {
     en: {
-        rosaries: (count: number) => (count === 1 ? 'Rosary' : 'Rosaries'),
-        faithful: (count: number) => (count === 1 ? 'faithful day' : 'faithful days'),
-        ofWindow: 'of the last 30 days',
+        inYear: (count: number, year: string) => `${count === 1 ? 'Rosary' : 'Rosaries'} in ${year}`,
+        inARow: 'days in a row',
+        inAll: 'Rosaries in all',
         offered: 'Offered for',
         more: (count: number) => `and ${count} more`,
         bible: (day: number) => `Read the Bible · Day ${day}`,
@@ -41,9 +41,9 @@ const TEXT = {
         home: 'Return Home',
     },
     es: {
-        rosaries: (count: number) => (count === 1 ? 'Rosario' : 'Rosarios'),
-        faithful: (count: number) => (count === 1 ? 'día fiel' : 'días fieles'),
-        ofWindow: 'de los últimos 30 días',
+        inYear: (count: number, year: string) => `${count === 1 ? 'Rosario' : 'Rosarios'} en ${year}`,
+        inARow: 'días seguidos',
+        inAll: 'Rosarios en total',
         offered: 'Ofrecido por',
         more: (count: number) => `y ${count} más`,
         bible: (day: number) => `Leer la Biblia · Día ${day}`,
@@ -79,7 +79,12 @@ export function CompletionScreen({ onHome, onJourney, onNext, mysteryType, autoP
     const [player] = useState(() => new ClipPlayer('app'));
     useDataVersion(['rosary']);
     const record = readRecord('rosary');
-    const faithful = faithfulDays(record, useToday());
+    const today = useToday();
+    const year = today.slice(0, 4);
+    const thisYear = record.dates.filter((date) => date.startsWith(year) && date <= today).length;
+    const total = record.dates.length;
+    // The same number as on the Progress page: days in a row, or else all Rosaries
+    const run = unbrokenRun(record, today);
     const intentions = useIntentions().filter(({ state }) => state === 'active');
     const next = useOpenToday();
 
@@ -105,13 +110,20 @@ export function CompletionScreen({ onHome, onJourney, onNext, mysteryType, autoP
 
                 <dl className="rosary-complete-numbers">
                     <div>
-                        <dd>{record.dates.length}</dd>
-                        <dt>{t.rosaries(record.dates.length)}</dt>
+                        <dd>{thisYear}</dd>
+                        <dt>{t.inYear(thisYear, year)}</dt>
                     </div>
-                    <div>
-                        <dd>{faithful}</dd>
-                        <dt>{t.faithful(faithful)} <span>{t.ofWindow}</span></dt>
-                    </div>
+                    {run ? (
+                        <div>
+                            <dd>{run.days}</dd>
+                            <dt>{t.inARow}</dt>
+                        </div>
+                    ) : total > thisYear && (
+                        <div>
+                            <dd>{total}</dd>
+                            <dt>{t.inAll}</dt>
+                        </div>
+                    )}
                 </dl>
 
                 {intentions.length > 0 && (

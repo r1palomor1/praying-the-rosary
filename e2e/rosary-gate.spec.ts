@@ -173,9 +173,9 @@ for (const version of ['2.0', '1.0'] as const) {
         const statsOnProgress = async (on: Page) => {
             await openRosaryHome(on);
             await on.getByRole('button', { name: 'Progress', exact: true }).click();
-            await expect(on.locator('.faithful-days')).toBeVisible();
+            await expect(on.locator('.last-thirty')).toBeVisible();
             // The file of before has no history of the Daily Readings
-            return (await on.locator(version === '2.0' ? '.progress-card' : '.faithful-days, .year-card').allInnerTexts()).join('\n');
+            return (await on.locator(version === '2.0' ? '.progress-card' : '.last-thirty, .year-card').allInnerTexts()).join('\n');
         };
         /** The exact stored text: also the order of every list must be the same. */
         const prayerDataIn = (all: Record<string, string>) =>

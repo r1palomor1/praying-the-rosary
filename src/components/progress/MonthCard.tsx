@@ -73,7 +73,7 @@ export function MonthCard({ month, record, mysteries, readingDays, today, langua
 
             <GoalLine numbers={numbers} language={language}>
                 {isNow && <span>{t.monthLeft(numbers.daysLeft)}</span>}
-                {numbers.before > 0 && <span>{monthText(addMonths(month, -12), language)}: {numbers.before}</span>}
+                {numbers.before > 0 && <span>{month.slice(0, 4) === today.slice(0, 4) ? t.sameMonth(monthName, numbers.before) : `${monthText(addMonths(month, -12), language)}: ${numbers.before}`}</span>}
             </GoalLine>
         </section>
     );

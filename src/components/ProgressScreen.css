@@ -75,29 +75,21 @@
     white-space: nowrap;
 }
 
-/* ===== Faithful days ===== */
+/* ===== The last 30 days ===== */
 
-.progress-page .faithful-days {
+.progress-page .last-thirty {
     background: radial-gradient(120% 90% at 50% 0, #2B2740, var(--surface-1));
     text-align: center;
 }
 
-.progress-page .faithful-days-count {
-    margin-bottom: var(--space-3);
-    font-size: 1.125rem;
+.progress-page .last-thirty-dates {
+    margin-bottom: var(--space-4);
+    font-size: 1rem;
     line-height: 1.5;
     color: var(--text);
 }
 
-.progress-page .faithful-days-count strong {
-    display: block;
-    font-family: var(--font-heading);
-    font-size: 3.5rem;
-    line-height: 1.15;
-    color: #E9CF8F;
-}
-
-.progress-page .faithful-days-decade {
+.progress-page .last-thirty-decade {
     display: flex;
     justify-content: center;
     gap: 9px;
@@ -128,8 +120,9 @@
     outline-offset: 2px;
 }
 
-.progress-page .faithful-days-words {
+.progress-page .last-thirty-words {
     display: grid;
+    text-wrap: balance;
     gap: var(--space-1);
     margin-top: var(--space-4);
     font-size: 1.0625rem;
@@ -137,7 +130,7 @@
     color: var(--text);
 }
 
-.progress-page .faithful-days-words strong {
+.progress-page .last-thirty-words strong {
     color: var(--text-strong);
 }
 

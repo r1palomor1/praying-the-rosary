@@ -113,7 +113,8 @@
 
 .rosary-complete-numbers {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
     border-block: 1px solid var(--hairline);
     animation: rosary-complete-appear 900ms var(--ease) 2.9s backwards;
 }
@@ -139,10 +140,6 @@
     font-size: 0.9375rem;
     line-height: 1.35;
     color: var(--text);
-}
-
-.rosary-complete-numbers dt span {
-    display: block;
 }
 
 .rosary-complete-intentions {

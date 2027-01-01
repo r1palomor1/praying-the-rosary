@@ -814,6 +814,7 @@ Needs Phase 6.1 (design tokens).
 
 - All numbers come from `src/utils/prayerRecord.ts` (only reads), and the mysteries of a weekday from `src/utils/mysteryOfDay.ts`. `yearlyHistory.ts` is gone. Days in a row now go over the first of a month and over New Year.
 - The Progress page is made of four cards in `src/components/progress/`: Faithful days, Last 7 days (Rosary, Bible and Daily Readings), the month, the year. A day of the Bible belongs to the date on which the plan has it, so its ring fills when it is read later. No new key is stored.
+- **Changed on January 1, 2027, after the owner used it:** the month is the first card and the 30 beads are the last, called "Last 30 days", with their dates, because they looked like a finished month. Only one number is shown, on the page and at the end of the Rosary: days in a row, or all Rosaries after a missed day (`unbrokenRun`). "By January 1, 2026: 1" is gone, and the rest says "last year".
 - One colour for each mystery: `--accent-bead` in `tokens.css`, also for the window of Sacred Prayers, whose look is otherwise as before.
 - The end of the Rosary offers what is still open today: the Bible (when begun), then Daily Readings, then Sacred Prayers. Instead of five beads, the five mysteries that were prayed light up. Its intentions are read on the device only.
 - `SacredCompletionScreen.css` holds the old look of the end, for Sacred Prayers only, until Phase 3.

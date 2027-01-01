@@ -7,8 +7,8 @@ import { getReadingDays } from '../utils/dailyReadingsHistory';
 import { mysteryByDay, readRecord } from '../utils/prayerRecord';
 import { BottomNav } from './BottomNav';
 import { DayEditorSheet } from './DayEditorSheet';
-import { FaithfulDays } from './progress/FaithfulDays';
 import { LastSevenDays } from './progress/LastSevenDays';
+import { LastThirtyDays } from './progress/LastThirtyDays';
 import { MonthCard } from './progress/MonthCard';
 import { YearCard } from './progress/YearCard';
 import { WORDS, dateText } from './progress/words';
@@ -66,8 +66,6 @@ export function ProgressScreen({ onNavigateHome, onNavigateToMysteries, onNaviga
             </header>
 
             <main className="progress-cards">
-                <FaithfulDays record={record} mysteries={mysteries} today={today} language={language} />
-                <LastSevenDays mysteries={mysteries} readingDays={readingDays} today={today} language={language} onReadBible={onReadBible} />
                 <MonthCard
                     ref={monthCard}
                     month={month}
@@ -79,7 +77,9 @@ export function ProgressScreen({ onNavigateHome, onNavigateToMysteries, onNaviga
                     onMonth={setChosenMonth}
                     onDay={setEditedDay}
                 />
+                <LastSevenDays mysteries={mysteries} readingDays={readingDays} today={today} language={language} onReadBible={onReadBible} />
                 <YearCard month={month} record={record} mysteries={mysteries} today={today} language={language} onMonth={setChosenMonth} onOpenMonth={openMonth} />
+                <LastThirtyDays record={record} mysteries={mysteries} today={today} language={language} />
             </main>
 
             {/* Bottom Navigation */}

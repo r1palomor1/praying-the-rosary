@@ -14,42 +14,54 @@ const row = (page: Page, name: string) => page.getByRole('row', { name: new RegE
 
 for (const [language, t] of [
     ['en', {
-        faithful: '28 of the last 30 days', row: '40 days in a row', total: 'You have prayed 438 Rosaries.', next: 'Today is a good day for the next one.', first: 'Today is a good day for the first one.',
-        waiting: '2 days of the Bible are waiting, with no hurry.', read: 'Read day 8', bible: 'Bible', readings: 'Readings', rosary: 'Rosary',
+        title: 'Last 30 days', dates: 'November 24 – December 23', count: 'Prayed on 28 of these 30 days.', row: '441 days in a row, since October 9, 2025', total: 'You have prayed 438 Rosaries.', next: 'Today is a good day for the next one.', first: 'Today is a good day for the first one.',
+        waiting: '2 days of the Bible are waiting, with no hurry.', read: 'Read day 8', seven: 'Last 7 days', thisYear: 'Your year 2026', bible: 'Bible', readings: 'Readings', rosary: 'Rosary',
         month: 'December 2026', small: /^March 2026, 31 Rosaries$/, march: 'March 2026', before: 'Previous year', december: 'December 2025', year: 'Your year 2025', loss: /lost|broken|missed|%.*-|vs\./i,
-        left: '8 days left in the year', goal: 'Goal: 355 of 365 days · 97%',
+        left: '8 days left in the year', lastYear: 'Last year, 2025: 84', lastMonth: 'December last year: 31',
     }],
     ['es', {
-        faithful: '28 de los últimos 30 días', row: '40 días seguidos', total: 'Has rezado 438 Rosarios.', next: 'Hoy es un buen día para el próximo.', first: 'Hoy es un buen día para el primero.',
-        waiting: '2 días de la Biblia te esperan, sin prisa.', read: 'Leer el día 8', bible: 'Biblia', readings: 'Lecturas', rosary: 'Rosario',
+        title: 'Últimos 30 días', dates: '24 de noviembre – 23 de diciembre', count: 'Rezaste en 28 de estos 30 días.', row: '441 días seguidos, desde el 9 de octubre de 2025', total: 'Has rezado 438 Rosarios.', next: 'Hoy es un buen día para el próximo.', first: 'Hoy es un buen día para el primero.',
+        waiting: '2 días de la Biblia te esperan, sin prisa.', read: 'Leer el día 8', seven: 'Últimos 7 días', thisYear: 'Tu año 2026', bible: 'Biblia', readings: 'Lecturas', rosary: 'Rosario',
         month: 'Diciembre de 2026', small: /^Marzo de 2026, 31 Rosarios$/, march: 'Marzo de 2026', before: 'Año anterior', december: 'Diciembre de 2025', year: 'Tu año 2025', loss: /perdi|rota|fall|vs\./i,
-        left: 'Quedan 8 días del año', goal: 'Meta: 355 de 365 días · 97%',
+        left: 'Quedan 8 días del año', lastYear: 'El año pasado, 2025: 84', lastMonth: 'Diciembre del año pasado: 31',
     }],
 ] as const) {
     test.describe(language, () => {
         test.use({ savedLanguage: language });
 
-        test('Faithful days, days in a row and the year', async ({ page, context }) => {
+        test('the month first, and the last 30 days at the end, with their dates', async ({ page, context }) => {
             await startWithData(context, { rosary_prayer_history: prayed(440, 0, [3, 20, 200]), rosary_start_date: '2026-01-01' });
             await page.goto('/#/progress');
-            const card = page.locator('.faithful-days');
-            await expect(card.locator('.faithful-days-count')).toHaveText(t.faithful);
+            await expect(page.locator('.progress-card h2')).toHaveText([t.month, t.seven, t.thisYear, t.title]);
+            const card = page.locator('.last-thirty');
+            await expect(card.locator('.last-thirty-dates')).toHaveText(t.dates);
+            await expect(card).toContainText(t.count);
             await expect(card.locator('.day-bead')).toHaveCount(30);
             await expect(card.locator('.day-bead.is-prayed')).toHaveCount(28);
             await expect(card).toContainText(t.total);
             await expect(card).not.toContainText(t.next);
             await expect(page.locator('.year-card')).toContainText(t.left);
+            await expect(page.locator('.year-card .goal-line-more')).toContainText(t.lastYear);
+            await expect(page.locator('.month-card .goal-line-more')).toContainText(t.lastMonth);
             await expect(page.locator('.progress-cards')).not.toContainText(t.loss);
+        });
+
+        test('days in a row: one number, on both screens the same', async ({ page, context }) => {
+            const two = JSON.stringify([...JSON.parse(prayed(440, 0)), { date: daysAgo(6), mysteryType: 'joyful' }]);
+            await startWithData(context, { rosary_prayer_history: two, rosary_start_date: '2026-01-01' });
+            await page.goto('/#/progress');
+            await expect(page.locator('.last-thirty-words')).toHaveText(t.row);
+            await expect(page.locator('.progress-cards')).not.toContainText('442');
         });
 
         test('after missed days there is no reproach, and without a history too', async ({ page, context }) => {
             await startWithData(context, { rosary_prayer_history: prayed(40, 4) });
             await page.goto('/#/progress');
-            await expect(page.locator('.faithful-days')).toContainText(t.next);
+            await expect(page.locator('.last-thirty')).toContainText(t.next);
             await expect(page.locator('.progress-cards')).not.toContainText(t.loss);
             await page.evaluate(() => localStorage.removeItem('rosary_prayer_history'));
             await page.reload();
-            await expect(page.locator('.faithful-days')).toContainText(t.first);
+            await expect(page.locator('.last-thirty')).toContainText(t.first);
             await expect(page.locator('.day-bead.is-prayed')).toHaveCount(0);
         });
 
@@ -112,9 +124,26 @@ test('the end: five mysteries, the numbers with the Rosary of now, and the inten
     await finish(page);
     await expect(page.locator('.rosary-complete-mysteries img')).toHaveCount(5);
     await expect(page.getByRole('img', { name: 'The Resurrection' })).toBeVisible();
-    await expect(page.locator('.rosary-complete-numbers dd')).toHaveText(['41', '30']);
+    await expect(page.locator('.rosary-complete-numbers dd')).toHaveText(['41', '41']);
+    await expect(page.locator('.rosary-complete-numbers dt')).toHaveText(['Rosaries in 2026', 'days in a row']);
     await expect(page.locator('.rosary-complete-intentions li')).toHaveText(['Invented intention 1', 'Invented intention 3', 'Invented intention 4']);
     await expect(page.locator('.rosary-complete-intentions')).toContainText('and 1 more');
+});
+
+test('the end after a missed day: all Rosaries, and no small number that begins again', async ({ page, context }) => {
+    await startWithData(context, { ...progressAt(90), rosary_prayer_history: prayed(400, 1, [5]), rosary_settings: JSON.stringify({ language: 'es' }) });
+    await page.goto('/#/home');
+    await button(page, 'Rezar').click();
+    await page.locator('.nav-btn-audio + .mystery-nav-btn').click();
+    await expect(page.locator('.rosary-complete-numbers dd')).toHaveText(['356', '400']);
+    await expect(page.locator('.rosary-complete-numbers dt')).toHaveText(['Rosarios en 2026', 'Rosarios en total']);
+});
+
+test('the end of the very first Rosary shows one number', async ({ page, context }) => {
+    await startWithData(context, progressAt(90));
+    await finish(page);
+    await expect(page.locator('.rosary-complete-numbers dd')).toHaveText(['1']);
+    await expect(page.locator('.rosary-complete-numbers dt')).toHaveText(['Rosary in 2026']);
 });
 
 const ALL_BIBLE = bible([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
@@ -143,7 +172,7 @@ test('when nothing is open, the end offers the journey and Home', async ({ page,
     await finish(page);
     await expect(page.locator('.rosary-complete-buttons button')).toHaveText(['See my journey', 'Return Home']);
     await button(page, 'See my journey').click();
-    await expect(page.locator('.faithful-days')).toContainText('1 of the last 30 days');
+    await expect(page.locator('.last-thirty')).toContainText('You have prayed 1 Rosary.');
     await page.goBack();
     await expect(page.locator('.mystery-card-title')).toBeVisible();
 });

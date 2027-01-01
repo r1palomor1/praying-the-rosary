@@ -7,21 +7,30 @@ export const MYSTERY_ORDER: readonly MysterySetType[] = ['joyful', 'luminous', '
 
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
+const format = (day: string, language: Language, options: Intl.DateTimeFormatOptions) =>
+    new Intl.DateTimeFormat(language === 'es' ? 'es-ES' : 'en-US', options).format(parseLocalDate(day));
+
 /** A date as it is written on a line of its own, beginning with a capital. */
-export const dateText = (day: string, language: Language, format: Intl.DateTimeFormatOptions): string =>
-    capital(new Intl.DateTimeFormat(language === 'es' ? 'es-ES' : 'en-US', format).format(parseLocalDate(day)));
+export const dateText = (day: string, language: Language, options: Intl.DateTimeFormatOptions): string =>
+    capital(format(day, language, options));
 
 /** `month` is `YYYY-MM`. "March 2027" */
 export const monthText = (month: string, language: Language) => dateText(`${month}-01`, language, { month: 'long', year: 'numeric' });
+
+/** "December 6, 2025", inside a sentence. */
+export const longDate = (day: string, language: Language) => format(day, language, { dateStyle: 'long' });
+
+/** "December 6", inside a sentence. */
+export const monthAndDay = (day: string, language: Language) => format(day, language, { month: 'long', day: 'numeric' });
 
 export const rosaries = (count: number, language: Language): string =>
     language === 'es' ? `${count} ${count === 1 ? 'Rosario' : 'Rosarios'}` : `${count} ${count === 1 ? 'Rosary' : 'Rosaries'}`;
 
 export const WORDS = {
     en: {
-        faithful: 'Faithful days',
-        ofWindow: 'of the last 30 days',
-        inARow: (days: number) => `${days} days in a row`,
+        lastThirty: 'Last 30 days',
+        prayedOn: (days: number) => `Prayed on ${days} of these 30 days.`,
+        inARow: (days: number, since: string) => `${days} days in a row, since ${since}`,
         prayed: (count: number) => `You have prayed ${rosaries(count, 'en')}.`,
         nextOne: 'Today is a good day for the next one.',
         firstOne: 'Today is a good day for the first one.',
@@ -43,15 +52,16 @@ export const WORDS = {
         year: 'Your year', previousYear: 'Previous year', nextYear: 'Next year',
         yearLeft: (days: number) => (days === 0 ? 'Last day of the year' : days === 1 ? '1 day left in the year' : `${days} days left in the year`),
         longest: (days: number) => `Longest streak: ${days} ${days === 1 ? 'day' : 'days'}`,
-        untilDay: (day: string, count: number) => `By ${day}: ${count}`,
-        wholeYear: (year: number, count: number) => `In all of ${year}: ${count}`,
+        lastYear: (year: number, count: number) => `Last year, ${year}: ${count}`,
+        yearBefore: (year: number, count: number) => `The year before, ${year}: ${count}`,
+        sameMonth: (month: string, count: number) => `${month} last year: ${count}`,
         firstYear: 'Your first year',
         goal: (days: number, goal: number, percent: number) => `Goal: ${days} of ${goal} days · ${percent}%`,
     },
     es: {
-        faithful: 'Días fieles',
-        ofWindow: 'de los últimos 30 días',
-        inARow: (days: number) => `${days} días seguidos`,
+        lastThirty: 'Últimos 30 días',
+        prayedOn: (days: number) => `Rezaste en ${days} de estos 30 días.`,
+        inARow: (days: number, since: string) => `${days} días seguidos, desde el ${since}`,
         prayed: (count: number) => `Has rezado ${rosaries(count, 'es')}.`,
         nextOne: 'Hoy es un buen día para el próximo.',
         firstOne: 'Hoy es un buen día para el primero.',
@@ -73,8 +83,9 @@ export const WORDS = {
         year: 'Tu año', previousYear: 'Año anterior', nextYear: 'Año siguiente',
         yearLeft: (days: number) => (days === 0 ? 'Último día del año' : days === 1 ? 'Queda 1 día del año' : `Quedan ${days} días del año`),
         longest: (days: number) => `Racha más larga: ${days} ${days === 1 ? 'día' : 'días'}`,
-        untilDay: (day: string, count: number) => `Hasta el ${day}: ${count}`,
-        wholeYear: (year: number, count: number) => `En todo ${year}: ${count}`,
+        lastYear: (year: number, count: number) => `El año pasado, ${year}: ${count}`,
+        yearBefore: (year: number, count: number) => `El año anterior, ${year}: ${count}`,
+        sameMonth: (month: string, count: number) => `${month} del año pasado: ${count}`,
         firstYear: 'Tu primer año',
         goal: (days: number, goal: number, percent: number) => `Meta: ${days} de ${goal} días · ${percent}%`,
     },

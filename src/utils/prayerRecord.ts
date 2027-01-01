@@ -53,6 +53,23 @@ export function runUntil({ days }: PrayerRecord, day: string): number {
     return count;
 }
 
+export interface UnbrokenRun {
+    days: number;
+    /** Its first day. */
+    since: string;
+}
+
+/**
+ * Days in a row, while no day is missed. After a missed day there is none until the last 30 days are full again: then all
+ * Rosaries are shown instead, so that nobody sees a small number that begins again. Never both numbers side by side.
+ */
+export function unbrokenRun(record: PrayerRecord, today: string): UnbrokenRun | null {
+    const count = runUntil(record, today);
+    const until = record.days.has(today) ? today : addDays(today, -1);
+    const missedNothing = count === [...record.days].filter((day) => day <= today).length;
+    return count >= FAITHFUL_WINDOW || (missedNothing && count > 1) ? { days: count, since: addDays(until, 1 - count) } : null;
+}
+
 /** The most days in a row between two days. */
 export function longestRun({ days }: PrayerRecord, from: string, to: string): number {
     let longest = 0;

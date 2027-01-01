@@ -1,7 +1,7 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type { Language, MysterySetType } from '../../types';
 import { parseLocalDate } from '../../utils/dates';
-import { lastDayOf, yearBefore, yearNumbers, type PrayerRecord } from '../../utils/prayerRecord';
+import { lastDayOf, yearNumbers, type PrayerRecord } from '../../utils/prayerRecord';
 import { IconButton } from '../ui/IconButton';
 import { GoalLine } from './GoalLine';
 import { WORDS, dateText, monthText, rosaries } from './words';
@@ -69,8 +69,7 @@ export function YearCard({ month, record, mysteries, today, language, onMonth, o
             <GoalLine numbers={numbers} language={language}>
                 {isNow && <span>{t.yearLeft(numbers.daysLeft)}</span>}
                 {numbers.longest > 0 && <span>{t.longest(numbers.longest)}</span>}
-                {isNow && numbers.beforeUntilNow > 0 && numbers.beforeUntilNow < numbers.before && <span>{t.untilDay(new Intl.DateTimeFormat(language === 'es' ? 'es-ES' : 'en-US', { dateStyle: 'long' }).format(parseLocalDate(yearBefore(today))), numbers.beforeUntilNow)}</span>}
-                {numbers.before > 0 && <span>{t.wholeYear(year - 1, numbers.before)}</span>}
+                {numbers.before > 0 && <span>{(isNow ? t.lastYear : t.yearBefore)(year - 1, numbers.before)}</span>}
                 {numbers.isFirst && numbers.total > 0 && <span>{t.firstYear}</span>}
             </GoalLine>
         </section>
