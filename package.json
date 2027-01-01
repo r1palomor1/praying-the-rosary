@@ -24,7 +24,6 @@
     "@fontsource/cinzel": "6.0.0",
     "@fontsource/crimson-text": "6.0.0",
     "@fontsource/manrope": "6.0.0",
-    "@huggingface/inference": "^4.13.14",
     "cheerio": "^1.1.2",
     "dotenv": "^17.3.1",
     "lucide-react": "^0.554.0",

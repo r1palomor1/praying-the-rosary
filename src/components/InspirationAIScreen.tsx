@@ -22,6 +22,8 @@ import {
 import { Icon } from './ui/Icon';
 import { loadDay } from '../readings/loadDay';
 import { apiPost } from '../services/apiClient';
+import { translateTexts } from '../services/translate';
+import { LONGEST_THEME } from '../utils/aiConversation';
 import { localISODate } from '../utils/dates';
 import { useApp } from '../context/AppContext';
 import { subscribeToData } from '../data-safety/dataEvents';
@@ -281,6 +283,30 @@ export default function InspirationAIScreen({ onBack, initialDate }: { onBack: (
     return () => { cancelled = true; };
   }, [readingsDate, language]);
 
+  /* ── Translation: only for someone who reads it in the other language, and only once ── */
+  const activeInspirationRecord = savedItems.find(r => r.id === activeInspirationId);
+  const lastTranslation = translatedOutput || activeInspirationRecord?.response_translated || '';
+  const notTranslated = useRef(new Set<string>());
+  useEffect(() => {
+    // What is on the screen: the last inspiration, or the saved ones that are open
+    const last = output && originLang !== language && !lastTranslation ? { id: activeInspirationId ?? 'last', lang: originLang, response: output } : undefined;
+    const open = savedItems.find((item) => expandedCards.has(item.id) && (item.lang || 'en') !== language && !item.response_translated && !notTranslated.current.has(item.id));
+    const item = activeTab === 'saved' ? open : last;
+    if (!item || notTranslated.current.has(item.id)) return;
+    let isLeft = false;
+    setIsTranslating(true);
+    translateTexts([item.response], item.lang === 'es' ? 'es' : 'en', language).then((translated) => {
+      if (translated) updateSavedInspirationTranslation(item.id, translated[0]);
+      // It is tried again when this screen is opened the next time
+      else notTranslated.current.add(item.id);
+      if (isLeft) return;
+      setIsTranslating(false);
+      if (translated && activeTab === 'build') setTranslatedOutput(translated[0]);
+      setSavedItems(loadSavedInspirations());
+    });
+    return () => { isLeft = true; };
+  }, [activeTab, expandedCards, activeInspirationId, savedItems, output, originLang, lastTranslation, language]);
+
   /* ── Prompt Resolution ── */
   const getPromptValue = (): string => {
     if (inputMode === 'readings') {
@@ -309,11 +335,12 @@ export default function InspirationAIScreen({ onBack, initialDate }: { onBack: (
     
     try {
       const data = await apiPost<{ response?: string }>('sermon', {
-        sourceText,
+        sourceText: sourceText.slice(0, LONGEST_THEME),
         mode: inspirationMode,
         tone: inspirationTone === 'reflective' ? 'contemplative' : inspirationTone,
         duration: inspirationLength,
         language,
+        date: localISODate(inputMode === 'readings' ? readingsDate : new Date()),
       });
 
       const finalOutput = sanitizeInspirationDisplay(data.response ?? '');
@@ -336,20 +363,6 @@ export default function InspirationAIScreen({ onBack, initialDate }: { onBack: (
       
       // Scroll to result
       setTimeout(() => resultRef.current?.scrollIntoView({ behavior: 'smooth' }), 100);
-
-      // Background Translation
-      setIsTranslating(true);
-      const otherLang = language === 'es' ? 'en' : 'es';
-      apiPost<{ translated?: string[] }>('translate', { texts: [finalOutput], from: language, to: otherLang }).then(transData => {
-        if (transData?.translated?.length === 1) {
-          const trans = transData.translated[0];
-          setTranslatedOutput(trans);
-          localStorage.setItem('sermonAI_lastOutput_translated', trans);
-          updateSavedInspirationTranslation(saved.id, trans);
-          setSavedItems(loadSavedInspirations());
-        }
-      }).catch(e => console.warn('[InspirationAIScreen] Background auto-translation failed', e))
-        .finally(() => setIsTranslating(false));
 
     } catch (error) {
       console.warn('[InspirationAIScreen] No inspiration:', error);
@@ -386,8 +399,6 @@ export default function InspirationAIScreen({ onBack, initialDate }: { onBack: (
     }
     setSavedItems(loadSavedInspirations());
   };
-
-  const activeInspirationRecord = savedItems.find(r => r.id === activeInspirationId);
 
   const handleDeleteSaved = (id: string) => {
     deleteSavedInspiration(id);
@@ -508,7 +519,7 @@ export default function InspirationAIScreen({ onBack, initialDate }: { onBack: (
     }
 
     
-    const textToSpeak = (originLang !== language && translatedOutput) ? translatedOutput : output;
+    const textToSpeak = (originLang !== language && lastTranslation) ? lastTranslation : output;
     const spokenText = sanitizeAIResponseForSpeech(textToSpeak, language);
     const chunks = spokenText.match(/[^.!?\n]+[.!?\n]+|[^.!?\n]+$/g) ?? [spokenText];
     
@@ -552,7 +563,7 @@ export default function InspirationAIScreen({ onBack, initialDate }: { onBack: (
 
   const handleCopy = async () => {
     if (!output) return;
-    const textToCopy = (originLang !== language && translatedOutput) ? translatedOutput : output;
+    const textToCopy = (originLang !== language && lastTranslation) ? lastTranslation : output;
     try { await navigator.clipboard.writeText(textToCopy); }
     catch { 
       const t = document.createElement('textarea'); 
@@ -836,6 +847,7 @@ export default function InspirationAIScreen({ onBack, initialDate }: { onBack: (
               <textarea 
                 className="inspiration-textarea" 
                 value={customText} 
+                maxLength={LONGEST_THEME}
                 onChange={e => setCustomText(e.target.value)}
                 placeholder={t.placeholder}
                 style={{ paddingRight: '40px' }}
@@ -975,8 +987,8 @@ export default function InspirationAIScreen({ onBack, initialDate }: { onBack: (
                 </div>
 
                 <div className={`inspiration-result-body${!isExpanded ? ' inspiration-text-collapsed' : ''}`}>
-                  {(originLang !== language && translatedOutput) ? translatedOutput : output}
-                  {(originLang !== language && !translatedOutput && isTranslating) && (
+                  {(originLang !== language && lastTranslation) ? lastTranslation : output}
+                  {(originLang !== language && !lastTranslation && isTranslating) && (
                     <span className="ai-translating-indicator" style={{fontStyle: 'italic', opacity: 0.7}}> {language === 'es' ? '(traduciendo...)' : '(translating...)'}</span>
                   )}
                 </div>

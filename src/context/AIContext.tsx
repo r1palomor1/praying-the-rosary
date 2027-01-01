@@ -1,11 +1,28 @@
 import React, { createContext, useContext, useState, useEffect, type ReactNode } from 'react';
 import { subscribeToData } from '../data-safety/dataEvents';
-import { ApiError, apiPost } from '../services/apiClient';
+import { ApiError, apiPost, type ApiProblem } from '../services/apiClient';
+import type { Turn } from '../utils/aiConversation';
+
+interface Question {
+  mysteryName?: string;
+  /** What the app itself says about a mystery. Never a text of the readings or of the Popes. */
+  contextStr?: string;
+  language: string;
+  userPrompt: string;
+  /** Where it was asked, as in the saved reflections. */
+  source: string;
+  /** The last questions and answers, so that the next one is understood. */
+  history: Turn[];
+  /** The day of the person, as YYYY-MM-DD. */
+  date: string;
+}
+/** An answer, or what went wrong. After too many questions, `waitMs` says how long until the next one. */
+type Reply = { response: string } | { error: ApiProblem; waitMs?: number };
 
 interface AIContextType {
   aiEnabled: boolean;
   setAiEnabled: (enabled: boolean) => void;
-  sendMessage: (payload: { mysteryName?: string; contextStr: string; language: string; userPrompt: string }) => Promise<{ response?: string; error?: string }>;
+  sendMessage: (question: Question) => Promise<Reply>;
 }
 
 const AIContext = createContext<AIContextType | undefined>(undefined);
@@ -37,15 +54,13 @@ export const AIProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
     localStorage.setItem('rosary_ai_settings', JSON.stringify({ enabled }));
   };
 
-  const sendMessage = async (payload: { mysteryName?: string; contextStr: string; language: string; userPrompt: string }) => {
-    if (!aiEnabled) {
-      return { error: 'AI features are currently disabled.' };
-    }
-
+  const sendMessage = async (question: Question): Promise<Reply> => {
+    if (!aiEnabled) return { error: 'unavailable' };
     try {
-      return await apiPost<{ response?: string }>('ai-chat', payload);
+      const { response } = await apiPost<{ response?: string }>('ai-chat', question);
+      return response ? { response } : { error: 'unavailable' };
     } catch (error) {
-      return { error: error instanceof ApiError ? error.kind : 'unavailable' };
+      return error instanceof ApiError ? { error: error.kind, waitMs: error.waitMs } : { error: 'unavailable' };
     }
   };
 

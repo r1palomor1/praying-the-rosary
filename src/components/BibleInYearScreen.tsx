@@ -301,7 +301,6 @@ export default function BibleInYearScreen({ onBack, keepsReading = false }: Prop
             <AIModal
                 isOpen={aiTopic !== null}
                 onClose={() => setAiTopic(null)}
-                contextStr=""
                 topicName={aiTopic?.name ?? ''}
                 source="Bible in a Year"
                 language={language}

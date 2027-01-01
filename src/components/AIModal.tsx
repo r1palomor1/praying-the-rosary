@@ -6,14 +6,13 @@ import './AIModal.css';
 interface AIModalProps {
   isOpen: boolean;
   onClose: () => void;
-  contextStr?: string; // made optional
   topicName?: string; // made optional
   source?: string;
   language?: string;
   startTab?: 'chat' | 'saved';
 }
 
-export function AIModal({ isOpen, onClose, contextStr = '', topicName = '', source = 'Daily Readings', language = 'en', startTab = 'chat' }: AIModalProps) {
+export function AIModal({ isOpen, onClose, topicName = '', source = 'Daily Readings', language = 'en', startTab = 'chat' }: AIModalProps) {
   if (!isOpen) return null;
 
   const initialGreeting = topicName && topicName !== 'General'
@@ -34,7 +33,6 @@ export function AIModal({ isOpen, onClose, contextStr = '', topicName = '', sour
       onClose={onClose}
     >
       <AIChatWindow
-        contextStr={contextStr}
         topicName={topicName}
         source={source}
         language={language}

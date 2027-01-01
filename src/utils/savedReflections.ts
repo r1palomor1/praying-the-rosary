@@ -18,7 +18,7 @@ export interface SavedReflection {
     categoryIcon: string;           // emoji
     response: string;               // AI response text (original language)
     lang: string;                   // origin language: 'en' | 'es'
-    response_translated?: string;   // cached Helsinki-NLP translation of response
+    response_translated?: string;   // cached translation of response
     topic_translated?: string;
     question_translated?: string;
     isTemporary?: boolean;          // true if just history, false if explicitly saved
@@ -88,7 +88,7 @@ export function deleteReflection(id: string): void {
     writeJson(STORAGE_KEY, reflections);
 }
 
-/** Cache Helsinki-NLP translations on an existing saved reflection */
+/** Keep the translation with the reflection, so that it is asked for only once */
 export function updateReflectionTranslation(id: string, translations: { response_translated?: string, topic_translated?: string, question_translated?: string }): void {
     const reflections = loadReflections().map(r =>
         r.id === id ? { ...r, ...translations } : r

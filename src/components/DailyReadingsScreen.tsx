@@ -107,7 +107,7 @@ export default function DailyReadingsScreen({ onBack }: { onBack: () => void }) 
     const closeWindow = () => setOpenWindow(null);
     /** The part that is open in the reader. */
     const [reader, setReader] = useState<{ id: string; follows: boolean } | null>(null);
-    const [aiTopic, setAiTopic] = useState<{ topicName: string; contextStr: string; source: string; tab: 'chat' | 'saved' } | null>(null);
+    const [aiTopic, setAiTopic] = useState<{ topicName: string; source: string; tab: 'chat' | 'saved' } | null>(null);
 
     // ─── The texts ─────────────────────────────────────────────────────────
 
@@ -198,7 +198,7 @@ export default function DailyReadingsScreen({ onBack }: { onBack: () => void }) 
     const copyNote = savedOn && (localISODate(savedOn) === today
         ? t.copyToday(savedOn.toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit' }))
         : t.copy(savedOn.toLocaleDateString(locale, { month: 'long', day: 'numeric' })));
-    const askAbout = (part: Part) => setAiTopic({ ...topicOf(part, language), tab: 'chat' });
+    const askAbout = (part: Part) => setAiTopic({ ...topicOf(part, parts, language), tab: 'chat' });
     const isReflectionNoted = isReflectionMissing && day !== null && savedAt === null && day.fromOurBible !== 'all';
 
     return (
@@ -319,16 +319,15 @@ export default function DailyReadingsScreen({ onBack }: { onBack: () => void }) 
                 isOpen={openWindow === 'topics'}
                 onClose={closeWindow}
                 options={openWindow === 'topics' ? topicsOfDay(parts, language) : []}
-                onSelect={({ topicName, contextStr, source: from }) => { closeWindow(); setAiTopic({ topicName, contextStr, source: from, tab: 'chat' }); }}
-                onOpenChat={() => { closeWindow(); setAiTopic({ topicName: 'General', contextStr: '', source: 'Daily Readings', tab: 'chat' }); }}
-                onOpenSaved={() => { closeWindow(); setAiTopic({ topicName: 'General', contextStr: '', source: 'Daily Readings', tab: 'saved' }); }}
+                onSelect={({ topicName, source: from }) => { closeWindow(); setAiTopic({ topicName, source: from, tab: 'chat' }); }}
+                onOpenChat={() => { closeWindow(); setAiTopic({ topicName: 'General', source: 'Daily Readings', tab: 'chat' }); }}
+                onOpenSaved={() => { closeWindow(); setAiTopic({ topicName: 'General', source: 'Daily Readings', tab: 'saved' }); }}
                 language={language}
             />
             <SettingsModal isOpen={openWindow === 'settings'} onClose={closeWindow} />
             <AIModal
                 isOpen={aiTopic !== null}
                 onClose={() => setAiTopic(null)}
-                contextStr={aiTopic?.contextStr ?? ''}
                 topicName={aiTopic?.topicName ?? ''}
                 source={aiTopic?.source ?? 'Daily Readings'}
                 language={language}

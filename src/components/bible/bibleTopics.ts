@@ -4,7 +4,7 @@ import { formatCitation } from '../../utils/textSanitizer';
 import type { TopicOption } from '../AITopicSelectionModal';
 
 const SOURCE = 'Bible in a Year';
-const divider = (id: string): TopicOption => ({ id, type: 'divider', title: '', topicName: '', source: '', contextStr: '' });
+const divider = (id: string): TopicOption => ({ id, type: 'divider', title: '', topicName: '', source: '' });
 const beginning = (text: string) => {
     const words = text.replace(/\[\d+\]\s*/g, '').trim();
     return words.length > 90 ? words.substring(0, 90).replace(/\s+[^\s]*$/, '...') : words;
@@ -21,17 +21,17 @@ export function topicsOf(readings: readonly BibleReading[], language: Language):
             ...(index > 0 ? [divider(`div-reading-${index}`)] : []),
             ...(chapters.length > 1 ? [{
                 id: `sec-${index}`, type: 'section' as const, title: isSpanish ? 'Reflexiona sobre la lectura completa...' : 'Discuss the full reading...',
-                subtitle: '', contextStr: '', topicName: `${reading.title} (${citation})`, source: SOURCE, previewText: '',
+                subtitle: '', topicName: `${reading.title} (${citation})`, source: SOURCE, previewText: '',
                 iconType: 'chat' as const, eyebrow: reading.title, eyebrowHighlight: citation,
             }] : []),
             ...chapters.map(({ title, text }, at) => ({
-                id: `chap-${index}-${at}`, type: 'chapter' as const, title: formatCitation(title, language), subtitle: '', contextStr: '',
+                id: `chap-${index}-${at}`, type: 'chapter' as const, title: formatCitation(title, language), subtitle: '',
                 topicName: `${reading.title} (${title})`, source: SOURCE, previewText: beginning(text), iconType: 'reading' as const, eyebrow: reading.title,
             })),
         ];
     });
     return [...options, divider('div-general'), {
         id: 'general', type: 'general', title: isSpanish ? '¿Sobre qué más preferirías discutir o reflexionar?' : 'What else would you prefer to discuss or reflect on?',
-        topicName: isSpanish ? 'Reflexión General' : 'General Reflection', contextStr: '', source: SOURCE, iconType: 'chat', eyebrow: 'General',
+        topicName: isSpanish ? 'Reflexión General' : 'General Reflection', source: SOURCE, iconType: 'chat', eyebrow: 'General',
     }];
 }

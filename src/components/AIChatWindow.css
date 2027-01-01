@@ -50,6 +50,9 @@
     font-family: var(--font-body);
     font-size: 1.125rem;
     line-height: 1.5;
+    /* The paragraphs and lists of an answer */
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
 }
 
 .ai-message.user {
@@ -716,6 +719,8 @@
 }
 
 .ai-saved-card-v2-response {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
     font-family: var(--font-body);
     font-size: 1.125rem;
     color: rgba(255, 255, 255, 0.85);

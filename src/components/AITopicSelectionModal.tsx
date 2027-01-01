@@ -10,7 +10,6 @@ export interface TopicOption {
   title: string;
   subtitle?: string;
   topicName: string;
-  contextStr: string;
   source: string;
   previewText?: string;
   iconType?: 'book' | 'reading' | 'chat';

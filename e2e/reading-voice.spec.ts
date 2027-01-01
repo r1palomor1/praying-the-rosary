@@ -129,6 +129,39 @@ for (const language of ['en', 'es'] as const) {
     });
 }
 
+const ANSWERS = {
+    en: { ask: 'Ask a spiritual question...', companion: 'Ask AI Companion', play: 'Play audio', answer: 'St. Paul writes: “Hope does not disappoint us” (Romans 5:5).\n\n- Pray with Psalm 23:1-4.\n- Wait for the Lord.\n\nHe is near in 2027 too.' },
+    es: { ask: 'Haz una pregunta espiritual...', companion: 'Preguntar al Compañero IA', play: 'Reproducir audio', answer: 'San Pablo escribe: «La esperanza no defrauda» (Romanos 5:5).\n\n- Ora con el Salmo 23:1-4.\n- Espera en el Señor.\n\nÉl está cerca también en 2027.' },
+};
+for (const language of ['en', 'es'] as const) {
+    test(`the chosen voice also reads an answer of the AI, ${language}`, async ({ page, context }) => {
+        const t = { ...WORDS[language], ...ANSWERS[language] };
+        await startWithData(context, { rosary_settings: JSON.stringify({ language, readingVoices: { [language]: 'female' } }) });
+        await context.addInitScript(hearVoices);
+        await context.route('**/api/ai-chat', (route) => route.fulfill({ json: { response: t.answer }, headers: { 'access-control-allow-origin': '*' } }));
+        await page.goto('/');
+        await openVoices(page, t);
+        await page.getByRole('button', { name: t.download, exact: true }).click();
+        await expect(page.getByText(t.here)).toBeVisible({ timeout: 30_000 });
+        await page.goto('/');
+        await page.getByRole('button', { name: t.companion }).first().click();
+        await page.getByPlaceholder(t.ask).fill('?');
+        await page.keyboard.press('Enter');
+        // The greeting has the first one
+        await expect(page.getByRole('button', { name: t.play })).toHaveCount(2);
+        await page.getByRole('button', { name: t.play }).last().click();
+        // Four paragraphs, and at the end the button is ready again
+        await expect.poll(async () => (await heard(page)).sounds.length, { timeout: 15_000 }).toBeGreaterThanOrEqual(4);
+        await expect(page.getByRole('button', { name: t.play }).last()).toBeVisible();
+        const { sounds, phone } = await heard(page);
+        expect(phone, 'only one voice reads').toEqual([]);
+        for (const { seconds, loudest } of sounds) {
+            expect(seconds).toBeGreaterThan(0.5);
+            expect(loudest).toBeGreaterThan(0.1);
+        }
+    });
+}
+
 test('a voice with a damaged file is read by the phone, and can be downloaded again', async ({ page, context }) => {
     const t = WORDS.en;
     await startWithData(context, { rosary_settings: JSON.stringify({ language: 'en', readingVoices: { en: 'male' } }) });

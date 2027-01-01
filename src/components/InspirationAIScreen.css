@@ -331,6 +331,7 @@
 }
 
 .inspiration-result-body {
+  white-space: pre-wrap;
   font-size: 0.95rem;
   line-height: 1.7;
   color: var(--inspiration-text);

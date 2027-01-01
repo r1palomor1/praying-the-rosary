@@ -1288,16 +1288,27 @@ Fixes B-13. Needs O-2, O-3 and O-4.
 
 **Checked on the official pages on December 26, 2026:** Hugging Face gives free accounts no credits. Cloudflare still gives 10,000 neurons a day, and Groq 100 requests a day per model. Both offer models that are much newer than the Llama 3.1 8B used until now. Check again before building.
 
-**Next phase, agreed with the owner.** State of the code on January 1, 2027, to know before building:
+**Built on January 1, 2027, all but what needs the accounts. Not uploaded yet, and not confirmed by the owner.** The owner put the accounts off on that day ("we can hold off on the account setup"). So no answer of a real model has been seen yet. Without keys, each route answers 503 `ai_not_configured`; the live app loses nothing, because its AI has always failed since Hugging Face stopped being free.
 
-- All three routes still use Hugging Face and always fail: `api/ai-chat.js` (Llama 3.1 8B, then Mistral 7B, 300 tokens), `api/sermon.js`, `api/translate.js` (one request for each sentence). `api/health.js` only says whether the old key exists.
-- **Leak (T5.1.1), moderate:** `ai-chat.js` still writes the length and the first six characters of the key into the log of Vercel, which only the owner can read. `[AI Debug]` is gone from the app already.
-- `api/_lib/rateLimiter.js` always says yes. `runChain` and `askProvider` in `api/_lib/chain.js` are ready and tested (T4.1.3), and the app only gets codes (`http.js`).
-- In the app: `AIContext.tsx` asks `ai-chat`, `InspirationAIScreen.tsx` asks `sermon` and `translate`, `AIChatWindow.tsx` asks `translate`, all through `apiPost`. The form of the answers must stay, because an open app can be older than the server.
-- The Bible in both languages and the day of the Church are in the app and can be read on the server with `ownFile` in `api/_lib/http.js`. So T5.1.4, step 5 needs no new source.
-- The voices of Phase 4.6 also read the AI answers, and were never heard with one. Check it in this phase.
-- Saved reflections and inspirations are data of the owner (`savedReflections.ts`, `savedInspirations.ts`): their keys and shapes stay.
-- Waits for the owner: the accounts and keys (O-2, O-3, O-4; for Preview and for Production), OpenRouter yes or no (recommended: no, since some of its free models may keep prompts), the text for someone who thinks of harming themselves, in both languages, and the choice of the model by its answers.
+*Limits, read again on the official pages on January 1, 2027.* Cloudflare: 10,000 neurons a day, new at 00:00 UTC, then it stops with an error and never bills; 300 requests a minute; no training with the texts, and they are not kept. Groq: for each model 10 requests a minute, 100 a day, 8,000 tokens a minute, 200,000 a day; texts are not kept by default, and its page says nothing about training.
+
+*On the server* (`api/_lib/ai/`):
+
+- `client.js`: both services, the order of the models, rests after 401, 403, 429 and an empty daily allowance, another model of an accepted family when one is gone. `answer.js`: cleans an answer, and leaves quotation marks only around words that really stand in our Bible. `scripture.js`: finds the passages for a question and opens them in our Bible. `route.js`: what the three routes share. Limits for each address: 10 questions in 5 minutes and 60 a day; translations 20 and 100.
+- The app sends the name of the reading, never its text, and the server takes the passage from our own Bible. **Until now the official text of the readings and of the Popes went to the AI service with every question** (moderate: a matter of licences, no personal data).
+- The leak of T5.1.1 is gone. So are `logger.js`, `errorHandler.js`, `test-nllb.js` and the package of Hugging Face.
+
+*In the app:* an answer keeps its paragraphs and lists; a question goes along with the last ones; nothing is translated before somebody reads it in the other language, and then only once; the card of the Popes' words is no longer among the topics of the AI, and the sparkle beside them talks about the Gospel of the day. The voices outside the Rosary read an answer paragraph by paragraph: checked in both languages with invented answers. Saved reflections and inspirations keep their keys and shapes.
+
+*Different from the tasks below, on purpose:* no OpenRouter (the owner's decision). No translator of the browser (T5.1.5), because it would put the verses of the Bible into free words. `InspirationAIScreen.tsx` keeps its old pieces of speech, because the saved place in an inspiration is counted in them; for Phase 5.2.
+
+**What is left, in this order:**
+
+1. The owner approves the texts for a person in danger (988), for "the companion is resting", for "asked too often" and for a translation that failed. `src/utils/inDanger.js` recognises such a question in both languages and is tested, but **nothing uses it yet**. The AI must not go live with keys before this is built in: the app answers by itself and sends nothing.
+2. All checks on the finished build, then the upload to the test branch.
+3. When the owner is ready, one at a time: Cloudflare (O-2), Groq (O-3), the keys in Vercel for Preview and for Production (O-4), and a new deployment. The token of Cloudflare is shown only once: make it at the moment when it goes into Vercel.
+4. With the keys: see whether Cloudflare accepts `reasoning_effort` and `chat_template_kwargs` in this form of request (its pages do not say so clearly), then `scripts/ai/README.md` for the answers of the models side by side. The owner chooses. The field `model` is accepted only on a preview.
+5. The exit check, and the owner removes the old key at Hugging Face and in Vercel.
 
 #### T5.1.1 — Stop leaking details [Fix]
 
@@ -1944,9 +1955,9 @@ Tick a task only when its "Done when" is met. Tick a phase only when its exit ch
 ## Owner actions
 
 - [x] **O-1** Export a backup from the live app on every device (before Phase 1.1)
-- [ ] **O-2** Free Cloudflare account and Workers AI token (before Phase 5.1)
-- [ ] **O-3** Free Groq account and key (before Phase 5.1)
-- [ ] **O-4** Add the keys in Vercel (before Phase 5.1)
+- [ ] **O-2** Free Cloudflare account and Workers AI token (before Phase 5.1; put off by the owner on January 1, 2027)
+- [ ] **O-3** Free Groq account and key (before Phase 5.1; put off by the owner on January 1, 2027)
+- [ ] **O-4** Add the keys in Vercel (before Phase 5.1; put off by the owner on January 1, 2027)
 - [x] **O-5** Choose the prayer voices (English and Spanish) (before Task T2.2.2)
 - [x] **O-6** Approve the Bible editions (before Task T4.2.1)
 - [ ] **O-7** Approve the daily source check (before Task T4.1.5)
@@ -2128,13 +2139,13 @@ Tick a task only when its "Done when" is met. Tick a phase only when its exit ch
 
 ### Phase 5.1 — AI routes that repair themselves
 
-- [ ] **T5.1.1** Stop leaking details · Fix
-- [ ] **T5.1.2** One AI client with several providers · Fix
-- [ ] **T5.1.3** Fair-use limits · Fix
-- [ ] **T5.1.4** Safe input and better answers · Fix
-- [ ] **T5.1.5** Translation without the old models · Fix
-- [ ] **T5.1.6** Remove Hugging Face · Change
-- [ ] **T5.1.7** A small quality check · Upgrade
+- [ ] **T5.1.1** Stop leaking details · Fix — *built January 1, 2027, not uploaded yet*
+- [ ] **T5.1.2** One AI client with several providers · Fix — *built January 1, 2027, tested with invented services; waits for the accounts*
+- [ ] **T5.1.3** Fair-use limits · Fix — *built on the server January 1, 2027; the text in the app waits for the owner's approval*
+- [ ] **T5.1.4** Safe input and better answers · Fix — *built January 1, 2027, except step 8 (988), whose text waits for the owner's approval*
+- [ ] **T5.1.5** Translation without the old models · Fix — *built January 1, 2027, without the translator of the browser; waits for the accounts*
+- [ ] **T5.1.6** Remove Hugging Face · Change — *gone from the code January 1, 2027; the owner still removes the old key*
+- [ ] **T5.1.7** A small quality check · Upgrade — *questions and script ready January 1, 2027; waits for the accounts*
 - [ ] **Phase 5.1 exit check passed and confirmed by the owner**
 
 ### Phase 5.2 — AI that feels like part of the app

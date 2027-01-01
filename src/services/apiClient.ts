@@ -4,11 +4,14 @@ export type ApiProblem = 'offline' | 'timeout' | 'unavailable' | 'rate_limited' 
 
 export class ApiError extends Error {
     readonly kind: ApiProblem;
+    /** After too many questions: how long until the next one, in milliseconds. */
+    readonly waitMs?: number;
 
-    constructor(kind: ApiProblem, about: string) {
+    constructor(kind: ApiProblem, about: string, waitMs?: number) {
         super(`${about}: ${kind}`);
         this.name = 'ApiError';
         this.kind = kind;
+        this.waitMs = waitMs;
     }
 }
 
@@ -39,7 +42,7 @@ async function send(route: string, url: string, init: RequestInit): Promise<unkn
     } catch {
         throw new ApiError(navigator.onLine ? 'unavailable' : 'offline', route);
     }
-    if (!response.ok) throw new ApiError(problemOfStatus(response.status), route);
+    if (!response.ok) throw new ApiError(problemOfStatus(response.status), route, Number(response.headers.get('Retry-After')) * 1000 || undefined);
     return response.json().catch(() => { throw new ApiError('unavailable', route); });
 }
 

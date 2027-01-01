@@ -332,7 +332,6 @@ export function PrayerSelectionScreen({ onSelectRosary, onStartRosaryWithContinu
                 <AIModal
                     isOpen={isAIModalOpen}
                     onClose={() => setIsAIModalOpen(false)}
-                    contextStr=""
                     topicName="General"
                     source="Home Screen"
                     language={language}

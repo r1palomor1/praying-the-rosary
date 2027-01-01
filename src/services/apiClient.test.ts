@@ -49,6 +49,13 @@ describe('what can go wrong', () => {
         expect(await problemOf(apiGet('readings'))).toBe(kind);
     });
 
+    it('too many questions: it knows how long to wait', async () => {
+        answerWith(() => reply({ error: 'rate_limited' }, 429, { 'Retry-After': '240' }));
+        await expect(apiPost('ai-chat', {})).rejects.toMatchObject({ kind: 'rate_limited', waitMs: 240_000 });
+        answerWith(() => reply({ error: 'rate_limited' }, 429));
+        await expect(apiPost('ai-chat', {})).rejects.toMatchObject({ kind: 'rate_limited', waitMs: undefined });
+    });
+
     it('an answer that is not JSON', async () => {
         answerWith(() => reply('<html>Sign in</html>'));
         expect(await problemOf(apiGet('readings'))).toBe('unavailable');

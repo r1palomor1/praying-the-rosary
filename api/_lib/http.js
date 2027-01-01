@@ -36,7 +36,7 @@ const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
  * Asks a source, with a limit that also covers reading the answer. After a lost connection, a 429 or a
  * server error it tries again. After its limit it does not: whoever asked has waited long enough.
  */
-export async function fetchWithTimeout(url, { timeoutMs = 5000, retries = 1, signal, headers, redirect } = {}) {
+export async function fetchWithTimeout(url, { timeoutMs = 5000, retries = 1, signal, headers, redirect, method, body } = {}) {
     for (let left = retries; ; left--) {
         // Made by hand: AbortSignal.any and .timeout are not certain to exist at the edge
         const limit = new AbortController();
@@ -45,7 +45,7 @@ export async function fetchWithTimeout(url, { timeoutMs = 5000, retries = 1, sig
         if (signal?.aborted) stop();
         signal?.addEventListener('abort', stop);
         try {
-            const response = await fetch(url, { headers: { 'User-Agent': 'PrayingTheRosaryApp/1.0', ...headers }, signal: limit.signal, ...(redirect && { redirect }) });
+            const response = await fetch(url, { headers: { 'User-Agent': 'PrayingTheRosaryApp/1.0', ...headers }, signal: limit.signal, ...(redirect && { redirect }), ...(method && { method, body }) });
             if (left <= 0 || (response.status !== 429 && response.status < 500)) return response;
         } catch (error) {
             if (left <= 0 || limit.signal.aborted) throw error;
@@ -91,6 +91,7 @@ export const corsHeaders = (origin) => ({
         'Access-Control-Allow-Origin': origin,
         'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
         'Access-Control-Allow-Headers': 'Content-Type',
+        'Access-Control-Expose-Headers': 'Retry-After',
     }),
 });
 

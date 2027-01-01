@@ -2,18 +2,12 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import biblePlan from '../../src/data/bibleInYearPlan.json';
-import chat from '../ai-chat.js';
 import bible from '../bible.js';
 import health, { forgetHealth } from '../health.js';
 import liturgy from '../liturgy.js';
 import readings from '../readings.js';
-import sermon from '../sermon.js';
-import translate from '../translate.js';
 import vatican from '../vatican-reflection.js';
 import { forgetFailures } from './chain.js';
-
-const ai = vi.hoisted(() => ({ chatCompletion: vi.fn(), translation: vi.fn() }));
-vi.mock('@huggingface/inference', () => ({ HfInference: class { chatCompletion = ai.chatCompletion; translation = ai.translation; } }));
 
 const GOOD = 'public, s-maxage=3600, stale-while-revalidate=86400, stale-if-error=604800';
 const SECRET = 'connect ECONNREFUSED 10.0.0.7 at /var/task/api/file.js:12';
@@ -33,7 +27,6 @@ const node = (route, req) => new Promise((resolve) => {
     };
     route({ method: 'GET', headers: {}, query: {}, ...req }, res);
 });
-const post = (route, body) => node(route, { method: 'POST', body });
 
 /** Invented pages: only their structure is real. */
 const saved = (name) => readFileSync(`src/test/fixtures/readings/${name}`, 'utf8');
@@ -46,11 +39,10 @@ const NOW = new Date(`${SUNDAY}T23:00:00Z`);
 beforeEach(() => {
     vi.useFakeTimers({ now: NOW, toFake: ['Date'] });
     forgetFailures();
-    vi.stubEnv('HUGGINGFACE_API_KEY', 'hf_invented');
+    for (const name of ['CLOUDFLARE_ACCOUNT_ID', 'CLOUDFLARE_API_TOKEN', 'GROQ_API_KEY']) vi.stubEnv(name, 'invented-key');
+    vi.stubEnv('AI_MODELS', '');
     for (const level of ['log', 'warn', 'error']) vi.spyOn(console, level).mockImplementation(() => {});
     source(() => { throw new Error(SECRET); });
-    ai.chatCompletion.mockReset();
-    ai.translation.mockReset();
     forgetHealth();
 });
 afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); vi.restoreAllMocks(); });
@@ -69,9 +61,6 @@ describe('a failure says only a code', () => {
         ['readings', () => node(readings, { query: { date: '122326' } }), 'readings_unavailable'],
         ['vatican-reflection', () => get(vatican, { date: '2026-12-23' }), 'reflection_unavailable'],
         ['liturgy', () => get(liturgy, { date: '2026-12-23' }), 'calendar_unavailable'],
-        ['ai-chat', () => { ai.chatCompletion.mockRejectedValue(new Error(SECRET)); return post(chat, { userPrompt: 'Invented' }); }, 'ai_unavailable'],
-        ['sermon', () => { ai.chatCompletion.mockRejectedValue(new Error(SECRET)); return post(sermon, { sourceText: 'Invented' }); }, 'ai_unavailable'],
-        ['translate', () => { ai.translation.mockRejectedValue(new Error(SECRET)); return post(translate, { text: 'Invented', from: 'en', to: 'es' }); }, 'translation_unavailable'],
     ])('%s', async (_, ask, error) => {
         expect(await ask()).toEqual({ status: 502, body: { error }, cache: 'no-store' });
     });
@@ -80,12 +69,6 @@ describe('a failure says only a code', () => {
         source(() => new Response('Checking connection', { status: 403 }));
         expect(await node(readings, { query: { date: '122326' } })).toMatchObject({ status: 502, body: { error: 'readings_unavailable' } });
         expect(await get(vatican, { date: '2026-12-23' })).toMatchObject({ status: 502, body: { error: 'reflection_unavailable' } });
-    });
-
-    it.each([['ai-chat', chat, { userPrompt: 'x' }], ['sermon', sermon, { sourceText: 'x' }], ['translate', translate, { text: 'x', from: 'en', to: 'es' }]])('%s without a key', async (_, route, body) => {
-        vi.stubEnv('HUGGINGFACE_API_KEY', '');
-        vi.stubEnv('HUGGING_FACE_API_KEY', '');
-        expect(await post(route, body)).toEqual({ status: 503, body: { error: 'ai_not_configured' }, cache: 'no-store' });
     });
 
     it('nowhere does a route send the words of an error', () => {
@@ -106,16 +89,12 @@ describe('a wrong question is refused before a source is asked', () => {
         expect(fetch).not.toHaveBeenCalled();
     });
 
-    it('readings, liturgy, sermon, translate', async () => {
+    it('readings, liturgy', async () => {
         for (const query of [{}, { date: '023026' }, { date: '122326', lang: 'fr' }, { date: ['2026-12-23', '2026-12-24'] }]) {
             expect(await node(readings, { query })).toMatchObject({ status: 400, body: { error: 'bad_request' } });
         }
         expect(await get(liturgy, { date: '2026-02-30' })).toMatchObject({ status: 400 });
         expect(await get(liturgy, { date: '2026-12-23', locale: 'fr' })).toMatchObject({ status: 400 });
-        expect(await post(sermon, {})).toMatchObject({ status: 400 });
-        expect(await post(translate, { text: 'x', from: 'en', to: 'fr' })).toMatchObject({ status: 400 });
-        expect(await post(translate, undefined)).toMatchObject({ status: 400 });
-        expect(await node(chat, {})).toMatchObject({ status: 405, body: { error: 'method_not_allowed' } });
     });
 
     it('every citation of the Bible plan is short enough', () => {
@@ -234,14 +213,6 @@ describe('only a good answer is kept', () => {
         expect(await get(vatican, { date: '2026-12-23' })).toEqual({ status: 200, cache: 'no-store', body: { readings: [], reflection: null } });
     });
 
-    it('an answer of the AI is never kept', async () => {
-        ai.chatCompletion.mockResolvedValue({ choices: [{ message: { content: 'Invented answer.' } }] });
-        ai.translation.mockResolvedValue({ translation_text: 'Inventado.' });
-        expect(await post(chat, { userPrompt: 'x' })).toEqual({ status: 200, body: { response: 'Invented answer.' }, cache: 'no-store' });
-        expect(await post(sermon, { sourceText: 'x' })).toEqual({ status: 200, body: { response: 'Invented answer.' }, cache: 'no-store' });
-        expect(await post(translate, { texts: ['a', '', 'b'], from: 'en', to: 'es' })).toEqual({ status: 200, body: { translated: ['Inventado.', '', 'Inventado.'] }, cache: 'no-store' });
-        expect(await post(translate, { text: 'a', from: 'en', to: 'es' })).toMatchObject({ body: { translated: 'Inventado.' } });
-    });
 });
 
 describe('health', () => {
@@ -249,6 +220,8 @@ describe('health', () => {
         const lang = /lecturas|lang=SP|\/es\//.test(url) ? 'es' : 'en';
         if (url.endsWith('.rss')) return new Response(saved(`usccb-${lang}.rss`));
         if (url.includes('evangelizo')) return new Response(saved(url.includes('type=all') ? `evangelizo-${lang}.txt` : 'evangelizo-gospel.txt'));
+        if (url.includes('cloudflare')) return Response.json({ result: ['@cf/google/gemma-4-26b-a4b-it', '@cf/qwen/qwen3-30b-a3b-fp8'].map((name) => ({ name })) });
+        if (url.includes('groq')) return Response.json({ data: [{ id: 'openai/gpt-oss-120b' }, { id: 'qwen/qwen3.8-27b' }] });
         return new Response(saved(`vatican-${lang}.html`));
     };
     const reasons = ({ body }) => Object.fromEntries(body.sources.filter(({ ok }) => ok === false).map(({ id, reason }) => [id, reason]));
@@ -259,7 +232,7 @@ describe('health', () => {
         expect(reply).toMatchObject({ status: 200, cache: 'public, s-maxage=600' });
         expect(Object.keys(reply.body)).toEqual(['checkedAt', 'sources']);
         expect(reply.body.sources.map(({ id }) => id)).toEqual([
-            ...['usccb-feed', 'evangelizo', 'vatican-news'].flatMap((id) => [`${id}-en`, `${id}-es`]), 'ai-hugging-face',
+            ...['usccb-feed', 'evangelizo', 'vatican-news'].flatMap((id) => [`${id}-en`, `${id}-es`]), 'ai-cloudflare', 'ai-groq',
         ]);
         expect(reasons(reply)).toEqual({});
         expect(reply.body.sources[0]).toEqual({ id: 'usccb-feed-en', ok: true, ms: expect.any(Number) });
@@ -285,17 +258,18 @@ describe('health', () => {
         expect(reasons(await node(health, {}))).toEqual({ 'usccb-feed-en': 'wrong_date', 'usccb-feed-es': 'wrong_date' });
     });
 
-    it('says whether the AI has a key, without using it or showing it', async () => {
+    it('the AI: whether the key is there and good, and the models too. It asks no question, and shows no key', async () => {
         source(allWell);
-        const aiOf = (reply) => reply.body.sources.at(-1);
         const reply = await node(health, {});
-        expect(aiOf(reply)).toEqual({ id: 'ai-hugging-face', ok: null, ms: 0, reason: 'not_checked' });
-        expect(JSON.stringify(reply)).not.toMatch(/hf_|KEY/);
-        vi.stubEnv('HUGGINGFACE_API_KEY', '');
-        vi.stubEnv('HUGGING_FACE_API_KEY', '');
+        expect(fetch.mock.calls.map(([url]) => url).filter((url) => /cloudflare|groq/.test(url)).join(' ')).not.toMatch(/completions/);
+        expect(JSON.stringify(reply)).not.toMatch(/invented-key|KEY|TOKEN/);
         forgetHealth();
-        expect(aiOf(await node(health, {}))).toEqual({ id: 'ai-hugging-face', ok: false, ms: 0, reason: 'not_configured' });
-        expect(ai.chatCompletion).not.toHaveBeenCalled();
+        vi.stubEnv('GROQ_API_KEY', '');
+        source((url) => (url.includes('cloudflare') ? new Response('{}', { status: 401 }) : allWell(url)));
+        expect(reasons(await node(health, {}))).toEqual({ 'ai-cloudflare': 'http_401', 'ai-groq': 'not_configured' });
+        forgetHealth();
+        source((url) => (url.includes('cloudflare') ? Response.json({ result: [{ name: '@cf/acme/other' }] }) : allWell(url)));
+        expect(reasons(await node(health, {}))).toMatchObject({ 'ai-cloudflare': 'model_gone' });
     });
 
     it('asks the sources at most once in 10 minutes', async () => {

@@ -52,9 +52,9 @@ export async function askProvider(provider, input, signal) {
 
 /**
  * Gives `{ data, source, tried }` of the first provider with a usable answer. The next one starts when
- * the last one failed, or has not answered after 2.5 seconds. When none helps, the error has `tried`.
+ * the last one failed, or has not answered after its head start. When none helps, the error has `tried`.
  */
-export function runChain(providers, input, { budgetMs = 8000 } = {}) {
+export function runChain(providers, input, { budgetMs = 8000, headStartMs = HEAD_START_MS } = {}) {
     const able = providers.filter((provider) => provider.supports(input));
     const rested = able.filter((provider) => !isResting(provider));
     // When all of them rest there is nobody else to ask, and someone is waiting for an answer
@@ -88,7 +88,7 @@ export function runChain(providers, input, { budgetMs = 8000 } = {}) {
             const attempt = { id: provider.id, outcome: 'unfinished', ms: Date.now() };
             tried.push(attempt);
             running.set(provider.id, attempt);
-            headStart = setTimeout(startNext, HEAD_START_MS);
+            headStart = setTimeout(startNext, headStartMs);
 
             askProvider(provider, input, stop.signal).then(({ outcome, ms, data }) => {
                 if (isOver) return; // Another one was faster. That is no failure.

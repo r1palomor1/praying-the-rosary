@@ -1,25 +1,23 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Send, AlertCircle, ChevronDown, ChevronUp, Play, Square, Bookmark, BookmarkCheck, Trash2, Star } from 'lucide-react';
 import { useAI } from '../context/AIContext';
-import { apiPost } from '../services/apiClient';
+import { translateTexts } from '../services/translate';
 import { requestAudio, stopAudioOf } from '../audio/audioOwner';
-import { sanitizeAIResponseForSpeech } from '../utils/textSanitizer';
+import { lastTurns, LONGEST_QUESTION, spokenParagraphs, type ChatMessage } from '../utils/aiConversation';
+import { localISODate } from '../utils/dates';
 import { scrollToEnd } from '../utils/scrolling';
 import { saveReflection, loadReflections, deleteReflection, updateReflectionFlags, updateReflectionTranslation, deriveCategory, type SavedReflection } from '../utils/savedReflections';
 
 import { EmptyState } from './ui/EmptyState';
 import './AIChatWindow.css';
 
-interface Message {
-  id: string;
-  role: 'user' | 'ai';
-  content: string;
-  isError?: boolean;
+interface Message extends ChatMessage {
   savedId?: string; // set after saving
 }
 
 interface AIChatWindowProps {
-  contextStr: string;
+  /** What the app itself says about a mystery of the Rosary. */
+  contextStr?: string;
   topicName?: string;
   source?: string;       // "Daily Readings" | "Bible in a Year" | etc.
   initialMessage?: string;
@@ -29,8 +27,9 @@ interface AIChatWindowProps {
 
 type ActiveTab = 'chat' | 'saved';
 
-export function AIChatWindow({ contextStr, topicName, source = 'Daily Readings', initialMessage, language = 'en', startTab = 'chat' }: AIChatWindowProps) {
+export function AIChatWindow({ contextStr = '', topicName, source = 'Daily Readings', initialMessage, language = 'en', startTab = 'chat' }: AIChatWindowProps) {
   const { sendMessage, aiEnabled } = useAI();
+  const lang = language === 'es' ? 'es' : 'en';
   const [activeTab, setActiveTab] = useState<ActiveTab>(startTab);
   // The greeting is there from the start. Added later, it would appear a moment after the window.
   const [messages, setMessages] = useState<Message[]>(() => initialMessage ? [{ id: 'greeting', role: 'ai', content: initialMessage }] : []);
@@ -96,46 +95,30 @@ export function AIChatWindow({ contextStr, topicName, source = 'Daily Readings',
       const fresh = loadReflections();
       setSavedItems(fresh);
 
-      // Lazy translate: find cards whose origin lang differs from current lang and have no cached translation
+      // What was written in the other language is translated once, when it is looked at here
       const needsTranslation = fresh.filter(r => (r.lang || 'en') !== language && !r.response_translated);
       if (needsTranslation.length === 0) return;
 
+      let isLeft = false;
       setTranslating(true);
-
       (async () => {
         for (const item of needsTranslation) {
-          try {
-            const { translated } = await apiPost<{ translated?: string[] }>('translate', { texts: [item.topic, item.question, item.response], from: item.lang || 'en', to: language });
-            if (translated && translated.length === 3) {
-              updateReflectionTranslation(item.id, {
-                topic_translated: translated[0],
-                question_translated: translated[1],
-                response_translated: translated[2],
-              });
-            }
-          } catch (e) {
-            console.warn('[AIChatWindow] Translation failed for item', item.id, e);
-          }
+          const translated = await translateTexts([item.topic, item.question, item.response], item.lang === 'es' ? 'es' : 'en', lang);
+          // The next one would fail too. It is tried again when this list is opened
+          if (!translated) break;
+          updateReflectionTranslation(item.id, { topic_translated: translated[0], question_translated: translated[1], response_translated: translated[2] });
+          if (isLeft) return;
+          setSavedItems(loadReflections());
         }
-        setSavedItems(loadReflections()); // re-render with translations
-        setTranslating(false);
+        if (!isLeft) setTranslating(false);
       })();
+      return () => { isLeft = true; };
     }
-  }, [activeTab, language]);
+  }, [activeTab, language, lang]);
 
 
   const PROMPTS: Record<string, Record<string, string[]>> = {
     en: {
-      'Words of the Pope': [
-        'Summarize the core message of this reflection.',
-        'Explain the context and audience of this message.',
-        'Unpack any challenging perspectives in this reflection.',
-        'How does this apply to my life today?',
-        'Give me 3 reflection questions based on this.',
-        'Give me one practical action I can take from this.',
-        'How does this papal reflection inspire a Rosary mystery?',
-        'Write a short prayer based on this reflection.',
-      ],
       'Rosary': [
         'Summarize this mystery and its spiritual fruit.',
         'Explain the theological depth behind this mystery.',
@@ -156,16 +139,6 @@ export function AIChatWindow({ contextStr, topicName, source = 'Daily Readings',
       ],
     },
     es: {
-      'Words of the Pope': [
-        'Resume el mensaje central de esta reflexión.',
-        'Explica el contexto y la audiencia de este mensaje.',
-        'Desarrolla las perspectivas difíciles de esta reflexión.',
-        '¿Cómo puedo aplicar esto en mi vida hoy?',
-        'Dame 3 preguntas de reflexión basadas en esto.',
-        'Dame una acción práctica que pueda tomar de esto.',
-        '¿Cómo inspira esta reflexión papal un misterio del Rosario?',
-        'Escribe una breve oración basada en esta reflexión.',
-      ],
       'Rosary': [
         'Resume este misterio y su fruto espiritual.',
         'Explica la profundidad teológica detrás de este misterio.',
@@ -187,7 +160,6 @@ export function AIChatWindow({ contextStr, topicName, source = 'Daily Readings',
     },
   };
 
-  const lang = language === 'es' ? 'es' : 'en';
   const guidancePrompts: string[] = PROMPTS[lang][source] ?? PROMPTS[lang]['default'];
 
 
@@ -199,8 +171,9 @@ export function AIChatWindow({ contextStr, topicName, source = 'Daily Readings',
   };
 
   /** The Rosary, if it was being said, pauses, and waits for the person after the answer. */
-  const speak = (segments: Parameters<ReturnType<typeof requestAudio>['speak']>[0]) => {
+  const speak = (answer: string) => {
     const isDone = () => setPlayingMsgId(null);
+    const segments = spokenParagraphs(answer, lang).map((text) => ({ text, gender: 'female' as const, postPause: 400 }));
     requestAudio('ai-chat', { onLost: isDone }).speak(segments, isDone);
   };
 
@@ -211,14 +184,7 @@ export function AIChatWindow({ contextStr, topicName, source = 'Daily Readings',
       return;
     }
     setPlayingMsgId(msgId);
-    const clean = sanitizeAIResponseForSpeech(text, language);
-    const chunks = clean.match(/[^.!?]+[.!?]+|[^.!?]+$/g) || [clean];
-    const segments = chunks.map((chunk, i) => ({
-      text: chunk.trim(),
-      gender: 'female' as const,
-      postPause: i < chunks.length - 1 ? 150 : 0,
-    }));
-    speak(segments);
+    speak(text);
   };
 
   const handleToggleBookmark = (msg: Message | { savedId?: string }) => {
@@ -274,13 +240,7 @@ export function AIChatWindow({ contextStr, topicName, source = 'Daily Readings',
     setPlayingMsgId(key);
     // Use translated content if available and current lang differs from origin
     const originLang = item.lang || 'en';
-    const textToSpeak = (originLang !== language && item.response_translated)
-      ? item.response_translated
-      : item.response;
-    const clean = sanitizeAIResponseForSpeech(textToSpeak, language);
-    const chunks = clean.match(/[^.!?]+[.!?]+|[^.!?]+$/g) || [clean];
-    const segments = chunks.map((c, i) => ({ text: c.trim(), gender: 'female' as const, postPause: i < chunks.length - 1 ? 150 : 0 }));
-    speak(segments);
+    speak((originLang !== language && item.response_translated) ? item.response_translated : item.response);
   };
 
 
@@ -295,16 +255,20 @@ export function AIChatWindow({ contextStr, topicName, source = 'Daily Readings',
     setInputValue('');
     setIsLoading(true);
 
-    const { response, error } = await sendMessage({ mysteryName: topicName, contextStr, language, userPrompt: userText });
+    const reply = await sendMessage({
+      mysteryName: topicName, language, userPrompt: userText, source, history: lastTurns(messages), date: localISODate(),
+      ...(source === 'Rosary' && { contextStr }),
+    });
     setIsLoading(false);
 
-    if (error) {
+    if ('error' in reply) {
       setMessages(prev => [...prev, {
         id: `ai-${Date.now()}`, role: 'ai',
         content: language === 'es' ? 'Lo siento, no pude procesar tu solicitud en este momento.' : 'I am sorry, I could not process your request at this time.',
         isError: true,
       }]);
-    } else if (response) {
+    } else {
+      const { response } = reply;
       // Auto-save every response as temporary implicitly
       const { category, categoryIcon } = deriveCategory(userText);
       const saved = saveReflection({
@@ -320,26 +284,7 @@ export function AIChatWindow({ contextStr, topicName, source = 'Daily Readings',
       });
       setSavedItems(loadReflections());
 
-      // Instantly trigger background translation to the other language so it's ready when they switch
-      const otherLang = language === 'es' ? 'en' : 'es';
-      apiPost<{ translated?: string[] }>('translate', { texts: [saved.topic, saved.question, saved.response], from: language, to: otherLang }).then(data => {
-        if (data?.translated?.length === 3) {
-          updateReflectionTranslation(saved.id, {
-            topic_translated: data.translated[0],
-            question_translated: data.translated[1],
-            response_translated: data.translated[2]
-          });
-          setSavedItems(loadReflections());
-        }
-      }).catch(e => console.warn('[AIChatWindow] Background auto-translation failed', e));
-
-      const aiMsg: Message = { id: `ai-${Date.now()}`, role: 'ai', content: response, savedId: saved.id };
-      setMessages(prev => {
-        const updated = [...prev, aiMsg];
-        return updated;
-      });
-      // Store user's question alongside so save button knows what was asked
-      setMessages(prev => prev.map(m => m.id === aiMsg.id ? { ...m, _question: userText } as any : m));
+      setMessages(prev => [...prev, { id: `ai-${Date.now()}`, role: 'ai', content: response, savedId: saved.id }]);
     }
   };
 
@@ -547,6 +492,7 @@ export function AIChatWindow({ contextStr, topicName, source = 'Daily Readings',
             <input
               type="text"
               className="ai-chat-input"
+              maxLength={LONGEST_QUESTION}
               placeholder={language === 'es' ? 'Haz una pregunta espiritual...' : 'Ask a spiritual question...'}
               value={inputValue}
               onChange={(e) => setInputValue(e.target.value)}
