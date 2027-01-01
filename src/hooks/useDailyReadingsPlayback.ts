@@ -1,9 +1,9 @@
 import { useCallback } from 'react';
 import { useApp } from '../context/AppContext';
-import { loadDay, loadReflection } from '../readings/loadDay';
+import { PATIENCE_MS, loadDay, loadReflection, type LoadedReadings, type LoadedReflection } from '../readings/loadDay';
 import { isAllThere, partsOf, type Part } from '../readings/parts';
 import { isDayBegun, progressOf } from '../readings/readingMarks';
-import { getReadingsPlayer, killDailyReadingsPlayback, playReadings, resumeReadings } from '../readings/readingsPlayer';
+import { getReadingsPlayer, killDailyReadingsPlayback, noteLoadedDay, playReadings, resumeReadings } from '../readings/readingsPlayer';
 import { useReadingMarks, useReadingsPlayer } from '../readings/useReadingMarks';
 import type { Language } from '../types';
 import { getLiturgicalColorHex } from '../utils/liturgicalCalendar';
@@ -19,12 +19,21 @@ interface TextOfDay {
 
 const NO_PARTS: Part[] = [];
 
-/** Fails when there are no readings. */
+/** When the server is slow, the readings are out of our Bible, and the words of the Popes follow at the end. Fails when there are no readings. */
 async function loadTextOfDay(date: string, language: Language): Promise<TextOfDay> {
-    const [{ day, savedAt }, { reflection, isMissing }] = await Promise.all([loadDay(date, language), loadReflection(date, language)]);
+    const popes = loadReflection(date, language);
+    const [{ day, savedAt }, answer] = await Promise.all([
+        new Promise<LoadedReadings>((resolve, reject) => {
+            loadDay(date, language, { onLate: (day) => resolve({ day, savedAt: null }) }).then(resolve, reject);
+        }),
+        Promise.race([popes, new Promise<null>((resolve) => { setTimeout(() => resolve(null), PATIENCE_MS); })]),
+    ]);
     if (!day) throw new Error('There are no readings for this day');
+    const title = day.title ?? '';
+    if (!answer) void popes.then(({ reflection }) => noteLoadedDay({ date, language, title, parts: partsOf(day, reflection, language) }));
+    const { reflection, isMissing }: LoadedReflection = answer ?? { reflection: null, isMissing: true };
     const parts = partsOf(day, reflection, language);
-    return { title: day.title ?? '', parts, isWhole: !isMissing && savedAt === null && !day.fromOurBible && isAllThere(parts) };
+    return { title, parts, isWhole: !isMissing && savedAt === null && !day.fromOurBible && isAllThere(parts) };
 }
 
 /** The quick play of Daily Readings on Home. The voice itself is in src/readings/readingsPlayer.ts. `date` is YYYY-MM-DD. */

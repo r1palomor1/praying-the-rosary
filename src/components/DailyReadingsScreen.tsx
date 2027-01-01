@@ -47,6 +47,7 @@ const WORDS = {
         source: 'Source', open: 'Open at USCCB', tryAgain: 'Try again',
         missing: 'The readings could not be loaded. Check your connection, or read them in your own Bible.',
         ours: 'The official text could not be loaded. These are the passages of this day’s Mass, in the words of the World English Bible.',
+        slow: 'The source is slow to answer. Meanwhile, these are the passages of this day’s Mass, in the words of the World English Bible. The official text follows.',
         ourPsalm: 'The official psalm could not be loaded. This is the same psalm, in the words of the World English Bible.',
         noReflection: 'The words of the Popes could not be loaded.',
         copyToday: (time: string) => `The source does not answer. This is the copy saved today, ${time}.`,
@@ -59,6 +60,7 @@ const WORDS = {
         source: 'Fuente', open: 'Abrir en USCCB', tryAgain: 'Intentar de nuevo',
         missing: 'Las lecturas no se pudieron cargar. Revisa tu conexión, o léelas en tu propia Biblia.',
         ours: 'El texto oficial no se pudo cargar. Estos son los pasajes de la Misa de este día, con las palabras de la Santa Biblia libre.',
+        slow: 'La fuente tarda en responder. Mientras tanto, estos son los pasajes de la Misa de este día, con las palabras de la Santa Biblia libre. El texto oficial llegará después.',
         ourPsalm: 'El salmo oficial no se pudo cargar. Este es el mismo salmo, con las palabras de la Santa Biblia libre.',
         noReflection: 'Las palabras de los Papas no se pudieron cargar.',
         copyToday: (time: string) => `La fuente no responde. Esta es la copia guardada hoy, ${time}.`,
@@ -116,7 +118,10 @@ export default function DailyReadingsScreen({ onBack }: { onBack: () => void }) 
 
     // ─── The texts ─────────────────────────────────────────────────────────
 
-    const { day, savedAt, reflection, isReflectionMissing, isLoading, isReloading, isReflectionReloading, reload } = useDailyReadings(date, language);
+    const voice = useReadingsPlayer();
+    const isVoiceHere = voice.status !== 'idle' && voice.date === date;
+    const isInUse = reader !== null || isVoiceHere;
+    const { day, savedAt, reflection, isReflectionMissing, isLate, isLoading, isReloading, isReflectionReloading, reload } = useDailyReadings(date, language, isInUse);
     const parts = useMemo(() => partsOf(day, reflection, language), [day, reflection, language]);
     const liturgy = useLiturgicalDay(date, language).celebrations[0];
     const title = withRank(day?.title || liturgy.title, liturgy.rank, language);
@@ -131,8 +136,6 @@ export default function DailyReadingsScreen({ onBack }: { onBack: () => void }) 
 
     // ─── The voice ─────────────────────────────────────────────────────────
 
-    const voice = useReadingsPlayer();
-    const isVoiceHere = voice.status !== 'idle' && voice.date === date;
     const isPlaying = isVoiceHere && voice.status === 'playing';
     const dayToHear = useMemo(() => ({ date, language, title: day?.title ?? '', parts }), [date, language, day, parts]);
     useEffect(() => noteLoadedDay(dayToHear), [dayToHear]);
@@ -241,7 +244,8 @@ export default function DailyReadingsScreen({ onBack }: { onBack: () => void }) 
                         </div>
                     )}
                     {!isLoading && !day && <MissingText message={t.missing} isLoading={isReloading} onRetry={reload} link={atUsccb} />}
-                    {day?.fromOurBible && (
+                    {isLate && <p className="readings-note is-slow" role="status">{t.slow}</p>}
+                    {day?.fromOurBible && !isLate && (
                         <MissingText message={day.fromOurBible === 'all' ? t.ours : t.ourPsalm} isLoading={isReloading} onRetry={reload} link={atUsccb} />
                     )}
 

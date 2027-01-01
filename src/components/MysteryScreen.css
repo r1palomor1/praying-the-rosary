@@ -48,14 +48,14 @@
 }
 
 /*
- * The browser scrolls up and down and zooms. A swipe to the side turns to another prayer: usePrayerGestures.ts
+ * The browser scrolls up and down. A swipe to the side turns to another prayer: usePrayerGestures.ts
  * Also on the beads, because that is where the thumb lies: the string then moves on by one.
  */
 .mystery-screen-container.has-prayer-header .cinematic-container,
 .mystery-screen-container.has-prayer-header .cinematic-content,
 .mystery-screen-container.has-prayer-header .classic-container,
 .mystery-screen-container.has-prayer-header .bead-string-room {
-    touch-action: pan-y pinch-zoom;
+    touch-action: pan-y;
 }
 
 /* Room for the bottom bar */

@@ -91,6 +91,11 @@
     color: var(--text-strong);
 }
 
+.readings-screen-wrapper .readings-note.is-slow {
+    margin: 0;
+    padding-right: var(--space-5);
+}
+
 .readings-screen-wrapper .readings-note > .ui-button {
     margin-left: auto;
 }

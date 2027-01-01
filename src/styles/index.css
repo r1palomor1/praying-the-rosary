@@ -15,8 +15,8 @@ html {
     font-size: calc(16px * var(--font-scale));
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-    touch-action: manipulation;
-    /* Prevent pinch-to-zoom on mobile */
+    /* Two fingers do not zoom, here and everywhere inside: a hand that swipes for a screenshot did. Text Size makes the words larger. */
+    touch-action: pan-x pan-y;
 }
 
 body {
@@ -28,8 +28,6 @@ body {
     transition: background-color var(--transition-base), color var(--transition-base);
     overflow-x: hidden;
     width: 100%;
-    touch-action: manipulation;
-    /* Prevent pinch-to-zoom on mobile */
 }
 /* Browsers do not pass the page's typeface on to these */
 button,

@@ -78,7 +78,7 @@ export function usePrayerGestures(area: HTMLElement | null, gestures: Gestures):
         };
 
         const onDown = (event: PointerEvent) => {
-            // A second finger: they zoom
+            // Two fingers do not swipe
             if (!event.isPrimary) {
                 letGo();
                 return;

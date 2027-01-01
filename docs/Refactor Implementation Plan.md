@@ -2059,7 +2059,7 @@ Tick a task only when its "Done when" is met. Tick a phase only when its exit ch
 - [x] **T4.4.4** A beautiful Bible page · Enhance — *live since December 31, 2026 (8a09ad2), confirmed by the owner on the phone*
 - [x] **T4.4.5** Daily Readings that always show something · Fix — *live since December 31, 2026 (e469119), confirmed by the owner on the phone*
 - [x] **T4.4.6** Keep the reading history · Fix — *the owner saw the book marks on the phone on January 1, 2027*
-- [x] **Phase 4.4 exit check passed and confirmed by the owner** — *January 1, 2027: every task is live and was confirmed on the phone. On the finished build, in both languages: network on (284 tests), slow and off all pass, with R1 (Home in about a third of a second, in all three), R6 and R12. Found, minor: when the server answers very slowly, Daily Readings shows only the page outline for up to 20 seconds before the passages come out of our Bible (`TIME_LIMIT_MS` in `src/readings/loadDay.ts`)*
+- [x] **Phase 4.4 exit check passed and confirmed by the owner** — *January 1, 2027: every task is live and was confirmed on the phone. On the finished build, in both languages: network on (284 tests), slow and off all pass, with R1 (Home in about a third of a second, in all three), R6 and R12. Found, minor: when the server answers very slowly, Daily Readings shows only the page outline for up to 20 seconds before the passages come out of our Bible. Corrected the same day: after 4 seconds (`PATIENCE_MS` in `src/readings/loadDay.ts`) our Bible is shown, also for the play button on Home, and the official text takes its place when nobody reads or listens. Also new, a wish of the owner: two fingers do not zoom (`e2e/zoom.spec.ts`)*
 
 ### Phase 4.5 — The liturgical calendar
 

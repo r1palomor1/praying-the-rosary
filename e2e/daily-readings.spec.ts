@@ -5,10 +5,10 @@ import { TODAY, expect, heavyUser, inventBible, listenToBible, listenToReadings,
 
 const CORS = { 'access-control-allow-origin': '*' };
 const WORDS = {
-    en: { missing: /^The readings could not be loaded/, ours: /^The official text could not be loaded/, popes: 'The words of the Popes could not be loaded.', copy: /^The source does not answer\. This is the copy saved today, \d+:\d\d/, again: 'Try again', usccb: 'Open at USCCB',
+    en: { slow: /^The source is slow to answer\./, missing: /^The readings could not be loaded/, ours: /^The official text could not be loaded/, popes: 'The words of the Popes could not be loaded.', copy: /^The source does not answer\. This is the copy saved today, \d+:\d\d/, again: 'Try again', usccb: 'Open at USCCB',
         page: 'https://bible.usccb.org/bible/readings/122326.cfm', yesterday: /^Yesterday, Tuesday, December 22, read$/, today: /^Today, Wednesday, December 23$/, tomorrow: /^Tomorrow, Thursday, December 24$/, back: 'Back to today', gospel: /^Only the Gospel · 1 min$/,
         listen: /^Listen · \d+ min$/, goOn: /^Go on · \d+ min$/, pause: 'Pause', close: 'Close', next: 'Read, on to Gospel', read: 'Mark as Read', quick: 'Play All Daily Readings', stop: 'Stop Daily Readings', home: 'Back', done: 'Completed', toToday: 'On to today’s readings', stopBar: 'Stop and close' },
-    es: { missing: /^Las lecturas no se pudieron cargar/, ours: /^El texto oficial no se pudo cargar/, popes: 'Las palabras de los Papas no se pudieron cargar.', copy: /^La fuente no responde\. Esta es la copia guardada hoy, \d+:\d\d/, again: 'Intentar de nuevo', usccb: 'Abrir en USCCB',
+    es: { slow: /^La fuente tarda en responder\./, missing: /^Las lecturas no se pudieron cargar/, ours: /^El texto oficial no se pudo cargar/, popes: 'Las palabras de los Papas no se pudieron cargar.', copy: /^La fuente no responde\. Esta es la copia guardada hoy, \d+:\d\d/, again: 'Intentar de nuevo', usccb: 'Abrir en USCCB',
         page: 'https://bible.usccb.org/es/bible/lecturas/122326.cfm', yesterday: /^Ayer, martes, 22 de diciembre, leído$/, today: /^Hoy, miércoles, 23 de diciembre$/, tomorrow: /^Mañana, jueves, 24 de diciembre$/, back: 'Volver a hoy', gospel: /^Solo el Evangelio · 1 min$/,
         listen: /^Escuchar · \d+ min$/, goOn: /^Seguir · \d+ min$/, pause: 'Pausar', close: 'Cerrar', next: 'Leído, seguir con Evangelio', read: 'Marcar como leído', quick: 'Escuchar las Lecturas Diarias', stop: 'Detener las Lecturas Diarias', home: 'Volver', done: 'Completado', toToday: 'Ir a las lecturas de hoy', stopBar: 'Detener y cerrar' },
 };
@@ -93,6 +93,46 @@ for (const language of ['en', 'es'] as const) {
             for (const route of late) await route.fallback().catch(() => {}); // The app does not wait for it any more
             await page.waitForTimeout(400);
             await expect(title(page)).toHaveText('Test day 122426');
+        });
+
+        test('a server that is slow: the play button on Home begins, and the words of the Popes follow', async ({ page, context }) => {
+            const late: Route[] = [];
+            await context.route(/\/api\/(readings|vatican-reflection)/, (route) => void late.push(route));
+            for (const kind of ['readings', 'bible']) await context.route(new RegExp(`/${kind}/v1/.*\\.json$`), (route) => route.fulfill({ contentType: 'application/json', body: readFileSync(`public${new URL(route.request().url()).pathname}`, 'utf8') }));
+            await page.goto('/');
+            const voice = await takeOverSpeech(page);
+            await button(page, t.quick).click();
+            await expect(button(page, t.stop)).toBeVisible({ timeout: 8_000 });
+            for (const route of late) await route.fallback();
+            await page.waitForTimeout(300);
+            // The real passages have more than the 30 phrases that it finishes at once
+            for (let more = 0; more < 3; more++) await voice.finishUntil(/Invented words of a Pope/);
+            expect(await voice.now()).toMatch(/Invented words of a Pope/);
+            expect(await stored(page, 'dailyReadings_history')).toEqual(['2026-12-20', '2026-12-22']);
+            await voice.finish();
+            await expect.poll(async () => [await stored(page, 'dailyReadings_history'), await stored(page, `dailyReadings_completed_${TODAY}`)]).toEqual([['2026-12-20', '2026-12-22', TODAY], expect.arrayContaining(['reflection'])]);
+        });
+
+        test('a server that is slow: our Bible after a few seconds, and the official text when nobody reads', async ({ page, context }) => {
+            const late: Route[] = [];
+            await context.route(/\/api\/readings/, (route) => void late.push(route));
+            for (const kind of ['readings', 'bible']) await context.route(new RegExp(`/${kind}/v1/.*\\.json$`), (route) => route.fulfill({ contentType: 'application/json', body: readFileSync(`public${new URL(route.request().url()).pathname}`, 'utf8') }));
+            await page.goto('/#/daily-readings');
+            await expect(page.getByText(t.slow)).toBeVisible({ timeout: 8_000 });
+            await expect(readingParts(page)).toHaveCount(4);
+            await expect(page.getByText(t.ours)).toHaveCount(0);
+            await expect(button(page, t.again)).toHaveCount(0);
+
+            // The words do not change under someone who reads
+            await page.locator('.readings-part-open').first().click();
+            const words = await readingsReader(page).locator('.part-reader-text').innerText();
+            for (const route of late) await route.fallback();
+            await page.waitForTimeout(600);
+            expect(await readingsReader(page).locator('.part-reader-text').innerText()).toBe(words);
+            await readingsReader(page).getByRole('button', { name: t.close, exact: true }).click();
+            await expect(title(page)).toHaveText('Test day 122326');
+            await expect(readingParts(page)).toHaveCount(3);
+            await expect(page.getByText(t.slow)).toHaveCount(0);
         });
 
         test('one tap to yesterday, today and tomorrow, and the calendar ends where the texts end', async ({ page }) => {

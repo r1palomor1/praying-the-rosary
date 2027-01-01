@@ -7,6 +7,10 @@ import type { Reflection } from './parts';
 import { getSaved, saveCopy } from './savedDays';
 
 const TIME_LIMIT_MS = 20_000;
+/** The server answers within 2 seconds as a rule. After this, someone who waits gets the passages out of our Bible meanwhile. */
+export const PATIENCE_MS = 4_000;
+
+const isWhole = ({ readings }: DayOfReadings) => readings.every(({ text }) => hasWords(text));
 
 export interface LoadedReadings {
     /** Null when there are no readings at all. */
@@ -19,13 +23,23 @@ interface Options {
     signal?: AbortSignal;
     /** There is a copy, and the server has not answered yet. */
     onCopy?: (day: DayOfReadings) => void;
+    /** There is no copy, and the server is slow. This is out of our Bible, until the official text comes. */
+    onLate?: (day: DayOfReadings) => void;
 }
 
 /** The official text, or its copy on the device, or the same passages out of the Bible of the app. Fails only when it was ended with `signal`. */
-export async function loadDay(date: string, language: Language, { signal, onCopy }: Options = {}): Promise<LoadedReadings> {
+export async function loadDay(date: string, language: Language, { signal, onCopy, onLate }: Options = {}): Promise<LoadedReadings> {
     const saved = getSaved<DayOfReadings>('readings', date, language);
     let hasAnswer = false;
     void saved.then((copy) => { if (copy && !hasAnswer && !signal?.aborted) onCopy?.(copy.value); });
+    let ours: DayOfReadings | null = null;
+    const timer = onLate && setTimeout(async () => {
+        if (signal?.aborted || await saved) return;
+        const day = await loadFromOurBible(date, language);
+        if (!day || hasAnswer || signal?.aborted) return;
+        ours = day;
+        onLate(day);
+    }, PATIENCE_MS);
     try {
         const day = await askForReadings(date, language, signal);
         hasAnswer = true;
@@ -36,7 +50,11 @@ export async function loadDay(date: string, language: Language, { signal, onCopy
         if (signal?.aborted) throw error;
         console.warn('[Readings]', error);
         const copy = await saved;
-        return copy ? { day: copy.value, savedAt: copy.savedAt } : { day: await loadFromOurBible(date, language), savedAt: null };
+        if (copy) return { day: copy.value, savedAt: copy.savedAt };
+        // The same words stay, unless some of them are missing
+        return { day: ours && isWhole(ours) ? ours : await loadFromOurBible(date, language), savedAt: null };
+    } finally {
+        clearTimeout(timer);
     }
 }
 
