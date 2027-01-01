@@ -12,7 +12,7 @@ const LAST = {
 
 for (const [name, reply, choice] of [
     ['the readings cannot be loaded', { status: 500, body: '' }, '3'],
-    ['the day has fewer readings', { json: { readings: [{ title: 'Reading I', citation: 'Test 1:1' }, { title: 'Gospel', citation: 'Test 2:2' }] } }, '0'],
+    ['the day has fewer readings', { json: { readings: [{ title: 'Reading I', citation: 'Test 1:1', text: 'Invented reading.' }, { title: 'Gospel', citation: 'Test 2:2', text: 'Invented gospel.' }] } }, '0'],
 ] as const) {
     test(`it stays when ${name}`, async ({ page, context }) => {
         await startWithData(context, LAST);

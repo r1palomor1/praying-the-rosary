@@ -1119,7 +1119,7 @@ Fixes B-07, B-08 and the screen half of B-12. If Phase 6.1 is not finished, do t
   - **After a day:** Amen, and one button to the next missed day, if there is one.
   - **Calendar:** real buttons, 44 pixels high, and "Día" in Spanish, where it now says "Day".
 - **Built on December 31, 2026:** everything of the design above. What a later session needs to know:
-  - `src/bible/biblePlayer.ts` is the only player of the Bible, and `src/bible/bibleMarks.ts` the only place that writes what was read. `src/bible/useBibleInApp.ts` holds what belongs to the voice on every screen: screen on, lock screen, a locked phone.
+  - `src/bible/biblePlayer.ts` is the only player of the Bible, and `src/bible/bibleMarks.ts` the only place that writes what was read. `src/audio/useReadersInApp.ts` holds what belongs to the voice on every screen: screen on, lock screen, a locked phone.
   - The new key `bible_catch_up` exists only after "Go on with today". It is in the registry and in the backup, a reset clears it, and every choice of "Catch up" has an Undo for 8 seconds.
   - `src/bible/verses.ts` finds each part that is read aloud in the verses. `verses.test.ts` checks this for the whole Bible in both languages.
   - Also fixed: a chapter that was heard again kept its place near the end (minor).
@@ -1136,6 +1136,14 @@ Fixes B-07, B-08 and the screen half of B-12. If Phase 6.1 is not finished, do t
   5. Correct the source note. It says KJV and BES, which is not where these readings come from. Show the real source, its copyright line and a link.
   6. A date strip with one tap to yesterday, today and tomorrow. Limit future dates to those a provider supports.
 - **Done when:** blocking any one, any two or all sources gives the right state each time.
+- **Built on December 31, 2026:** everything above, on the pattern of the Bible page. What a later session needs to know:
+  - **One player:** `src/readings/readingsPlayer.ts` replaces the two copies in the screen and in `useDailyReadingsPlayback.ts`. Page, reader and Home use it, and the voice goes on when the page is opened from Home. Only `readingMarks.ts` and `dailyReadingsHistory.ts` write what was read. A piece counts after it was heard, not when it begins.
+  - **Shared with the Bible:** `components/shared/Reader.tsx` (quiet page that follows the voice), `ReaderBar.tsx`, and `audio/useVoiceInApp.ts` with `useReadersInApp.ts` (screen on, lock screen, locked phone), which took the place of `useBibleInApp.ts`.
+  - **Texts:** `src/readings/loadDay.ts` asks for the official text, then its copy, then our Bible. The copies are in the IndexedDB database `rosary-readings` for 14 days. They are no data of the person, so they are in no backup.
+  - **Numbers of the parts:** Evangelizo and our Bible have no Alleluia. `partsOf` leaves its number free, so a Gospel that was read in one source is also read in the next one. The stored names `usccb-0` and so on stay as they were.
+  - **The strip** shows a week, with a check on the days that were read and no sign on the others. The calendar ends 28 days from today, because Evangelizo answers up to 29 days ahead (USCCB has no future days).
+  - Added for days with little time: **Only the Gospel**. After a day: Amen, and what is read tomorrow.
+  - The page writes "R." in a psalm, as the source does. Before, it wrote "Response." The voice still says "Response".
 
 #### T4.4.6 — Keep the reading history [Fix]
 
@@ -2048,10 +2056,10 @@ Tick a task only when its "Done when" is met. Tick a phase only when its exit ch
 - [x] **T4.4.1** Stop the day-366 crash · Fix
 - [x] **T4.4.2** Never read or complete an error · Fix
 - [ ] **T4.4.3** Bible progress that does not depend on language · Fix — *all points are built and in the live app (84e361c, 41d6eca); the owner tests it on January 1, 2027*
-- [ ] **T4.4.4** A beautiful Bible page · Enhance — *built on December 31, 2026; the owner has not tried it yet*
-- [ ] **T4.4.5** Daily Readings that always show something · Fix
+- [x] **T4.4.4** A beautiful Bible page · Enhance — *live since December 31, 2026 (8a09ad2), confirmed by the owner on the phone*
+- [ ] **T4.4.5** Daily Readings that always show something · Fix — *built and tested on December 31, 2026; to be ticked when the owner has seen it on the phone*
 - [x] **T4.4.6** Keep the reading history · Fix
-- [ ] **Phase 4.4 exit check passed and confirmed by the owner** — *still open: T4.4.3 points 1 to 4, T4.4.4 and T4.4.5. T4.4.6 passed the tests; the owner can see the book marks on the phone once Phase 4.3 brings the readings back*
+- [ ] **Phase 4.4 exit check passed and confirmed by the owner** — *still open: T4.4.3 points 1 to 4 and T4.4.5. T4.4.6 passed the tests; the owner can see the book marks on the phone once Phase 4.3 brings the readings back*
 
 ### Phase 4.5 — The liturgical calendar
 

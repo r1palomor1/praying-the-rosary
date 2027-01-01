@@ -1,0 +1,39 @@
+/* The page itself is in Reader.css. Here is only what a reading of the Mass has, and a chapter of the Bible does not. */
+
+/* A line that is too long goes on further to the right */
+.part-reader-text .part-line {
+    margin: 0;
+    padding-left: 1.5em;
+    text-indent: -1.5em;
+}
+
+/* What the people answer in a psalm */
+.part-reader-text .part-response {
+    margin: 1em 0 0.7em;
+    font-weight: 600;
+    color: var(--accent-text);
+}
+
+.part-reader-text .reader-heading + .part-response {
+    margin-top: 0;
+}
+
+.part-reader-text .part-other {
+    margin-top: var(--space-5);
+    padding: 0 var(--space-4);
+    border: 1px solid var(--hairline);
+    border-radius: var(--corner-small);
+}
+
+.part-reader-text .part-other summary {
+    padding: var(--space-3) 0;
+    font-family: var(--font-ui);
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--accent-text);
+    cursor: pointer;
+}
+
+.part-reader-text .part-other[open] {
+    padding-bottom: var(--space-4);
+}

@@ -5,9 +5,9 @@ import { expect, heavyUser, startWithData, test } from './app';
 const CORS = { 'access-control-allow-origin': '*' };
 const REFLECTION = { reflection: { title: 'Invented words of the Popes', content: 'Invented reflection.' } };
 const WORDS = {
-    en: { missing: 'The readings could not be loaded', again: 'Try again', ask: 'Ask a spiritual question...', send: 'Send message', companion: 'Ask AI Companion',
+    en: { noPopes: 'The words of the Popes could not be loaded.', missing: 'The readings could not be loaded', again: 'Try again', ask: 'Ask a spiritual question...', send: 'Send message', companion: 'Ask AI Companion',
         sorry: 'I am sorry, I could not process your request at this time.', build: 'Build Inspiration', noInspiration: 'The inspiration could not be created. Please try again later.' },
-    es: { missing: /[Nn]o se pudieron cargar|lecturas no se/, again: 'Intentar de nuevo', ask: 'Haz una pregunta espiritual...', send: 'Enviar mensaje', companion: 'Preguntar al Compañero IA',
+    es: { noPopes: 'Las palabras de los Papas no se pudieron cargar.', missing: /Las lecturas no se pudieron cargar/, again: 'Intentar de nuevo', ask: 'Haz una pregunta espiritual...', send: 'Enviar mensaje', companion: 'Preguntar al Compañero IA',
         sorry: 'Lo siento, no pude procesar tu solicitud en este momento.', build: 'Crear Inspiración', noInspiration: 'No se pudo crear la inspiración. Inténtalo de nuevo más tarde.' },
 };
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
@@ -26,7 +26,9 @@ for (const language of ['en', 'es'] as const) {
             test(`the words of the Popes with ${failure}: the readings stay`, async ({ page, context }) => {
                 await context.route(/\/api\/vatican-reflection/, reply);
                 await page.goto('/#/daily-readings');
-                await expect(page.getByText('Test 1:1').first()).toBeVisible();
+                await expect(page.locator('.readings-part-open')).toHaveText(['1:1']);
+                await expect(page.getByText(t.noPopes)).toBeVisible();
+                await expect(button(page, t.again)).toHaveCount(1);
                 await expect(page.getByText(t.missing)).toHaveCount(0);
                 await expect(page.getByText(REFLECTION.reflection.title)).toHaveCount(0);
             });
@@ -43,15 +45,12 @@ for (const language of ['en', 'es'] as const) {
         test('Daily Readings when the server never answers: it does not load for ever', async ({ page, context }) => {
             await context.route(/\/api\/(readings|vatican-reflection)/, () => {});
             const asks = (route: string) => page.waitForRequest((request) => request.url().includes(`/api/${route}`));
-            // It asks for the readings first, and then for the words of the Popes
             const [readings, reflection] = [asks('readings'), asks('vatican-reflection')];
             await page.goto('/#/daily-readings');
-            await expect(page.locator('.loading-spinner')).toBeVisible();
-            await page.clock.runFor(1000);
-            await readings;
-            await page.clock.runFor(20_000);
-            await reflection;
-            await page.clock.runFor(20_000);
+            // Both at the same time
+            await Promise.all([readings, reflection]);
+            await expect(page.locator('.ui-skeleton')).toBeVisible();
+            await page.clock.runFor(21_000);
             await expect(page.getByText(t.missing)).toBeVisible();
             await expect(button(page, t.again)).toBeVisible();
         });

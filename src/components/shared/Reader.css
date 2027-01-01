@@ -1,4 +1,4 @@
-.bible-reader-text {
+.reader-text {
     /* About 60 letters in a line */
     max-width: 27em;
     margin: 0 auto;
@@ -10,12 +10,12 @@
     hyphens: manual;
 }
 
-.bible-reader-text .bible-reader-prose,
-.bible-reader-text .bible-reader-poem {
+.reader-text .reader-prose,
+.reader-text .reader-poem {
     margin: 0 0 0.85em;
 }
 
-.bible-reader-text .bible-reader-heading {
+.reader-text .reader-heading {
     margin: 1.4em 0 0.6em;
     font-family: var(--font-body);
     font-size: 1.0625rem;
@@ -27,18 +27,18 @@
     color: var(--accent-text);
 }
 
-.bible-reader-text .bible-reader-heading:first-child {
+.reader-text .reader-heading:first-child {
     margin-top: 0;
 }
 
 /* A line that is too long goes on further to the right */
-.bible-reader-text .bible-reader-line {
+.reader-text .reader-line {
     display: block;
     padding-left: calc(var(--indent) * 1.25em + 1.75em);
     text-indent: -1.75em;
 }
 
-.bible-reader-text sup {
+.reader-text sup {
     margin-right: 0.3em;
     font-family: var(--font-ui);
     font-size: 0.5em;
@@ -49,7 +49,7 @@
     color: var(--accent-text);
 }
 
-.bible-reader-text .has-initial::first-letter {
+.reader-text .has-initial::first-letter {
     float: left;
     margin: 0.06em 0.08em 0 0;
     font-size: 3.4em;
@@ -59,7 +59,7 @@
 }
 
 /* What the voice says now */
-.bible-reader-text .is-said {
+.reader-text .is-said {
     border-radius: 4px;
     background: rgba(168, 125, 62, 0.34);
     box-shadow: 0 0 0 3px rgba(168, 125, 62, 0.34);
@@ -68,13 +68,13 @@
     color: #FFFFFF;
 }
 
-.bible-reader-text .bible-reader-end {
+.reader-text .reader-end {
     display: flex;
     justify-content: center;
     padding: var(--space-6) 0 var(--space-5);
 }
 
-.bible-reader-voice {
+.reader-voice {
     display: flex;
     flex: 1 1 auto;
     flex-direction: column;
@@ -83,6 +83,6 @@
     min-width: 0;
 }
 
-.bible-reader-voice > .bible-bar {
+.reader-voice > .reader-bar {
     width: 100%;
 }

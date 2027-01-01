@@ -7,7 +7,7 @@ import { AppProvider, useApp } from './context/AppContext';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { MiniPlayer } from './components/MiniPlayer';
 import { silenceEveryone } from './audio/audioOwner';
-import { useBibleInApp } from './bible/useBibleInApp';
+import { useReadersInApp } from './audio/useReadersInApp';
 import { PrayerSessionProvider } from './context/PrayerSessionProvider';
 import { usePrayerSession, useSessionState } from './context/prayerSessionContext';
 import { isSharedPlayer } from './engine/engineVersion';
@@ -114,8 +114,8 @@ function AppContent() {
     if (session.getState().prayerId !== currentMysterySet) session.pause();
   }, [currentMysterySet, session]);
 
-  const hasBibleTheLockScreen = useBibleInApp();
-  useLockScreen(SCREENS_WITH_VOICE.includes(currentScreen) && !hasBibleTheLockScreen);
+  const isReadingOnLockScreen = useReadersInApp();
+  useLockScreen(SCREENS_WITH_VOICE.includes(currentScreen) && !isReadingOnLockScreen);
   useLockedPhone(currentScreen === 'prayer' || isBarHere);
 
   // Everything but the first screen counts as praying or reading: no update may interrupt it

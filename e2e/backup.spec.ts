@@ -482,6 +482,6 @@ test('days of Daily Readings older than a week are kept', async ({ page, context
     await startWithData(context, old);
     await page.goto('/');
     await page.locator('.prayer-card', { hasText: 'DAILY READINGS' }).click();
-    await expect(page.getByText('Test 1:1')).toBeVisible();
+    await expect(page.locator('.readings-part-open')).toHaveText(['1:1']);
     expect(await everything(page)).toMatchObject(old);
 });

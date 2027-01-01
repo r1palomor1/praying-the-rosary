@@ -26,7 +26,6 @@ import { useRosaryQuickPlayV1 } from '../legacy/useRosaryPlaybackV1';
 import { useDailyReadingsPlayback } from '../hooks/useDailyReadingsPlayback';
 import { useBiblePlayback } from '../hooks/useBiblePlayback';
 import { useSacredPrayersPlayback } from '../hooks/useSacredPrayersPlayback';
-import { getDailyReadingsPlaying } from '../hooks/useDailyReadingsPlayback';
 
 interface PrayerSelectionScreenProps {
     onSelectRosary: () => void;
@@ -64,11 +63,7 @@ export function PrayerSelectionScreen({ onSelectRosary, onStartRosaryWithContinu
     const rosaryPlayback = useQuickPlay(currentMysterySet, language);
 
     // Daily Readings quick play
-    const dailyReadingsPlayback = useDailyReadingsPlayback(new Date(), {
-        onComplete: () => {
-            setIsDailyReadingsQuickPlayActive(false);
-        }
-    });
+    const dailyReadingsPlayback = useDailyReadingsPlayback(localISODate());
 
     // Sacred Prayers quick play
     const sacredPlayback = useSacredPrayersPlayback({
@@ -79,26 +74,8 @@ export function PrayerSelectionScreen({ onSelectRosary, onStartRosaryWithContinu
     // Bible in Year quick play
     const biblePlayback = useBiblePlayback(planDay);
 
-    const [isDailyReadingsQuickPlayActive, setIsDailyReadingsQuickPlayActive] = useState(false);
-    const isDailyReadingsQuickPlayActiveRef = useRef(false);
-
-    // Event-driven: tracks Daily Readings audio that outlives this component (after navigation)
-    const [isDailyReadingsGlobalActive, setIsDailyReadingsGlobalActive] = useState(() => getDailyReadingsPlaying());
-    useEffect(() => {
-        const handler = (e: Event) => {
-            setIsDailyReadingsGlobalActive((e as CustomEvent).detail.playing);
-            if (!(e as CustomEvent).detail.playing) setIsDailyReadingsQuickPlayActive(false);
-        };
-        window.addEventListener('dailyReading:playState', handler);
-        return () => window.removeEventListener('dailyReading:playState', handler);
-    }, []);
-
     const [isSacredQuickPlayActive, setIsSacredQuickPlayActive] = useState(false);
     const isSacredQuickPlayActiveRef = useRef(false);
-
-    useEffect(() => {
-        isDailyReadingsQuickPlayActiveRef.current = isDailyReadingsQuickPlayActive;
-    }, [isDailyReadingsQuickPlayActive]);
 
     useEffect(() => {
         isSacredQuickPlayActiveRef.current = isSacredQuickPlayActive;
@@ -201,7 +178,7 @@ export function PrayerSelectionScreen({ onSelectRosary, onStartRosaryWithContinu
     // Between two prayers nothing is said for a moment, but a quick play is still going on
     useInUse(
         rosaryPlayback.isPlaying || isSacredQuickPlayActive || sacredPlayback.isPlaying ||
-        dailyReadingsPlayback.isLoading || dailyReadingsPlayback.isPlaying || isDailyReadingsGlobalActive ||
+        dailyReadingsPlayback.isLoading || dailyReadingsPlayback.isPlaying ||
         biblePlayback.isLoading || biblePlayback.isPlaying
     );
 
@@ -245,16 +222,8 @@ export function PrayerSelectionScreen({ onSelectRosary, onStartRosaryWithContinu
         hideChurchHint();
         stopLoading();
         if (dailyReadingsPlayback.isLoading) return;
-        const isActive = isDailyReadingsQuickPlayActive || dailyReadingsPlayback.isPlaying || isDailyReadingsGlobalActive;
-        if (isActive) {
-            // stop() fires killDailyReadingsPlayback internally (increments _playVersion + events)
-            setIsDailyReadingsQuickPlayActive(false);
-            dailyReadingsPlayback.stop();
-        } else {
-            const result = await dailyReadingsPlayback.play();
-            if (result === 'started') setIsDailyReadingsQuickPlayActive(true);
-            if (result === 'failed') showLoadingFailed();
-        }
+        if (dailyReadingsPlayback.isPlaying) dailyReadingsPlayback.stop();
+        else if (await dailyReadingsPlayback.play() === 'failed') showLoadingFailed();
     };
 
     // Handle Bible in Year quick play
@@ -438,11 +407,11 @@ export function PrayerSelectionScreen({ onSelectRosary, onStartRosaryWithContinu
                             alignItems: 'center',
                             justifyContent: 'center'
                         }}
-                        aria-label={dailyReadingsPlayback.isLoading ? t.loading : (isDailyReadingsQuickPlayActive || dailyReadingsPlayback.isPlaying || isDailyReadingsGlobalActive) ? (language === 'es' ? 'Detener las Lecturas Diarias' : 'Stop Daily Readings') : (language === 'es' ? 'Escuchar las Lecturas Diarias' : 'Play All Daily Readings')}
+                        aria-label={dailyReadingsPlayback.isLoading ? t.loading : dailyReadingsPlayback.isPlaying ? (language === 'es' ? 'Detener las Lecturas Diarias' : 'Stop Daily Readings') : (language === 'es' ? 'Escuchar las Lecturas Diarias' : 'Play All Daily Readings')}
                     >
                         {dailyReadingsPlayback.isLoading ? (
                             <Loader2 style={{ animation: 'spin 1s linear infinite' }} size={20} color={dailyReadingsPlayback.liturgicalColor} />
-                        ) : (isDailyReadingsQuickPlayActive || dailyReadingsPlayback.isPlaying || isDailyReadingsGlobalActive) ? (
+                        ) : dailyReadingsPlayback.isPlaying ? (
                             <Square
                                 size={20}
                                 fill={dailyReadingsPlayback.liturgicalColor}
@@ -462,8 +431,8 @@ export function PrayerSelectionScreen({ onSelectRosary, onStartRosaryWithContinu
                     style={{
                         position: 'relative',
                         overflow: 'hidden',
-                        border: (isDailyReadingsQuickPlayActive || dailyReadingsPlayback.isPlaying || isDailyReadingsGlobalActive) ? `1px solid ${dailyReadingsPlayback.liturgicalColor}` : undefined,
-                        boxShadow: (isDailyReadingsQuickPlayActive || dailyReadingsPlayback.isPlaying || isDailyReadingsGlobalActive) ? `0 0 15px ${dailyReadingsPlayback.liturgicalColor}40` : 'none',
+                        border: dailyReadingsPlayback.isPlaying ? `1px solid ${dailyReadingsPlayback.liturgicalColor}` : undefined,
+                        boxShadow: dailyReadingsPlayback.isPlaying ? `0 0 15px ${dailyReadingsPlayback.liturgicalColor}40` : 'none',
                         transition: 'all 0.3s ease'
                     }}
                 >
@@ -516,11 +485,11 @@ export function PrayerSelectionScreen({ onSelectRosary, onStartRosaryWithContinu
                         {/* Subtitle */}
                         <p className="card-subtitle" style={{
                             margin: 0,
-                            ...(((isDailyReadingsQuickPlayActive || dailyReadingsPlayback.isPlaying) && dailyReadingsPlayback.currentSubtitle)
+                            ...(dailyReadingsPlayback.currentSubtitle
                                 ? { color: dailyReadingsPlayback.liturgicalColor, fontWeight: 500, opacity: 0.95, filter: 'brightness(1.4)' }
                                 : {})
                         }}>
-                            {((isDailyReadingsQuickPlayActive || dailyReadingsPlayback.isPlaying) && dailyReadingsPlayback.currentSubtitle)
+                            {dailyReadingsPlayback.currentSubtitle
                                 ? dailyReadingsPlayback.currentSubtitle
                                 : t.dailyReadingsSubtitle}
                         </p>

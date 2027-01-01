@@ -67,34 +67,27 @@ export const placeIn = (text: string, saved: number): number => (saved < getChap
 /** Which verse a response is from: "R. (17b)", "R. (cf. 1)", "R. (see Luke 21:28)". It is not part of the prayer. */
 export const withoutVerseOfResponse = (text: string) => text.replace(/(R\.|R\/\.)\s*\([^()\n]*\d[^()\n]*\)\s*/g, '$1 ');
 
-export const getDailyReadingChunks = (text: string, language: string): string[] => {
-    let cleanText = text.replace(/\u003cbr\s*\/?\u003e/gi, '\n');
-    cleanText = withoutVerseOfResponse(cleanText);
+/** The lines of a reading without the marks of the page they come from, and without the numbers of the verses. A response begins with "R." */
+export const linesOfReading = (text: string): string[] =>
+    withoutVerseOfResponse(text.replace(/<br\s*\/?>/gi, '\n')).split('\n').map((line) => line.trim()).filter(Boolean).map((line) => line
+        .replace(/<[^>]+>/g, '')
+        .replace(/&nbsp;/g, ' ')
+        .replace(/&amp;/g, '&')
+        .replace(/&lt;/g, '<')
+        .replace(/&gt;/g, '>')
+        // [1]
+        .replace(/\[\s*\d+\s*\]/g, '')
+        // (40:5a) or (12)
+        .replace(/\(\d+.*?\)/g, '')
+        .replace(/R\/\./g, 'R.'));
 
-    const lines = cleanText.split('\n');
-    const chunks: string[] = [];
-    lines.forEach(line => {
-        const trimmed = line.trim();
-        if (!trimmed) return;
+/** What the voice says for "R." */
+export const responseWord = (language: string): string => (language === 'es' ? 'Respuesta.' : 'Response.');
 
-        let clean = trimmed
-            .replace(/<[^>]+>/g, '')
-            .replace(/&nbsp;/g, ' ')
-            .replace(/&amp;/g, '&')
-            .replace(/&lt;/g, '<')
-            .replace(/&gt;/g, '>');
-        // Strip bracket verse numbers e.g. [1]
-        clean = clean.replace(/\[\s*\d+\s*\]/g, '');
-        // Strip parenthesis scripture citations e.g. (40:5a) or (12)
-        clean = clean.replace(/\(\d+.*?\)/g, '');
-        
-        const responseWord = language === 'es' ? 'Respuesta.' : 'Response.';
-        clean = clean.replace(/R\.|R\/\./g, responseWord);
+export const chunksOfLine = (line: string, language: string): string[] => chunkBibleText(line.replace(/R\./g, responseWord(language)));
 
-        chunks.push(...chunkBibleText(clean));
-    });
-    return chunks;
-};
+/** What the voice says of a reading. Saved places count these parts. */
+export const getDailyReadingChunks = (text: string, language: string): string[] => linesOfReading(text).flatMap((line) => chunksOfLine(line, language));
 
 /**
  * The same for a reading of the Mass. Its place can be from another text of the same passage, such as the official one

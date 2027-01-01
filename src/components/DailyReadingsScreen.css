@@ -1,535 +1,174 @@
-/* Sacred Modernism Theme Variables: only for this tab */
+/* Its own background, as before, and cards that go with it. The accent is in tokens.css. */
 .readings-screen-wrapper {
-  --color-primary: #a87d3e;
-  --color-background-light: #f6f3ef;
-  --color-background-dark: #191b1f;
-  --color-surface: #2a2c30;
-  --color-liturgical-green: #2d3a2e;
-  --color-text-light: #f1f5f9;
-  --color-text-muted: #94a3b8;
+    --surface-0: #191B1F;
+    --surface-1: #24272C;
+    --surface-2: #2A2D33;
+    --hairline: #3A3E46;
+    --outline: #7E838C;
 
-  --font-display: var(--font-heading);
-  --font-sans: var(--font-ui);
-
-  --shadow-gold: 0 4px 14px 0 rgba(168, 125, 62, 0.39);
-}
-
-/* Full Screen Wrapper to cover the body background */
-.readings-screen-wrapper {
-  min-height: 100vh;
-  min-height: 100dvh;
-  width: 100%;
-  background-color: var(--color-background-dark);
-  display: flex;
-  justify-content: center;
+    min-height: 100vh;
+    min-height: 100dvh;
+    background: var(--surface-0);
+    color: var(--text);
+    font-family: var(--font-ui);
 }
 
 .readings-screen-wrapper .readings-container {
-  width: 100%;
-  min-height: 100vh;
-  min-height: 100dvh;
-  /* background-color: var(--color-background-dark); REMOVED to show wrapper gradient */
-  color: var(--color-text-light);
-  font-family: var(--font-sans);
-  overflow-x: hidden;
-  position: relative;
-  /* Max width for layout */
-  max-width: 480px;
-  /* Mobile focused */
-  margin: 0 auto;
-  /* float effect */
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    box-sizing: border-box;
+    max-width: 48rem;
+    margin: 0 auto;
+    padding: var(--safe-top) var(--space-4) calc(var(--space-8) + var(--safe-bottom) + var(--mini-player-height));
 }
 
-/* Header Section */
-.readings-screen-wrapper .sacred-header {
-  padding: 1.25rem 1.5rem 0.5rem;
-  text-align: center;
-  position: relative;
+.readings-screen-wrapper .readings-container > .ui-screen-header {
+    margin: 0 calc(-1 * var(--space-2));
+    padding-right: 0;
+    padding-left: 0;
 }
 
-.readings-screen-wrapper .header-top-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 0.75rem;
-  position: relative;
-  z-index: 20;
-  /* Pull buttons closer to edges */
-  margin-left: -0.5rem;
-  margin-right: -0.5rem;
-  width: calc(100% + 1rem);
+.readings-screen-wrapper .readings-container > .ui-screen-header .ui-screen-title {
+    text-align: center;
 }
 
-.readings-screen-wrapper .icon-btn-ghost {
-  width: 2.5rem;
-  height: 2.5rem;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--color-text-muted);
-  background: transparent;
-  border: none;
-  cursor: pointer;
-  border-radius: 50%;
-  transition: color 0.2s;
-  position: relative;
-  z-index: 30;
+.readings-screen-wrapper .readings-head {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-3);
 }
 
-.readings-screen-wrapper .icon-btn-ghost:hover {
-  color: var(--color-primary);
+.readings-screen-wrapper .readings-day-title {
+    max-width: 30rem;
+    margin: 0;
+    font-family: var(--font-heading);
+    font-size: 1.375rem;
+    font-weight: 600;
+    line-height: 1.3;
+    text-align: center;
+    text-wrap: balance;
+    color: var(--text-strong);
 }
 
-.readings-screen-wrapper .header-title {
-  flex: 0 1 auto;
-  text-align: center;
-  font-family: var(--font-display);
-  font-size: clamp(0.9rem, 4.5vw, 1.15rem);
-  font-weight: 700;
-  letter-spacing: clamp(0.05em, 1.5vw, 0.15em);
-  text-transform: uppercase;
-  color: var(--color-text-light);
-  margin: 0;
-  padding: 0 0.5rem;
-  pointer-events: none;
-  z-index: 10;
-  line-height: 1.2;
+.readings-screen-wrapper .readings-listen {
+    width: 100%;
+    max-width: 26rem;
+    min-height: 60px;
+    border-radius: 999px;
+    font-size: 1.125rem;
 }
 
-.readings-screen-wrapper .header-side-group {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  flex: 1;
+.readings-screen-wrapper .readings-parts {
+    display: grid;
+    gap: var(--space-3);
 }
 
-.readings-screen-wrapper .header-side-group.right {
-  justify-content: flex-end;
+@media (min-width: 700px) {
+    .readings-screen-wrapper .readings-parts {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .readings-screen-wrapper .readings-parts > :last-child:nth-child(odd),
+    .readings-screen-wrapper .readings-parts > .ui-skeleton {
+        grid-column: 1 / -1;
+    }
 }
 
-.readings-screen-wrapper .date-row {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 1rem;
-  margin-bottom: 0.5rem;
+/* One line that something is not as always. The day can be read all the same. */
+.readings-screen-wrapper .readings-note {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-1) var(--space-4);
+    padding: var(--space-2) var(--space-2) var(--space-2) var(--space-5);
+    border-radius: var(--corner-medium);
+    background: var(--accent-tint);
+    font-size: 0.9375rem;
+    line-height: 1.4;
+    color: var(--text-strong);
 }
 
-.readings-screen-wrapper .date-text {
-  color: var(--color-primary);
-  font-family: var(--font-display);
-  font-style: italic;
-  font-size: 0.875rem;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+.readings-screen-wrapper .readings-note > .ui-button {
+    margin-left: auto;
 }
 
-/* Controls Row */
-.readings-screen-wrapper .controls-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  margin-top: 1rem;
+/* ===== The end of the day ===== */
+
+.readings-screen-wrapper .readings-end {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-3);
+    padding-top: var(--space-2);
+    text-align: center;
 }
 
-.readings-screen-wrapper .play-all-btn-large {
-  width: 2.5rem;
-  height: 2.5rem;
-  border-radius: 50%;
-  background-color: var(--color-primary);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--color-background-dark);
-  box-shadow: var(--shadow-gold);
-  border: none;
-  cursor: pointer;
-  transition: transform 0.2s;
+.readings-screen-wrapper .readings-amen {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+    margin: 0;
+    font-family: var(--font-heading);
+    font-size: 1.5rem;
+    line-height: 1.3;
+    color: var(--accent-text);
 }
 
-.readings-screen-wrapper .play-all-btn-large:hover {
-  transform: scale(1.05);
+.readings-screen-wrapper .readings-amen::before,
+.readings-screen-wrapper .readings-amen::after {
+    content: '';
+    width: 2.5rem;
+    height: 1px;
+    background: var(--accent);
 }
 
-.readings-screen-wrapper .play-all-btn-large:active {
-  transform: scale(0.95);
+.readings-screen-wrapper .readings-done {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--success-text);
 }
 
-.readings-screen-wrapper .phase-tag {
-  display: inline-flex;
-  align-items: center;
-  padding: 0.25rem 1rem;
-  background-color: rgba(45, 58, 46, 0.4);
-  border: 1px solid var(--color-liturgical-green);
-  border-radius: 9999px;
-  color: rgba(187, 247, 208, 0.8);
-  /* green-200/80 */
-  font-size: 0.625rem;
-  font-weight: 700;
-  letter-spacing: 0.15em;
-  text-transform: uppercase;
-  gap: 0.5rem;
+.readings-screen-wrapper .readings-tomorrow {
+    max-width: 30rem;
+    margin: 0;
+    font-family: var(--font-body);
+    font-size: 1.125rem;
+    line-height: 1.4;
+    color: var(--text);
 }
 
-.readings-screen-wrapper .day-counter-small {
-  font-size: 0.875rem;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--color-text-muted);
+/* ===== Whose words they are ===== */
+
+.readings-screen-wrapper .readings-source {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    font-size: 0.8125rem;
+    line-height: 1.45;
+    color: var(--text-quiet);
 }
 
-/* Progress Bar */
-.readings-screen-wrapper .progress-container {
-  width: 100%;
-  height: 4px;
-  background-color: rgba(168, 125, 62, 0.1);
-  border-radius: 9999px;
-  margin-top: 0.5rem;
-  margin-bottom: 1.25rem;
-  overflow: hidden;
+.readings-screen-wrapper .readings-source-links {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0 var(--space-5);
 }
 
-.readings-screen-wrapper .progress-fill {
-  height: 100%;
-  background-color: var(--color-primary);
-  border-radius: 9999px;
-  transition: width 0.5s ease-out;
+.readings-screen-wrapper .readings-source a {
+    padding: var(--space-3) 0;
+    color: inherit;
+    text-underline-offset: 3px;
 }
 
-/* Content Area */
-.readings-screen-wrapper .sacred-content {
-  padding: 0 1.5rem 2rem;
-  /* Bottom padding for fixed footer */
-  display: flex;
-  flex-direction: column;
-  gap: 2.5rem;
-}
-
-.readings-screen-wrapper .reading-section-sacred {
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-}
-
-.readings-screen-wrapper .section-header-sacred {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  border-bottom: 1px solid rgba(168, 125, 62, 0.2);
-  padding-bottom: 0.5rem;
-}
-
-.readings-screen-wrapper .section-title-sacred {
-  font-family: var(--font-display);
-  font-size: 1.125rem;
-  color: var(--color-primary);
-  letter-spacing: 0.05em;
-  margin: 0;
-}
-
-.readings-screen-wrapper .section-play-btn-small {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 1.75rem;
-  height: 1.75rem;
-  background-color: var(--color-surface);
-  border-radius: 50%;
-  border: none;
-  cursor: pointer;
-  color: var(--color-text-muted);
-  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.2);
-  transition: all 0.2s;
-}
-
-.readings-screen-wrapper .section-play-btn-small:hover,
-.readings-screen-wrapper .section-play-btn-small.active {
-  color: var(--color-primary);
-  background-color: rgba(168, 125, 62, 0.1);
-}
-
-/* Reading Card / Accordion */
-.readings-screen-wrapper .reading-card-sacred {
-  background-color: rgba(42, 44, 48, 0.5);
-  /* Surface/50 */
-  padding: 1rem;
-  border-radius: 0.5rem;
-  display: flex;
-  flex-direction: column;
-  /* Changed to col to support expansion */
-  cursor: pointer;
-  transition: background-color 0.2s;
-  border: 1px solid transparent;
-}
-
-.readings-screen-wrapper .reading-card-sacred:hover,
-.readings-screen-wrapper .reading-card-sacred.active-playing-card {
-  background-color: var(--color-surface);
-  border-color: rgba(168, 125, 62, 0.4);
-  /* Make it stand out strongly */
-}
-
-.readings-screen-wrapper .card-summary-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  width: 100%;
-}
-
-.readings-screen-wrapper .card-left {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-}
-
-.readings-screen-wrapper .chapter-label {
-  font-size: 1rem;
-  font-family: var(--font-body);
-  font-weight: 500;
-  letter-spacing: 0.025em;
-  color: var(--color-text-light);
-  white-space: pre-wrap;
-}
-
-.readings-screen-wrapper .expand-chevron {
-  color: var(--color-text-muted);
-  transition: transform 0.3s ease;
-}
-
-.readings-screen-wrapper .expand-chevron.expanded {
-  transform: rotate(180deg);
-  color: var(--color-primary);
-}
-
-/* Expanded Content */
-.readings-screen-wrapper .card-content-expanded {
-  margin-top: 1rem;
-  padding-top: 1rem;
-  border-top: 1px solid rgba(255, 255, 255, 0.05);
-  font-family: var(--font-display);
-  /* Serif for reading */
-  font-size: 1rem;
-  line-height: 1.6;
-  color: #d1d5db;
-  /* gray-300 */
-}
-
-/* Another reading that can be read in place of this one */
-.readings-screen-wrapper .other-reading {
-  margin-top: 1rem;
-  border-top: 1px solid rgba(255, 255, 255, 0.05);
-}
-
-.readings-screen-wrapper .other-reading summary {
-  padding: 0.75rem 0;
-  color: var(--color-primary);
-  cursor: pointer;
-}
-
-/* Footer Scrollable */
-.readings-screen-wrapper .footer-scrollable {
-  margin-top: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 1rem;
-  padding-bottom: 2rem;
-}
-
-.readings-screen-wrapper .source-container-sacred {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.5rem;
-  width: 100%;
-}
-
-.readings-screen-wrapper .source-row {
-  display: flex;
-  align-items: center;
-  gap: 0.25rem;
-}
-
-.readings-screen-wrapper .source-link-sacred {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  color: var(--color-text-muted);
-  font-size: 0.75rem;
-  text-decoration: none;
-  opacity: 0.8;
-  transition: opacity 0.2s;
-  letter-spacing: 0.05em;
-}
-
-.readings-screen-wrapper .source-link-sacred:hover {
-  opacity: 1;
-  color: var(--color-primary);
-  text-decoration: underline;
-}
-
-.readings-screen-wrapper .source-details-text {
-  font-size: 0.75rem;
-  color: var(--color-text-muted);
-  text-align: center;
-  max-width: 90%;
-  line-height: 1.4;
-  margin: 0;
-  margin-top: 0.25rem;
-  font-style: italic;
-  animation: readings-date-appear 0.3s ease-in-out;
-}
-
-@keyframes readings-date-appear {
-  from {
-    opacity: 0;
-    transform: translateY(-5px);
-  }
-
-  to {
-    opacity: 0.8;
-    transform: translateY(0);
-  }
-}
-
-.readings-screen-wrapper .mark-complete-btn {
-  width: 100%;
-  padding: 1rem;
-  background-color: var(--color-primary);
-  color: var(--color-background-dark);
-  font-family: var(--font-display);
-  font-weight: 700;
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
-  border-radius: 0.5rem;
-  border: none;
-  cursor: pointer;
-  box-shadow: var(--shadow-gold);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.75rem;
-  transition: transform 0.2s;
-}
-
-.readings-screen-wrapper .mark-complete-btn:hover {
-  transform: scale(1.02);
-}
-
-.readings-screen-wrapper .mark-complete-btn:disabled {
-  opacity: 0.7;
-  cursor: default;
-  background-color: #57534e;
-  /* Stone 600 */
-  color: #a8a29e;
-  box-shadow: none;
-  transform: none;
-}
-
-
-/* Inline Mark as Read — appears at bottom of each expanded section */
-.readings-screen-wrapper .mark-read-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  margin-top: 1rem;
-  padding: 0.45rem 0.9rem;
-  background: transparent;
-  border: 1px solid rgba(168, 125, 62, 0.45);
-  color: var(--color-primary);
-  font-family: var(--font-sans);
-  font-size: 0.8rem;
-  font-weight: 600;
-  letter-spacing: 0.03em;
-  border-radius: 9999px;
-  cursor: pointer;
-  transition: background-color 0.2s, border-color 0.2s;
-}
-
-.readings-screen-wrapper .mark-read-btn:hover {
-  background-color: rgba(168, 125, 62, 0.12);
-  border-color: rgba(168, 125, 62, 0.7);
-}
-
-/* Global Mark All Complete row — sits just above the Amen flourish */
-.readings-screen-wrapper .mark-all-complete-row {
-  display: flex;
-  justify-content: center;
-  margin-top: -0.5rem;
-  margin-bottom: 0.5rem;
-}
-
-.readings-screen-wrapper .mark-all-complete-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.6rem 1.4rem;
-  background: transparent;
-  border: 1px solid rgba(168, 125, 62, 0.5);
-  color: var(--color-primary);
-  font-family: var(--font-sans);
-  font-size: 0.85rem;
-  font-weight: 600;
-  letter-spacing: 0.05em;
-  border-radius: 9999px;
-  cursor: pointer;
-  transition: background-color 0.2s, border-color 0.2s, transform 0.15s;
-}
-
-.readings-screen-wrapper .mark-all-complete-btn:hover {
-  background-color: rgba(168, 125, 62, 0.12);
-  border-color: rgba(168, 125, 62, 0.85);
-  transform: scale(1.02);
-}
-
-.readings-screen-wrapper .mark-all-complete-btn:disabled {
-  cursor: default;
-  opacity: 1;
-  border-color: rgba(34, 197, 94, 0.45);
-  color: #22c55e;
-  transform: none;
-}
-
-/* Flourish */
-.readings-screen-wrapper .flourish-container {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  opacity: 0.2;
-  margin-top: -1rem;
-  /* Counteract parent gap */
-  margin-bottom: -1.25rem;
-  /* Counteract parent gap */
-}
-
-.readings-screen-wrapper .flourish-line {
-  height: 1px;
-  width: 2rem;
-  background-color: var(--color-primary);
-}
-
-.readings-screen-wrapper .flourish-text {
-  margin: 0 1rem;
-  font-family: var(--font-display);
-  font-style: italic;
-  color: var(--color-primary);
-  margin-top: -0.25rem;
-}
-
-
-/* Loading / Error States */
-.readings-screen-wrapper .loading-container {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  min-height: 200px;
-  color: var(--color-primary);
-}
-
-.readings-screen-wrapper .sacred-content > .missing-text {
-  margin: var(--space-6) 0;
+.readings-screen-wrapper .readings-copyright {
+    max-width: 34rem;
+    margin: 0;
 }

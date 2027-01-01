@@ -20,7 +20,9 @@ import {
   X
 } from 'lucide-react';
 import { Icon } from './ui/Icon';
-import { apiGet, apiPost } from '../services/apiClient';
+import { loadDay } from '../readings/loadDay';
+import { apiPost } from '../services/apiClient';
+import { localISODate } from '../utils/dates';
 import { useApp } from '../context/AppContext';
 import { subscribeToData } from '../data-safety/dataEvents';
 import { speakerFor } from '../audio/audioOwner';
@@ -256,21 +258,14 @@ export default function InspirationAIScreen({ onBack, initialDate }: { onBack: (
   }, [language]);
 
   /* ── Fetch readings ── */
-  const formatDateParam = (d: Date) => {
-    const mm = String(d.getMonth() + 1).padStart(2, '0');
-    const dd = String(d.getDate()).padStart(2, '0');
-    const yy = d.getFullYear().toString().slice(-2);
-    return `${mm}${dd}${yy}`;
-  };
-
   useEffect(() => {
     let cancelled = false;
     setLoadingReadings(true);
-    apiGet<{ readings?: Partial<ReadingOption & { title: string }>[] }>('readings', { date: formatDateParam(readingsDate), lang: language })
-      .then(data => {
+    loadDay(localISODate(readingsDate), language)
+      .then(({ day }) => {
         if (cancelled) return;
-        const opts: ReadingOption[] = (data?.readings ?? []).map((r) => ({
-          label:    r.title ?? '',
+        const opts: ReadingOption[] = (day?.readings ?? []).map((r) => ({
+          label:    r.title,
           citation: r.citation ?? '',
         }));
         setReadingOptions(opts);

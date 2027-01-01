@@ -296,3 +296,11 @@ export async function takeOverSpeech(page: Page) {
         },
     };
 }
+
+// ─── Daily Readings ────────────────────────────────────────────────────────
+
+/** The large button: "Listen · 3 min", "Go on · 2 min", "Listen again · 3 min" or "Pause". */
+export const listenToReadings = (page: Page) => page.locator('.readings-listen');
+/** The cards of the day, one for each reading and one for the words of the Popes. */
+export const readingParts = (page: Page) => page.locator('.readings-part');
+export const readingsReader = (page: Page) => page.locator('dialog.part-reader[open]');

@@ -25,3 +25,19 @@
     line-height: 1.45;
     color: var(--text);
 }
+
+.missing-text .missing-text-ways {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1) var(--space-5);
+}
+
+.missing-text .missing-text-ways a {
+    padding: var(--space-3) 0;
+    font-family: var(--font-ui);
+    font-size: 0.9375rem;
+    font-weight: 600;
+    text-underline-offset: 3px;
+    color: var(--accent-text);
+}

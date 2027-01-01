@@ -1,0 +1,110 @@
+.date-strip {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-2);
+    width: 100%;
+    max-width: 30rem;
+    margin: 0 auto;
+}
+
+.date-strip .date-strip-head {
+    display: grid;
+    grid-template-columns: var(--tap) minmax(0, 1fr) var(--tap);
+    align-items: center;
+    gap: var(--space-2);
+    width: 100%;
+}
+
+.date-strip .date-strip-date {
+    grid-column: 2;
+    margin: 0;
+    font-size: 1rem;
+    line-height: 1.35;
+    text-align: center;
+    color: var(--text);
+}
+
+.date-strip .date-strip-date::first-letter {
+    text-transform: uppercase;
+}
+
+.date-strip .date-strip-picker {
+    position: relative;
+}
+
+/* The calendar of the phone opens from it */
+.date-strip .date-strip-picker input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.date-strip .date-strip-days {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: var(--space-1);
+    width: 100%;
+}
+
+.date-strip .date-strip-day {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    min-width: 0;
+    padding: var(--space-2) 0 6px;
+    border: 1px solid transparent;
+    border-radius: var(--corner-small);
+    background: transparent;
+    font-family: var(--font-ui);
+    line-height: 1.2;
+    color: var(--text);
+    cursor: pointer;
+    transition: background-color var(--motion-fast) var(--ease);
+}
+
+.date-strip .date-strip-day small {
+    font-size: 0.75rem;
+    font-weight: 500;
+}
+
+.date-strip .date-strip-day small::first-letter {
+    text-transform: uppercase;
+}
+
+.date-strip .date-strip-day strong {
+    font-size: 1.125rem;
+    font-weight: 600;
+    color: var(--text-strong);
+}
+
+.date-strip .date-strip-day.is-today small {
+    font-weight: 700;
+    color: var(--accent-text);
+}
+
+.date-strip .date-strip-day[aria-current] {
+    border-color: var(--accent-text);
+    background: var(--accent-tint);
+}
+
+@media (hover: hover) {
+    .date-strip .date-strip-day:hover {
+        background: rgba(255, 255, 255, 0.08);
+    }
+}
+
+.date-strip .date-strip-day:focus-visible {
+    outline: 2px solid var(--accent-text);
+    outline-offset: 2px;
+}
+
+.date-strip .date-strip-mark {
+    display: grid;
+    place-items: center;
+    height: 14px;
+    color: var(--success-text);
+}

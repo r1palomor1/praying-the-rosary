@@ -1,6 +1,6 @@
 /** Phase 4.4, T4.4.2: a text that could not be loaded is never read aloud, and never counts as read. */
 import type { BrowserContext, Page, Route } from '@playwright/test';
-import { BIBLE_BOOK, TODAY, bibleChapters, bibleDay, expect, heavyUser, inventBible, listenToBible, startWithData, stored, test } from './app';
+import { BIBLE_BOOK, TODAY, bibleChapters, bibleDay, expect, heavyUser, inventBible, listenToBible, listenToReadings, readingParts, startWithData, stored, test } from './app';
 
 const CORS = { 'access-control-allow-origin': '*' };
 const FAILURES: Record<string, (route: Route) => unknown> = {
@@ -12,9 +12,9 @@ const FAILURES: Record<string, (route: Route) => unknown> = {
 const UNREAL = /unavailable|\[|error|loading|undefined|null/i;
 
 const WORDS = {
-    en: { failed: /could not be loaded/, again: 'Try again', playAll: 'Play All', mark: 'Mark as Complete', done: 'Completed', yes: 'Yes, mark it', no: 'Not yet', blessing: /May God bless you/, bible: 'BIBLE', readings: 'READINGS',
+    en: { failed: /could not be loaded/, again: 'Try again', mark: 'Mark as Complete', done: 'Completed', yes: 'Yes, mark it', no: 'Not yet', blessing: /May God bless you/, bible: 'BIBLE', readings: 'READINGS',
         playBible: 'Play Bible Reading', partly: /Some of the text could not be loaded/, nothingLeft: /You have read everything that could be loaded/, play: 'Play' },
-    es: { failed: /no se pud(o|ieron) cargar/i, again: 'Intentar de nuevo', playAll: 'Reproducir todo', mark: 'Marcar como Completado', done: 'Completado', yes: 'Sí, marcarlo', no: 'Todavía no', blessing: /Dios te bendiga/, bible: 'BIBLIA', readings: 'LECTURAS',
+    es: { failed: /no se pud(o|ieron) cargar/i, again: 'Intentar de nuevo', mark: 'Marcar como Completado', done: 'Completado', yes: 'Sí, marcarlo', no: 'Todavía no', blessing: /Dios te bendiga/, bible: 'BIBLIA', readings: 'LECTURAS',
         playBible: 'Escuchar la lectura de la Biblia', partly: /Una parte del texto no se pudo cargar/, nothingLeft: /Ya leíste todo lo que se pudo cargar/, play: 'Reproducir' },
 };
 type Language = keyof typeof WORDS;
@@ -162,7 +162,7 @@ for (const language of ['en', 'es'] as const) {
                 const before = await readingData(page);
                 await listen(page);
                 await expect(page.getByText(t.failed)).toHaveCount(1);
-                await expect(button(page, t.playAll)).toBeDisabled();
+                await expect(listenToReadings(page)).toBeDisabled();
                 await page.clock.runFor(5000);
                 expect(await heard(page)).toBe('');
                 expect(await readingData(page)).toBe(before);
@@ -170,8 +170,8 @@ for (const language of ['en', 'es'] as const) {
                 isBack = true;
                 await button(page, t.again).click();
                 await expect(page.getByText(t.failed)).toHaveCount(0);
-                await expect(page.locator('.reading-section-sacred')).toHaveCount(1);
-                await expect(button(page, t.playAll)).toBeEnabled();
+                await expect(readingParts(page)).toHaveCount(1);
+                await expect(listenToReadings(page)).toBeEnabled();
             });
         }
 
@@ -183,18 +183,18 @@ for (const language of ['en', 'es'] as const) {
             await page.goto('/#/daily-readings');
             await listen(page);
             await expect(page.getByText(t.failed)).toHaveCount(1);
-            await button(page, t.playAll).click();
+            await listenToReadings(page).click();
             await expect.poll(() => heard(page)).toContain('Invented reading.');
-            await expect(button(page, language === 'es' ? 'Repetir todo' : 'Replay All')).toBeVisible();
+            await expect(page.locator('.readings-bar')).toHaveCount(0);
             expect(await heard(page)).not.toContain('Gospel');
             expect(await heard(page)).not.toMatch(t.blessing);
             expect(await stored(page, `dailyReadings_completed_${TODAY}`)).toEqual(['usccb-0']);
             expect(await stored(page, 'dailyReadings_history')).not.toContain(TODAY);
 
-            await button(page, language === 'es' ? 'Marcar todo como completado' : 'Mark all as complete').click();
+            await button(page, t.mark).click();
             await button(page, t.no).click();
             expect(await stored(page, `dailyReadings_completed_${TODAY}`)).toEqual(['usccb-0']);
-            await button(page, language === 'es' ? 'Marcar todo como completado' : 'Mark all as complete').click();
+            await button(page, t.mark).click();
             await button(page, t.yes).click();
             expect(await stored(page, `dailyReadings_completed_${TODAY}`)).toEqual(['usccb-0', 'usccb-1']);
             expect(await stored(page, 'dailyReadings_history')).toContain(TODAY);

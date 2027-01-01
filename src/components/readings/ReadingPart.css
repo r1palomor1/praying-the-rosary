@@ -1,0 +1,116 @@
+.readings-part {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    padding: var(--space-4) var(--space-4) var(--space-4) var(--space-5);
+    border: 1px solid transparent;
+    border-radius: var(--corner-medium);
+    background: var(--surface-1);
+    transition: border-color var(--motion) var(--ease);
+}
+
+.readings-part.is-gospel {
+    border-color: var(--hairline);
+    background: var(--surface-2);
+}
+
+.readings-part.is-spoken {
+    border-color: var(--accent);
+}
+
+.readings-part .readings-part-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0 var(--space-3);
+    font-family: var(--font-ui);
+    font-size: 0.875rem;
+    font-weight: 600;
+    line-height: 1.4;
+    color: var(--text-quiet);
+}
+
+.readings-part .readings-part-title {
+    margin: 0;
+    font: inherit;
+    letter-spacing: 0.01em;
+    color: var(--accent-text);
+}
+
+.readings-part .readings-part-done {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    color: var(--success-text);
+}
+
+.readings-part .readings-part-book {
+    margin: 0;
+    font-family: var(--font-body);
+    font-size: 1.625rem;
+    font-weight: 600;
+    line-height: 1.15;
+    overflow-wrap: break-word;
+    color: var(--text-strong);
+}
+
+.readings-part .readings-part-beginning {
+    display: -webkit-box;
+    margin: 0;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    font-family: var(--font-body);
+    font-size: 1.0625rem;
+    font-style: italic;
+    line-height: 1.45;
+    color: var(--text);
+}
+
+.readings-part .readings-part-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    margin-top: auto;
+    padding-top: var(--space-1);
+}
+
+.readings-part .readings-part-open {
+    min-width: 0;
+    min-height: var(--tap);
+    padding: 6px var(--space-4);
+    border: 1px solid var(--outline);
+    border-radius: 24px;
+    background: transparent;
+    font-family: var(--font-ui);
+    font-size: 0.9375rem;
+    font-weight: 600;
+    line-height: 1.25;
+    text-align: start;
+    color: var(--text-strong);
+    cursor: pointer;
+    transition: background-color var(--motion-fast) var(--ease);
+}
+
+@media (hover: hover) {
+    .readings-part .readings-part-open:hover {
+        background: rgba(255, 255, 255, 0.08);
+    }
+}
+
+.readings-part .readings-part-open:active {
+    background: var(--accent-tint);
+}
+
+.readings-part .readings-part-open:focus-visible {
+    outline: 2px solid var(--accent-text);
+    outline-offset: 2px;
+}
+
+.readings-part .readings-part-listen {
+    border: 1px solid var(--accent);
+    color: var(--accent-text);
+}

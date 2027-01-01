@@ -1,6 +1,6 @@
 /** Phase 4.4, T4.4.6: a finished day of Daily Readings is remembered, however it was finished. */
 import type { BrowserContext, Page } from '@playwright/test';
-import { TODAY, expect, heavyUser, startWithData, stored, takeOverSpeech, test } from './app';
+import { TODAY, expect, heavyUser, listenToReadings, readingParts, readingsReader, startWithData, stored, takeOverSpeech, test } from './app';
 
 const CORS = { 'access-control-allow-origin': '*' };
 const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name, exact: true });
@@ -25,7 +25,7 @@ async function start(context: BrowserContext, { language = 'en', hasReadings = t
 }
 const openReadings = async (page: Page, sections = 3) => {
     await page.goto('/#/daily-readings');
-    await expect(page.locator('.reading-section-sacred')).toHaveCount(sections);
+    await expect(readingParts(page)).toHaveCount(sections);
 };
 const isRemembered = async (page: Page) => {
     await expect.poll(() => history(page), { timeout: 15_000 }).toEqual([...HISTORY, TODAY]);
@@ -36,7 +36,7 @@ test('Play All, also when the screen is left', async ({ page, context }) => {
     await start(context);
     await openReadings(page);
     const voice = await takeOverSpeech(page);
-    await button(page, 'Play All').click();
+    await listenToReadings(page).click();
     await voice.finishUntil(/Invented reading 2/);
     expect(await stored(page, SAVED)).toEqual(['usccb-0']);
     await button(page, 'Back').click();
@@ -59,21 +59,24 @@ test('the quick play on Home', async ({ page, context }) => {
 test('one after the other: played, and marked by hand', async ({ page, context }) => {
     await start(context);
     await openReadings(page);
-    const section = page.locator('.reading-section-sacred');
-    await section.nth(2).getByRole('button', { name: 'Play', exact: true }).click();
+    const listen = (part: number) => readingParts(page).nth(part).getByRole('button', { name: /^Listen: / }).click();
+    await listen(2);
     await expect.poll(() => stored(page, SAVED)).toEqual(['reflection']);
-    await section.nth(0).locator('.reading-card-sacred').click();
-    await section.nth(0).getByRole('button', { name: 'Mark as read' }).click();
+    await button(page, 'Read: Reading, Test 1:1').click();
+    await readingsReader(page).getByRole('button', { name: 'Read, on to Reading' }).click();
+    await expect(readingsReader(page).getByText('Invented reading 2.')).toBeVisible();
+    await readingsReader(page).getByRole('button', { name: 'Close', exact: true }).click();
     expect(await history(page)).toEqual(HISTORY);
-    await section.nth(1).getByRole('button', { name: 'Play', exact: true }).click();
+    await listen(1);
     await isRemembered(page);
-    await expect(button(page, 'Completed')).toBeDisabled();
+    await expect(page.getByText('Completed', { exact: true })).toBeVisible();
+    await expect(button(page, 'Mark as Complete')).toHaveCount(0);
 });
 
 test('Mark as Complete', async ({ page, context }) => {
     await start(context);
     await openReadings(page);
-    await button(page, 'Mark all as complete').click();
+    await button(page, 'Mark as Complete').click();
     await isRemembered(page);
 });
 
@@ -81,7 +84,7 @@ test('only the words of the Pope loaded: they can be read, and the day does not 
     await start(context, { hasReadings: false });
     await openReadings(page, 1);
     await expect(page.getByText(/could not be loaded/)).toHaveCount(1);
-    await page.locator('.reading-section-sacred').getByRole('button', { name: 'Play', exact: true }).click();
+    await readingParts(page).getByRole('button', { name: /^Listen: / }).click();
     await expect.poll(() => stored(page, SAVED)).toEqual(['reflection']);
     expect(await history(page)).toEqual(HISTORY);
 });
@@ -89,7 +92,8 @@ test('only the words of the Pope loaded: they can be read, and the day does not 
 test('only the words of the Pope are missing: the day counts', async ({ page, context }) => {
     await start(context, { hasReflection: false });
     await openReadings(page, 2);
-    await button(page, 'Play All').click();
+    await expect(page.getByText('The words of the Popes could not be loaded.')).toBeVisible();
+    await listenToReadings(page).click();
     await expect.poll(() => history(page), { timeout: 15_000 }).toEqual([...HISTORY, TODAY]);
 });
 
@@ -111,14 +115,14 @@ for (const [language, words] of [['en', { again: 'Previous month', day: '23 Dece
     test(`60 days later it is still there, with a book on the calendar, ${language}`, async ({ page, context }) => {
         await start(context, { language });
         await openReadings(page);
-        await button(page, language === 'es' ? 'Marcar todo como completado' : 'Mark all as complete').click();
+        await button(page, language === 'es' ? 'Marcar como Completado' : 'Mark as Complete').click();
         await isRemembered(page);
         expect(await page.evaluate(() => Object.keys(localStorage).filter((key) => key.includes('_chunk_progress_2026-11')))).toEqual(['dailyReadings_chunk_progress_2026-11-23_usccb-0']);
 
         await page.clock.setFixedTime(new Date('2027-02-21T18:00:00Z'));
         await page.goto('/#/daily-readings');
         await page.reload();
-        await expect(page.locator('.date-text')).toContainText('21');
+        await expect(page.locator('.date-strip-date')).toContainText('21');
         await isRemembered(page);
         await page.goto('/#/progress');
         const books = page.locator('.calendar-day-v2 .calendar-book');

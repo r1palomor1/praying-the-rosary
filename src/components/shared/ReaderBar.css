@@ -1,10 +1,10 @@
-/* The look is in MiniPlayer.css. Here is only where the bar stands in Bible in a Year. */
-.bible-bar.mini-player {
+/* The look is in MiniPlayer.css. Here is only where the bar stands in Bible in a Year and Daily Readings. */
+.reader-bar.mini-player {
     bottom: max(var(--space-3), var(--safe-bottom));
     padding-left: var(--space-4);
 }
 
-.bible-bar.bible-bar-inside {
+.reader-bar.reader-bar-inside {
     position: relative;
     right: auto;
     bottom: auto;

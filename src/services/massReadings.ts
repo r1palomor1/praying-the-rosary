@@ -82,7 +82,7 @@ async function readingOf(title: string, citation: string, language: Language): P
 }
 
 /** The day out of the Bible of the app, or null when nothing of it is there. `date` is YYYY-MM-DD. */
-async function loadFromOurBible(date: string, language: Language): Promise<DayOfReadings | null> {
+export async function loadFromOurBible(date: string, language: Language): Promise<DayOfReadings | null> {
     const t = TITLES[language];
     let count = 0;
     const readings = await Promise.all((await citationsOf(date).catch(() => []))
@@ -105,17 +105,25 @@ async function withPsalm(day: DayOfReadings, date: string, language: Language): 
     };
 }
 
-/** Never fails: null when there are no readings at all. `date` is YYYY-MM-DD. */
-export async function loadReadings(date: string, language: Language): Promise<DayOfReadings | null> {
+/** The official text from the server. Fails when it has none. `date` is YYYY-MM-DD. */
+export async function askForReadings(date: string, language: Language, signal?: AbortSignal): Promise<DayOfReadings> {
     const [year, month, day] = date.split('-');
-    const official = await apiGet<Partial<DayOfReadings>>('readings', { date: `${month}${day}${year.slice(-2)}`, lang: language }, { limitMs: TIME_LIMIT_MS }).catch((error) => {
-        console.warn('[Readings]', error);
-        return null;
-    });
+    const official = await apiGet<Partial<DayOfReadings>>('readings', { date: `${month}${day}${year.slice(-2)}`, lang: language }, { limitMs: TIME_LIMIT_MS, signal });
     const { readings } = official ?? {};
-    if (readings?.some(({ text }) => hasWords(text))) return withPsalm({ ...official, readings }, date, language);
-    return loadFromOurBible(date, language);
+    if (!readings?.some(({ text }) => hasWords(text))) throw new Error('There are no readings for this day');
+    return withPsalm({ ...official, readings }, date, language);
 }
+
+/** Never fails: null when there are no readings at all. */
+export const loadReadings = (date: string, language: Language): Promise<DayOfReadings | null> =>
+    askForReadings(date, language).catch((error) => {
+        console.warn('[Readings]', error);
+        return loadFromOurBible(date, language);
+    });
+
+/** Which passages are read on a day, without the psalm. Empty when that is not known. */
+export const passagesOf = async (date: string, language: Language): Promise<string[]> =>
+    (await citationsOf(date).catch(() => [])).filter(([kind]) => kind !== 'psalm').map(([, citation]) => written(citation, language));
 
 /** Puts the books of the next days on the device, for someone who reads Daily Readings, and not with their mobile data. */
 export async function keepWeekOfReadings(language: Language): Promise<void> {

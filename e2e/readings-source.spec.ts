@@ -1,6 +1,6 @@
 /** Phase 4.3: where the readings of the day come from, their copyright, and readings that can be read in place of others. */
 import type { Page } from '@playwright/test';
-import { expect, heavyUser, startWithData, takeOverSpeech, test } from './app';
+import { expect, heavyUser, listenToReadings, readingsReader, startWithData, takeOverSpeech, test } from './app';
 
 const CORS = { 'access-control-allow-origin': '*' };
 const NOTICE = 'Invented notice. Copyright © Invented Owner.';
@@ -13,8 +13,8 @@ const dayWith = (title: string, name: string, url: string) => {
     return { title, readings: readings.map(({ title: name, citation, text }) => ({ title: name, citation, text })), v2: { source: { name, url, copyright: NOTICE }, readings } };
 };
 const WORDS = {
-    en: { source: 'Source', or: 'Or', playAll: 'Play All', card: 'Test 1, 1. 3' },
-    es: { source: 'Fuente', or: 'O bien', playAll: 'Reproducir todo', card: 'Test 1:1, 3' },
+    en: { source: 'Source', or: 'Or', card: 'Test 1, 1. 3' },
+    es: { source: 'Fuente', or: 'O bien', card: 'Test 1:1, 3' },
 };
 const open = async (page: Page, json: unknown) => {
     await page.context().route(/\/api\/readings/, (route) => route.fulfill({ json, headers: CORS }));
@@ -31,31 +31,33 @@ for (const language of ['en', 'es'] as const) {
                 await open(page, dayWith('Test day', name, url));
                 await expect(page.getByRole('link', { name: `${t.source}: ${name}`, exact: true })).toHaveAttribute('href', url);
                 await expect(page.getByText(NOTICE)).toBeVisible();
-                await expect(page.locator('.footer-scrollable')).not.toContainText(/KJV|BES|King James/);
+                await expect(page.locator('.readings-end')).not.toContainText(/KJV|BES|King James/);
             });
         }
 
         test('the answer of a server from before this phase still works', async ({ page }) => {
             await open(page, { title: 'Test day', readings: [{ title: 'Reading I', citation: 'Test 1:1', text: 'Invented reading.' }] });
             await expect(page.getByRole('link', { name: `${t.source}: USCCB`, exact: true })).toBeVisible();
-            await expect(page.locator('.source-details-text')).toHaveCount(0);
-            await page.getByText('Test 1:1').first().click();
-            await expect(page.getByText('Invented reading.')).toBeVisible();
-            await expect(page.locator('.other-reading')).toHaveCount(0);
+            await expect(page.locator('.readings-copyright')).toHaveCount(0);
+            await page.locator('.readings-part-open').first().click();
+            await expect(readingsReader(page).getByText('Invented reading.')).toBeVisible();
+            await expect(page.locator('.part-other')).toHaveCount(0);
         });
 
         test('another reading for the same place can be opened, and is not read aloud', async ({ page }) => {
             await open(page, dayWith('Test day', 'USCCB', 'https://bible.usccb.org/'));
-            await page.getByText(t.card).first().click();
-            const others = page.locator('.other-reading summary');
+            await page.locator('.readings-part-open').first().click();
+            await expect(readingsReader(page).getByRole('heading', { name: t.card })).toBeVisible();
+            const others = page.locator('.part-other summary');
             await expect(others).toHaveText([`${t.or}: ${language === 'es' ? 'Test 2:2' : 'Test 2, 2'}`, t.or]);
             await expect(page.getByText('Invented other reading.')).toBeHidden();
             await others.first().click();
             await expect(page.getByText('Invented other reading.')).toBeVisible();
-            await expect(page.getByText('Invented first reading.')).toBeVisible();
+            await expect(readingsReader(page).getByText('Invented first reading.')).toBeVisible();
+            await page.keyboard.press('Escape');
 
             const voice = await takeOverSpeech(page);
-            await page.getByRole('button', { name: t.playAll, exact: true }).click();
+            await listenToReadings(page).click();
             await voice.finishUntil(/Invented gospel/);
             const said = (await voice.said()).join(' ');
             expect(said).toContain('Invented first reading.');
@@ -76,13 +78,13 @@ for (const language of ['en', 'es'] as const) {
 /** Asked for by the owner on December 27, 2026. */
 for (const language of ['en', 'es'] as const) {
     test.describe(`what is said of a reading, ${language}`, () => {
-        const PLAYS: [name: string, address: string, button: string, last: RegExp, said: string[]][] = language === 'es' ? [
-            ['Play All', '/#/daily-readings', 'Reproducir todo', /Invented gospel/, ['Primera Lectura', 'Hechos, 6, versículos 8 al 10, y capítulo 7, versículos 54 al 60', 'Invented first reading.', 'Evangelio', 'Lucas, 1, versículos 39 al 45', 'Invented gospel.']],
-            ['one reading', '/#/daily-readings', 'Reproducir', /Invented first/, ['Primera Lectura', 'Hechos, 6, versículos 8 al 10, y capítulo 7, versículos 54 al 60', 'Invented first reading.']],
+        const PLAYS: [name: string, address: string, button: string | RegExp, last: RegExp, said: string[]][] = language === 'es' ? [
+            ['the whole day', '/#/daily-readings', /^Escuchar · /, /Invented gospel/, ['Primera Lectura', 'Hechos, 6, versículos 8 al 10, y capítulo 7, versículos 54 al 60', 'Invented first reading.', 'Evangelio', 'Lucas, 1, versículos 39 al 45', 'Invented gospel.']],
+            ['one reading', '/#/daily-readings', /^Escuchar: Primera/, /Invented first/, ['Primera Lectura', 'Hechos, 6, versículos 8 al 10, y capítulo 7, versículos 54 al 60', 'Invented first reading.']],
             ['quick play on Home', '/', 'Escuchar las Lecturas Diarias', /Invented gospel/, ['Primera Lectura', 'Hechos, 6, versículos 8 al 10, y capítulo 7, versículos 54 al 60', 'Invented first reading.', 'Evangelio', 'Lucas, 1, versículos 39 al 45', 'Invented gospel.']],
         ] : [
-            ['Play All', '/#/daily-readings', 'Play All', /Invented gospel/, ['First Reading', 'Acts, 6, verses 8 to 10, and chapter 7, verses 54 to 59', 'Invented first reading.', 'Gospel', 'Luke, 1, verses 39 to 45', 'Invented gospel.']],
-            ['one reading', '/#/daily-readings', 'Play', /Invented first/, ['First Reading', 'Acts, 6, verses 8 to 10, and chapter 7, verses 54 to 59', 'Invented first reading.']],
+            ['the whole day', '/#/daily-readings', /^Listen · /, /Invented gospel/, ['First Reading', 'Acts, 6, verses 8 to 10, and chapter 7, verses 54 to 59', 'Invented first reading.', 'Gospel', 'Luke, 1, verses 39 to 45', 'Invented gospel.']],
+            ['one reading', '/#/daily-readings', /^Listen: First/, /Invented first/, ['First Reading', 'Acts, 6, verses 8 to 10, and chapter 7, verses 54 to 59', 'Invented first reading.']],
             ['quick play on Home', '/', 'Play All Daily Readings', /Invented gospel/, ['First Reading', 'Acts, 6, verses 8 to 10, and chapter 7, verses 54 to 59', 'Invented first reading.', 'Gospel', 'Luke, 1, verses 39 to 45', 'Invented gospel.']],
         ];
         for (const [name, address, button, last, expected] of PLAYS) {
