@@ -786,6 +786,12 @@ Needs Phase 6.1 (design tokens).
 
 ## Phase 2.5 — Progress and completion
 
+**Proposed to the owner on January 1, 2027 as the next phase**, because the year has just begun. To know before building:
+
+- The count, the goal and the streak of the app begin again each January 1 by themselves (`calculateStreakUpToDate` in `yearlyHistory.ts` stops at the first day of the year). The owner was told. Days in a row that go over New Year are therefore not shown; a good case for Faithful days, which should look back over New Year.
+- The start dates of the Rosary and of Sacred Prayers stay at January 1, 2026 on purpose. With a date in 2027 the page of 2026 would show a goal of 0.
+- `SacredProgressModal.tsx` uses the same statistics as `ProgressScreen.tsx`. The small books on the calendar (T4.4.6) stay; the owner needed help to find what they mean, so the legend should be easy to see.
+
 #### T2.5.1 — Statistics that are true [Fix]
 
 - **Files:** `EnhancedStatsCards.tsx:85, 130-131, 183-184`, `yearlyHistory.ts`, `progressSettings.ts`, `prayerHistory.ts`, `ProgressScreen.tsx`.
@@ -2059,7 +2065,7 @@ Tick a task only when its "Done when" is met. Tick a phase only when its exit ch
 - [x] **T4.4.4** A beautiful Bible page · Enhance — *live since December 31, 2026 (8a09ad2), confirmed by the owner on the phone*
 - [x] **T4.4.5** Daily Readings that always show something · Fix — *live since December 31, 2026 (e469119), confirmed by the owner on the phone*
 - [x] **T4.4.6** Keep the reading history · Fix — *the owner saw the book marks on the phone on January 1, 2027*
-- [x] **Phase 4.4 exit check passed and confirmed by the owner** — *January 1, 2027: every task is live and was confirmed on the phone. On the finished build, in both languages: network on (284 tests), slow and off all pass, with R1 (Home in about a third of a second, in all three), R6 and R12. Found, minor: when the server answers very slowly, Daily Readings shows only the page outline for up to 20 seconds before the passages come out of our Bible. Corrected the same day: after 4 seconds (`PATIENCE_MS` in `src/readings/loadDay.ts`) our Bible is shown, also for the play button on Home, and the official text takes its place when nobody reads or listens. Also new, a wish of the owner: two fingers do not zoom (`e2e/zoom.spec.ts`)*
+- [x] **Phase 4.4 exit check passed and confirmed by the owner** — *January 1, 2027: every task is live and was confirmed on the phone. On the finished build, in both languages: network on (284 tests), slow and off all pass, with R1 (Home in about a third of a second, in all three), R6 and R12. Found, minor: when the server answers very slowly, Daily Readings shows only the page outline for up to 20 seconds before the passages come out of our Bible. Corrected the same day: after 4 seconds (`PATIENCE_MS` in `src/readings/loadDay.ts`) our Bible is shown, also for the play button on Home, and the official text takes its place when nobody reads or listens. Also new, a wish of the owner: two fingers do not zoom (`e2e/zoom.spec.ts`), also in the browser of Samsung, which ignores the lock of a page (`src/utils/noZoom.ts`); live in 2bff906 and confirmed on the owner's Galaxy Fold5*
 
 ### Phase 4.5 — The liturgical calendar
 
@@ -2122,8 +2128,8 @@ Tick a task only when its "Done when" is met. Tick a phase only when its exit ch
 
 ### Phase 6.2 — Home
 
-- [ ] **T6.2.1** One card component instead of five copies · Change
-- [ ] **T6.2.2** Home as "today's prayer" · Enhance
+- [ ] **T6.2.1** One card component instead of five copies · Change — *begun on January 1, 2027: the four cards share `src/components/shared/DoneMark.tsx`*
+- [ ] **T6.2.2** Home as "today's prayer" · Enhance — *already live since January 1, 2027 (5c4fdc7), a wish of the owner: the card of the Bible has a check when today is read and no missed day is asked for*
 - [ ] **T6.2.3** Clear quick play · Fix
 - [ ] **T6.2.4** Gentle first visit · Enhance
 - [ ] **Phase 6.2 exit check passed and confirmed by the owner**
