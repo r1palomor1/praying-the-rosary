@@ -7,6 +7,7 @@ import { hasWords } from '../../utils/bibleReadings';
 import { formatCitation } from '../../utils/textSanitizer';
 import { MissingText } from '../shared/MissingText';
 import { IconButton } from '../ui/IconButton';
+import { cardId } from './showCard';
 import './ReadingPart.css';
 
 const WORDS = {
@@ -36,7 +37,7 @@ export function ReadingPart({ part, isRead, isSpoken, isPlaying, onListen, onOpe
     const isHere = isSpoken && isPlaying;
 
     return (
-        <section className={`readings-part ${isSpoken ? 'is-spoken' : ''} ${isGospel ? 'is-gospel' : ''}`} aria-label={title}>
+        <section id={cardId(part.id)} className={`readings-part ${isSpoken ? 'is-spoken' : ''} ${isGospel ? 'is-gospel' : ''}`} aria-label={title}>
             <header className="readings-part-top">
                 <h2 className="readings-part-title">{label}</h2>
                 {isRead

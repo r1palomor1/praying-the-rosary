@@ -282,17 +282,22 @@ export async function takeOverSpeech(page: Page) {
         now: () => page.evaluate(() => (window as unknown as Heard).heard.now?.text.replace(/[\u200B\u200C]/g, '').trim() ?? null),
         /** A long text is spoken in parts. This finishes all of them that begin before `next` does. */
         async finishUntil(next: RegExp) {
-            for (let part = 0; part < 30 && !next.test((await this.now()) ?? ''); part++) await this.finish();
+            for (let part = 0; part < 30; part++) if (!(await this.finish(next))) return;
         },
-        /** The present phrase ends, and what follows it begins. */
-        async finish() {
-            await page.evaluate(() => {
+        /** The present phrase ends, and what follows it begins. Not when it is `unless`: then it returns false. */
+        async finish(unless?: RegExp) {
+            // Looked at and ended in one step. Otherwise the next phrase could begin in between, and be ended unseen.
+            const hasEnded = await page.evaluate((stop) => {
                 const { heard } = window as unknown as Heard;
                 const utterance = heard.now;
+                if (stop && utterance && new RegExp(stop.source, stop.flags).test(utterance.text.replace(/[\u200B\u200C]/g, '').trim())) return false;
                 heard.now = null;
                 utterance?.onend?.(new Event('end') as SpeechSynthesisEvent);
-            });
+                return true;
+            }, unless && { source: unless.source, flags: unless.flags });
+            if (!hasEnded) return false;
             await page.waitForTimeout(700); // The app waits half a second between two prayers
+            return true;
         },
     };
 }

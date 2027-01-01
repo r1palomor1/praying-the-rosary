@@ -129,6 +129,61 @@ for (const language of ['en', 'es'] as const) {
             await expect(listenToReadings(page)).toHaveText(t.goOn);
         });
 
+        test.describe('a tap on a button that listens shows the card that is read', () => {
+            /** All of the card, and the audio bar does not cover it. */
+            const isSeen = (page: Page, card: number) => expect.poll(async () => {
+                const box = (await readingParts(page).nth(card).boundingBox())!;
+                const end = (await bar(page).boundingBox())!.y;
+                return box.y >= 0 && box.y + box.height <= end;
+            }).toBe(true);
+            const place = (page: Page) => page.evaluate(() => window.scrollY);
+            const isCalm = async (page: Page) => {
+                let before = -1;
+                await expect.poll(async () => { const now = await place(page); const same = now === before; before = now; return same; }, { intervals: [150] }).toBe(true);
+            };
+            // A small phone: no card is seen as a whole at first
+            test.use({ viewport: { width: 360, height: 560 } });
+
+            test('only the Gospel, and the page does not move by itself later', async ({ page }) => {
+                await open(page);
+                const voice = await takeOverSpeech(page);
+                await button(page, t.gospel).click();
+                await isSeen(page, 1);
+                await expect(readingParts(page).nth(1)).toHaveClass(/is-spoken/);
+                await isCalm(page);
+                await page.evaluate(() => window.scrollTo({ top: 0 }));
+                await voice.finish();
+                expect(await place(page)).toBe(0);
+            });
+
+            test('the large button: Listen, and Go on after a pause', async ({ page }) => {
+                await open(page);
+                const voice = await takeOverSpeech(page);
+                await listenToReadings(page).click();
+                await isSeen(page, 0);
+                // Another card is begun with its own button
+                await readingParts(page).nth(1).locator('.readings-part-listen').click();
+                await voice.finishUntil(/Invented gospel/);
+                await isCalm(page);
+                await page.evaluate(() => window.scrollTo({ top: 0 }));
+                await listenToReadings(page).click();
+                await page.waitForTimeout(400);
+                expect(await place(page), 'a pause does not move the page').toBe(0);
+                await listenToReadings(page).click();
+                await isSeen(page, 1);
+            });
+
+            test('a card that is seen as a whole stays where it is', async ({ page }) => {
+                await page.setViewportSize({ width: 375, height: 1400 });
+                await open(page);
+                await takeOverSpeech(page);
+                await button(page, t.gospel).click();
+                await expect(readingParts(page).nth(1)).toHaveClass(/is-spoken/);
+                await page.waitForTimeout(400);
+                expect(await place(page)).toBe(0);
+            });
+        });
+
         test('the reader goes along with the voice, and an interrupted line is not passed over', async ({ page }) => {
             await open(page);
             await expect(listenToReadings(page)).toHaveText(t.listen);

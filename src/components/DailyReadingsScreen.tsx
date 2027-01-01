@@ -23,6 +23,7 @@ import { AITopicSelectionModal } from './AITopicSelectionModal';
 import { DateStrip } from './readings/DateStrip';
 import { PartReader } from './readings/PartReader';
 import { ReadingPart } from './readings/ReadingPart';
+import { showCardOf } from './readings/showCard';
 import { ReadingsBar } from './readings/ReadingsBar';
 import { topicOf, topicsOfDay } from './readings/readingTopics';
 import { SettingsModalV2 as SettingsModal } from './settings/SettingsModalV2';
@@ -142,6 +143,18 @@ export default function DailyReadingsScreen({ onBack }: { onBack: () => void }) 
         else if (isVoiceHere) resumeReadings();
         else listen('all');
     };
+    /** The same for the large button, which is far from the card that is read. */
+    const handleListenAbove = () => {
+        const withWords = parts.filter(({ text }) => hasWords(text));
+        // At the beginning the name of the day is said, which has no card
+        const next = (isVoiceHere && voice.part) || withWords.find(({ id }) => !isRead(id)) || withWords[0];
+        handleListen();
+        if (!isPlaying && next) showCardOf(next.id);
+    };
+    const handleListenToGospel = (id: string) => {
+        listen('gospel', [id]);
+        showCardOf(id);
+    };
     const handleListenTo = (id: string) => (isVoiceHere && voice.part?.id === id ? handleListen() : listen(id, [id]));
     /** In the reader: from the part that is open. */
     const handleListenHere = () => {
@@ -210,12 +223,12 @@ export default function DailyReadingsScreen({ onBack }: { onBack: () => void }) 
                     <div className="readings-head">
                         <Icon name="church" size={22} color={getLiturgicalColorHex(liturgy.colour)} />
                         {title && <p className="readings-day-title">{title}</p>}
-                        <Button className="readings-listen" onClick={handleListen} disabled={!first}>
+                        <Button className="readings-listen" onClick={handleListenAbove} disabled={!first}>
                             {isPlaying ? <Pause size={22} fill="currentColor" strokeWidth={1.5} /> : isCompleted && !isVoiceHere ? <RotateCcw size={20} strokeWidth={2.5} /> : <Play size={22} fill="currentColor" />}
                             {listenWords}{!isPlaying && minutes > 0 && ` · ${minutes} min`}
                         </Button>
                         {withGospelAlone && (
-                            <Button look="quiet" onClick={() => listen('gospel', [gospel.id])}>
+                            <Button look="quiet" onClick={() => handleListenToGospel(gospel.id)}>
                                 <BookOpen size={18} />{t.gospel} · {minutesFor(wordsToRead(date, [gospel], language, marks), speechRate)} min
                             </Button>
                         )}

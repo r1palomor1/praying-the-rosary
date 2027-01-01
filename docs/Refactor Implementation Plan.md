@@ -2057,9 +2057,9 @@ Tick a task only when its "Done when" is met. Tick a phase only when its exit ch
 - [x] **T4.4.2** Never read or complete an error · Fix
 - [ ] **T4.4.3** Bible progress that does not depend on language · Fix — *all points are built and in the live app (84e361c, 41d6eca); the owner tests it on January 1, 2027*
 - [x] **T4.4.4** A beautiful Bible page · Enhance — *live since December 31, 2026 (8a09ad2), confirmed by the owner on the phone*
-- [ ] **T4.4.5** Daily Readings that always show something · Fix — *built and tested on December 31, 2026; to be ticked when the owner has seen it on the phone*
+- [x] **T4.4.5** Daily Readings that always show something · Fix — *live since December 31, 2026 (e469119), confirmed by the owner on the phone*
 - [x] **T4.4.6** Keep the reading history · Fix
-- [ ] **Phase 4.4 exit check passed and confirmed by the owner** — *still open: T4.4.3 points 1 to 4 and T4.4.5. T4.4.6 passed the tests; the owner can see the book marks on the phone once Phase 4.3 brings the readings back*
+- [ ] **Phase 4.4 exit check passed and confirmed by the owner** — *still open: T4.4.3 points 1 to 4. T4.4.6 passed the tests; the owner can see the book marks on the phone once Phase 4.3 brings the readings back*
 
 ### Phase 4.5 — The liturgical calendar
 
