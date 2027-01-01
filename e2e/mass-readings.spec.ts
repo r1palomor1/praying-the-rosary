@@ -6,9 +6,9 @@ import { TODAY, expect, heavyUser, listenToReadings, readingsReader, startWithDa
 const CORS = { 'access-control-allow-origin': '*' };
 const WORDS = {
     en: { note: /The official text could not be loaded\..*World English Bible/, psalmNote: /The official psalm could not be loaded\..*World English Bible/, again: 'Try again', source: 'Source: World English Bible', quick: 'Play All Daily Readings',
-        books: ['Malachi', 'Psalm', 'Luke'], labels: ['3:1-4, 23-24', '25:4-5ab, 8-9, 10 and 14', '1:57-66'], psalm: 'Show me your ways', missing: /This text could not be loaded/, day: 'Test weekday' },
+        books: ['Malachi', 'Psalm', 'Luke'], labels: ['3:1-4, 23-24', '25:4-5ab, 8-9, 10 and 14', '1:57-66'], psalm: 'Show me your ways', missing: /This text could not be loaded/ },
     es: { note: /El texto oficial no se pudo cargar\..*Santa Biblia libre/, psalmNote: /El salmo oficial no se pudo cargar\..*Santa Biblia libre/, again: 'Intentar de nuevo', source: 'Fuente: Santa Biblia libre', quick: 'Escuchar las Lecturas Diarias',
-        books: ['Malaquías', 'Salmo', 'Lucas'], labels: ['3:1-4, 23-24', '25:4-5ab, 8-9, 10 y 14', '1:57-66'], psalm: 'tus caminos', missing: /Este texto no se pudo cargar/, day: 'Test weekday' },
+        books: ['Malaquías', 'Salmo', 'Lucas'], labels: ['3:1-4, 23-24', '25:4-5ab, 8-9, 10 y 14', '1:57-66'], psalm: 'tus caminos', missing: /Este texto no se pudo cargar/ },
 };
 
 for (const language of ['en', 'es'] as const) {

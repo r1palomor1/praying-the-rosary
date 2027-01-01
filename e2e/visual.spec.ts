@@ -223,6 +223,9 @@ const VIEWS: Record<string, View> = {
             await button(page, t.aiTab).click();
         },
     }),
+    'church-day': { address: 'prayer-selection', open: (page) => page.locator('.liturgical-open').click() },
+    'church-day-largest-text': { address: 'prayer-selection', fontSize: 'xl', sizes: PHONE, open: (page) => page.locator('.liturgical-open').click() },
+    'church-month': { address: 'prayer-selection', open: async (page) => { await page.locator('.liturgical-open').click(); await page.getByRole('button', { name: /^(Month|Mes)$/ }).click(); } },
     'ai-chat': { address: 'prayer-selection', open: (page, t) => button(page, t.ai).click() },
     'ai-saved': {
         address: 'prayer-selection',

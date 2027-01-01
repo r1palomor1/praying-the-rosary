@@ -4,7 +4,7 @@ import { prepareReadingVoice } from '../audio/audioOwner';
 import { minutesFor } from '../bible/readingTime';
 import { useAI } from '../context/AIContext';
 import { useApp } from '../context/AppContext';
-import { useLiturgicalDay } from '../hooks/useLiturgicalDay';
+import { useChurchDay } from '../hooks/useChurchDay';
 import { useToday } from '../hooks/useToday';
 import { REFLECTION_ID, isAllThere, loadedDayOf, partsOf, type Part } from '../readings/parts';
 import { isDayBegun, isPartRead, wordsToRead } from '../readings/readingMarks';
@@ -16,8 +16,8 @@ import type { Language } from '../types';
 import { hasWords } from '../utils/bibleReadings';
 import { markReadingsRead } from '../utils/dailyReadingsHistory';
 import { addDays, localISODate } from '../utils/dates';
-import { getLiturgicalColorHex } from '../utils/liturgicalCalendar';
 import { formatCitation } from '../utils/textSanitizer';
+import { VESTMENT_HEX } from '../utils/vestmentColours';
 import { AIModal } from './AIModal';
 import { AITopicSelectionModal } from './AITopicSelectionModal';
 import { DateStrip } from './readings/DateStrip';
@@ -68,13 +68,6 @@ const WORDS = {
     },
 };
 
-const RANKS: Record<string, Record<Language, string>> = {
-    SOLEMNITY: { en: 'Solemnity of', es: 'Solemnidad de' }, FEAST: { en: 'Feast of', es: 'Fiesta de' }, MEMORIAL: { en: 'Memorial of', es: 'Memoria de' },
-};
-/** "Feast of" before a feast, unless its name begins with something like that. */
-const withRank = (title: string, rank: string, language: Language) =>
-    (title && RANKS[rank] && !/^((Solemnity|Feast|Memorial|Optional Memorial|Solemnidad|Fiesta|Memoria) (of|de)|(Sunday|Domingo)) /i.test(title) ? `${RANKS[rank][language]} ${title}` : title);
-
 /** The page of a day at the bishops of the United States. */
 function pageAtUsccb(date: string, language: Language): string {
     const [year, month, day] = date.split('-');
@@ -123,8 +116,9 @@ export default function DailyReadingsScreen({ onBack }: { onBack: () => void }) 
     const isInUse = reader !== null || isVoiceHere;
     const { day, savedAt, reflection, isReflectionMissing, isLate, isLoading, isReloading, isReflectionReloading, reload } = useDailyReadings(date, language, isInUse);
     const parts = useMemo(() => partsOf(day, reflection, language), [day, reflection, language]);
-    const liturgy = useLiturgicalDay(date, language).celebrations[0];
-    const title = withRank(day?.title || liturgy.title, liturgy.rank, language);
+    const churchDay = useChurchDay(date, language);
+    // The same name as on Home. That of the source is only for a year that is not in the calendar.
+    const title = churchDay.title || (day?.title ?? '');
     const source = day?.v2?.source ?? { name: 'USCCB', url: pageAtUsccb(date, language), copyright: '' };
     const atUsccb = { name: t.open, url: pageAtUsccb(date, language) };
 
@@ -137,7 +131,7 @@ export default function DailyReadingsScreen({ onBack }: { onBack: () => void }) 
     // ─── The voice ─────────────────────────────────────────────────────────
 
     const isPlaying = isVoiceHere && voice.status === 'playing';
-    const dayToHear = useMemo(() => ({ date, language, title: day?.title ?? '', parts }), [date, language, day, parts]);
+    const dayToHear = useMemo(() => ({ date, language, title, parts }), [date, language, title, parts]);
     useEffect(() => noteLoadedDay(dayToHear), [dayToHear]);
 
     const listen = (id: string, asked?: readonly string[]) => playReadings(dayToHear, { id, asked });
@@ -224,7 +218,7 @@ export default function DailyReadingsScreen({ onBack }: { onBack: () => void }) 
                     <DateStrip date={date} today={today} lastDay={addDays(today, DAYS_AHEAD)} readDays={readDays} onDate={goToDate} />
 
                     <div className="readings-head">
-                        <Icon name="church" size={22} color={getLiturgicalColorHex(liturgy.colour)} />
+                        <Icon name="church" size={22} color={VESTMENT_HEX[churchDay.colour]} />
                         {title && <p className="readings-day-title">{title}</p>}
                         <Button className="readings-listen" onClick={handleListenAbove} disabled={!first}>
                             {isPlaying ? <Pause size={22} fill="currentColor" strokeWidth={1.5} /> : isCompleted && !isVoiceHere ? <RotateCcw size={20} strokeWidth={2.5} /> : <Play size={22} fill="currentColor" />}

@@ -5,9 +5,10 @@ import { isAllThere, partsOf, type Part } from '../readings/parts';
 import { isDayBegun, progressOf } from '../readings/readingMarks';
 import { getReadingsPlayer, killDailyReadingsPlayback, noteLoadedDay, playReadings, resumeReadings } from '../readings/readingsPlayer';
 import { useReadingMarks, useReadingsPlayer } from '../readings/useReadingMarks';
+import { churchDay } from '../services/churchCalendar';
 import type { Language } from '../types';
-import { getLiturgicalColorHex } from '../utils/liturgicalCalendar';
-import { useLiturgicalDay } from './useLiturgicalDay';
+import { VESTMENT_HEX } from '../utils/vestmentColours';
+import { useChurchDay } from './useChurchDay';
 import { useTextOnDemand } from './useTextOnDemand';
 
 interface TextOfDay {
@@ -29,7 +30,7 @@ async function loadTextOfDay(date: string, language: Language): Promise<TextOfDa
         Promise.race([popes, new Promise<null>((resolve) => { setTimeout(() => resolve(null), PATIENCE_MS); })]),
     ]);
     if (!day) throw new Error('There are no readings for this day');
-    const title = day.title ?? '';
+    const title = (await churchDay(date, language)).title || (day.title ?? '');
     if (!answer) void popes.then(({ reflection }) => noteLoadedDay({ date, language, title, parts: partsOf(day, reflection, language) }));
     const { reflection, isMissing }: LoadedReflection = answer ?? { reflection: null, isMissing: true };
     const parts = partsOf(day, reflection, language);
@@ -41,7 +42,7 @@ export function useDailyReadingsPlayback(date: string) {
     const { language } = useApp();
     const { marks } = useReadingMarks(date);
     const { status, line } = useReadingsPlayer();
-    const liturgicalColor = getLiturgicalColorHex(useLiturgicalDay(date, language).celebrations[0].colour);
+    const liturgicalColor = VESTMENT_HEX[useChurchDay(date, language).colour];
 
     // The text itself. Home shows how far a day is once it was begun, and that takes the text; otherwise it waits for a tap.
     const { text, isLoading, getText, stopLoading } = useTextOnDemand(

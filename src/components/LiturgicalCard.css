@@ -35,13 +35,14 @@
     justify-content: center;
     max-width: 90%;
     /* Room for two lines, so that nothing moves when the name of the day arrives */
-    min-height: 2.8em;
+    min-height: 2.5em;
     padding: 0 1rem;
     font-family: var(--font-heading);
     font-size: 1.25rem;
     font-style: italic;
-    line-height: 1.4;
+    line-height: 1.25;
     text-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
+    text-wrap: balance;
 }
 
 .liturgical-container .church-divider {
@@ -49,7 +50,63 @@
     align-items: center;
     justify-content: center;
     width: 100%;
+    margin: 0.2rem 0;
     padding: 0 2rem;
+    opacity: 0.8;
+}
+
+/* As high as the line with the church was, so that everything below it is where it has always been */
+.liturgical-container .church-divider.is-below {
+    margin: -5px 0 6.7px;
+    padding: 0 0.5rem;
+    opacity: 1;
+}
+
+.liturgical-open {
+    position: relative;
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 8px;
+    min-height: 34px;
+    margin: 0 8px;
+    padding: 0 10px 0 11px;
+    border: 1px solid rgba(212, 175, 55, 0.65);
+    border-radius: 20px;
+    background: rgba(212, 175, 55, 0.1);
+    color: var(--text-strong);
+    font-family: var(--font-ui);
+    font-size: 0.84375rem;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+/* A finger has more room than what is seen */
+.liturgical-open::after {
+    position: absolute;
+    inset: -6px -8px;
+    content: '';
+}
+
+.liturgical-open .church-vestment {
+    width: 21px;
+    height: 21px;
+}
+
+.liturgical-open .lucide {
+    color: #D4AF37;
+}
+
+.liturgical-open:focus-visible {
+    outline: 2px solid #D4AF37;
+    outline-offset: 2px;
+}
+
+@media (hover: hover) {
+    .liturgical-open:hover {
+        background: rgba(212, 175, 55, 0.2);
+    }
 }
 
 .liturgical-container .divider-line {
@@ -69,6 +126,8 @@
     }
 
     .liturgical-container .liturgical-feast-name {
+        max-width: 100%;
+        padding: 0;
         font-size: 1rem;
     }
 }

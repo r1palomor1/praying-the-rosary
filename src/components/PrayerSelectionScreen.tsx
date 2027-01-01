@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { Suspense, lazy, useState, useEffect, useRef } from 'react';
 import { Settings as SettingsIcon, ChevronRight, Loader2, Square, Sparkles } from 'lucide-react'; // Added Square
 
 import { Icon } from './ui/Icon';
@@ -12,14 +12,15 @@ import { DoneMark } from './shared/DoneMark';
 import { BibleYearCelebration } from './BibleYearCelebration';
 import { getVersionInfo, type VersionInfo } from '../utils/version';
 import { LiturgicalCard } from './LiturgicalCard';
-import { getLiturgicalColorHex } from '../utils/liturgicalCalendar';
+import { VESTMENT_HEX } from '../utils/vestmentColours';
 import './PrayerSelectionScreen.css';
 import { hasCompletionOnDate } from '../utils/prayerHistory';
 import { subscribeToData, useDataVersion } from '../data-safety/dataEvents';
 import { useToast } from '../context/ToastContext';
 import { localISODate } from '../utils/dates';
 import { useBibleProgress } from '../hooks/useBibleProgress';
-import { useLiturgicalDay } from '../hooks/useLiturgicalDay';
+import { useChurchDay } from '../hooks/useChurchDay';
+import { useToday } from '../hooks/useToday';
 import { useInUse } from '../pwa/inUse';
 import { isSharedPlayer } from '../engine/engineVersion';
 import { useRosaryQuickPlay } from '../hooks/useRosaryQuickPlay';
@@ -27,6 +28,8 @@ import { useRosaryQuickPlayV1 } from '../legacy/useRosaryPlaybackV1';
 import { useDailyReadingsPlayback } from '../hooks/useDailyReadingsPlayback';
 import { useBiblePlayback } from '../hooks/useBiblePlayback';
 import { useSacredPrayersPlayback } from '../hooks/useSacredPrayersPlayback';
+
+const TodayInChurch = lazy(() => import('./church/TodayInChurch'));
 
 interface PrayerSelectionScreenProps {
     onSelectRosary: () => void;
@@ -52,7 +55,9 @@ export function PrayerSelectionScreen({ onSelectRosary, onStartRosaryWithContinu
     const [isAIModalOpen, setIsAIModalOpen] = useState(false);
     const [appVersion, setAppVersion] = useState<VersionInfo | null>(null);
 
-    const liturgicalData = useLiturgicalDay(localISODate(), language);
+    const today = useToday();
+    const churchDay = useChurchDay(today, language);
+    const [showChurch, setShowChurch] = useState(false);
     const [isRosaryCompleted, setIsRosaryCompleted] = useState(false);
     const [isSacredCompleted, setIsSacredCompleted] = useState(false);
     const [isReminderEnabled, setIsReminderEnabled] = useState(false);
@@ -156,7 +161,7 @@ export function PrayerSelectionScreen({ onSelectRosary, onStartRosaryWithContinu
     }, []);
 
     // Calculate liturgical color hex for Rosary card styling
-    const rosaryColorHex = getLiturgicalColorHex(liturgicalData.celebrations[0].colour);
+    const rosaryColorHex = VESTMENT_HEX[churchDay.colour];
 
     // Determine if we should show the glow (Only if reminder ON and NOT completed)
     const showGlow = isReminderEnabled && !isRosaryCompleted;
@@ -318,6 +323,11 @@ export function PrayerSelectionScreen({ onSelectRosary, onStartRosaryWithContinu
                 isOpen={showSettings}
                 onClose={() => setShowSettings(false)}
             />
+            {showChurch && (
+                <Suspense fallback={null}>
+                    <TodayInChurch onClose={() => setShowChurch(false)} onOpenReadings={onSelectDailyReadings} onOpenRosary={handleRosaryCardClick} />
+                </Suspense>
+            )}
             {isAIModalOpen && (
                 <AIModal
                     isOpen={isAIModalOpen}
@@ -379,8 +389,8 @@ export function PrayerSelectionScreen({ onSelectRosary, onStartRosaryWithContinu
             </div>
 
             <main className="selection-main" style={{ paddingTop: 0 }}>
-                {/* 1. Liturgical Status (Top) - Pass Data Directly */}
-                <LiturgicalCard dayData={liturgicalData} />
+                {/* 1. The day of the Church */}
+                <LiturgicalCard date={today} day={churchDay} onOpen={() => setShowChurch(true)} />
 
                 {/* 2. Action Header (Title) */}
                 <h1

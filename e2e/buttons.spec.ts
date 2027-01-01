@@ -125,7 +125,7 @@ test('in Spanish no English is left in the Rosary, the calendar or what a screen
     };
     const english = await visit('en');
     const spanish = await visit('es');
-    const left = Object.entries(spanish).flatMap(([screen, texts]) => texts.filter((text) => english[screen].includes(text) && !/^Test weekday$|^\d.*[AP]M$|^(Feb|Mar|May|Jun|Jul|Oct|Nov)$/.test(text)).map((text) => `${screen}: ${text}`));
+    const left = Object.entries(spanish).flatMap(([screen, texts]) => texts.filter((text) => english[screen].includes(text) && !/^\d.*[AP]M$|^(Feb|Mar|May|Jun|Jul|Oct|Nov)$/.test(text)).map((text) => `${screen}: ${text}`));
     expect([...new Set(left)]).toEqual([]);
 });
 

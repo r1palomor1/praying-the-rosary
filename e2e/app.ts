@@ -19,13 +19,6 @@ export const heavyUser: Record<string, string> = JSON.parse(
 // ─── Everything outside the app is replaced ────────────────────────────────
 
 const API_REPLIES: Record<string, unknown> = {
-    '/api/liturgy': {
-        date: TODAY,
-        season: 'advent',
-        season_week: 4,
-        weekday: 'wednesday',
-        celebrations: [{ title: 'Test weekday', colour: 'violet', rank: 'weekday', rank_num: 3 }],
-    },
     '/api/readings': {
         title: 'Test day',
         readings: [{ title: 'Reading I', citation: 'Test 1:1', text: 'Invented reading.' }],

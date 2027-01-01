@@ -1,77 +1,33 @@
-import { Romcal } from 'romcal';
-import { GeneralRoman_En } from '@romcal/calendar.general-roman/esm/en.js';
-import { GeneralRoman_Es } from '@romcal/calendar.general-roman/esm/es.js';
-import { isoDate as realDate, languageOf, nodeRoute, sendJson } from './_lib/http.js';
+/**
+ * The day of the Church for versions of the app before January 2027: they ask here until they are updated. The app itself
+ * reads the same files without this route (src/services/churchCalendar.ts).
+ */
+import { churchDayOf, SEASON_NAMES } from '../src/utils/churchYear.js';
+import { edgeRoute, isoDate, languageOf, ownFile, sendJson } from './_lib/http.js';
 
-export default nodeRoute({ failure: 'calendar_unavailable' }, async (request) => {
-    // Parse query parameters
-    const dateParam = request.query.date;
-    const locale = languageOf(request.query.locale);
+export const config = {
+    runtime: 'edge',
+};
 
-    let year, month, day, isoDate;
+const FIRST_YEAR = 2026;
+const LAST_YEAR = 2028;
 
-    if (dateParam) {
-        // Parse date string directly to avoid timezone issues
-        const parts = realDate(dateParam).split('-');
-        year = parseInt(parts[0]);
-        month = parts[1]; // Keep as string with zero-padding
-        day = parts[2];   // Keep as string with zero-padding
-        isoDate = parts.join('-');
-    } else {
-        // Use current date
-        const now = new Date();
-        year = now.getFullYear();
-        month = String(now.getMonth() + 1).padStart(2, '0');
-        day = String(now.getDate()).padStart(2, '0');
-        isoDate = `${year}-${month}-${day}`;
-    }
+async function dayOf(date, language, request) {
+    const year = Number(date.slice(0, 4));
+    if (year < FIRST_YEAR || year > LAST_YEAR) return { title: '', rank: 'weekday', ...churchDayOf(date) };
+    return (await ownFile(`/liturgy/v1/${year}.${language}.json`, request))[date.slice(5)];
+}
 
-    console.log(`[Liturgy API v3] Fetching for ${isoDate}, locale: ${locale}`);
-
-    // Initialize Romcal with the correct localized calendar
-    const romcal = new Romcal({
-        localizedCalendar: locale === 'es' ? GeneralRoman_Es : GeneralRoman_En,
-    });
-
-    // Generate calendar for the year
-    const calendarData = await romcal.generateCalendar(year);
-
-    // Get today's liturgical day(s)
-    const todaysLiturgicalDays = calendarData[isoDate];
-
-    if (!todaysLiturgicalDays || todaysLiturgicalDays.length === 0) {
-        // Fallback if no data found
-        return sendJson(200, {
-            date: isoDate,
-            season: locale === 'es' ? 'Tiempo Ordinario' : 'Ordinary Time',
-            season_week: 1,
-            weekday: locale === 'es' ? 'Lunes' : 'Monday',
-            celebrations: [{
-                title: locale === 'es' ? 'Ferial' : 'Ferial',
-                colour: 'green',
-                rank: 'ferial',
-                rank_num: 1
-            }]
-        });
-    }
-
-    // The first item is always the primary celebration (romcal v3 handles priority)
-    const primaryDay = todaysLiturgicalDays[0];
-
-    // Map to our interface
-    const mappedData = {
-        date: isoDate,
-        season: primaryDay.seasonNames?.[0] || primaryDay.seasons?.[0] || (locale === 'es' ? 'Tiempo Ordinario' : 'Ordinary Time'),
-        season_week: primaryDay.calendar?.weekOfSeason || 1,
-        weekday: primaryDay.weekday?.name || (locale === 'es' ? 'Lunes' : 'Monday'),
-        celebrations: todaysLiturgicalDays.map(day => ({
-            title: day.name || (locale === 'es' ? 'Ferial' : 'Ferial'),
-            colour: (day.colorNames?.[0] || day.colors?.[0] || 'green').toLowerCase(),
-            rank: day.rank || 'ferial',
-            rank_num: day.precedence || 1
-        }))
-    };
-
-    console.log(`[Liturgy API v3] Returning: ${mappedData.celebrations[0].title} (${mappedData.celebrations[0].colour})`);
-    return sendJson(200, mappedData, { cache: Boolean(dateParam) });
+export default edgeRoute({ failure: 'calendar_unavailable' }, async (query, request) => {
+    const asked = query.get('date');
+    const language = languageOf(query.get('locale'));
+    const date = isoDate(asked ?? new Date().toISOString().slice(0, 10));
+    const day = await dayOf(date, language, request);
+    return sendJson(200, {
+        date,
+        season: SEASON_NAMES[language][day.season],
+        season_week: day.week ?? 0,
+        weekday: new Date(date).toLocaleDateString(language, { weekday: 'long', timeZone: 'UTC' }),
+        celebrations: [day, ...(day.also ?? [])].map(({ title, colour, rank }, index) => ({ title, colour, rank, rank_num: index + 1 })),
+    }, { cache: asked !== null });
 });

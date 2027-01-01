@@ -39,7 +39,7 @@ for (const [name, handle] of [['never answers', neverAnswer], ['is blocked', blo
         await expect(cards(page)).toHaveCount(5);
         await expect(page.locator('.liturgical-date-simple')).toHaveText('Wednesday, December 23');
         await expect(page.locator('.liturgical-season-large')).toHaveText('Advent');
-        await expect(feast(page)).toHaveText('');
+        await expect(feast(page)).toHaveText('Wednesday of the Fourth Week of Advent');
         for (const [title, screen] of [
             ['ROSARY', 'home'], ['SACRED', 'sacred-prayers'], ['READINGS', 'daily-readings'], ['BIBLE', 'bible-in-year'], ['INSPIRATION', 'inspiration-ai'],
         ]) {
@@ -59,44 +59,47 @@ test('R1 with /api blocked: the whole Rosary opens from Home', async ({ page, co
     await expect(page.locator('.prayer-title')).toBeVisible();
 });
 
-test('the name of the day arrives later, and nothing moves', async ({ page, context }) => {
-    let answer = () => {};
-    const mayAnswer = new Promise<void>((resolve) => { answer = resolve; });
-    await onApiCall(context, async (route) => {
-        await mayAnswer;
-        await route.fulfill({
-            json: { date: TODAY, season: 'Advent', season_week: 4, weekday: 'Wednesday', celebrations: [{ title: 'Saints Basil the Great and Gregory', colour: 'white', rank: 'MEMORIAL', rank_num: 10 }] },
-            headers: { 'access-control-allow-origin': '*' },
+for (const [language, name, next] of [
+    ['en', 'Wednesday of the Fourth Week of Advent', 'Thursday of the Fourth Week of Advent'],
+    ['es', 'Miércoles de la cuarta semana de Adviento', 'Jueves de la cuarta semana de Adviento'],
+] as const) {
+    test.describe(language, () => {
+        test.use({ savedLanguage: language });
+
+        test('the name of the day arrives later, and nothing moves', async ({ page, context }) => {
+            let answer = () => {};
+            const mayAnswer = new Promise<void>((resolve) => { answer = resolve; });
+            await context.route(/\/liturgy\/v1\//, async (route) => { await mayAnswer; await route.fallback(); });
+            await page.goto('/');
+            await expect(cards(page)).toHaveCount(5);
+            const places = () => page.evaluate(() => [...document.querySelectorAll('h1, .prayer-card, .liturgical-open, .version-indicator')].map((e) => Math.round(e.getBoundingClientRect().top)));
+            await expect(page.locator('.version-indicator')).toBeVisible();
+            // The season and the colour are calculated, so they are there at once
+            await expect(page.locator('.liturgical-season-large')).toHaveText(language === 'en' ? 'Advent' : 'Adviento');
+            await expect(page.locator('.liturgical-open')).toContainText(language === 'en' ? 'Violet' : 'Morado');
+            await expect(feast(page)).toHaveText('');
+            const before = await places();
+            answer();
+            await expect(feast(page)).toHaveText(name);
+            expect(await places()).toEqual(before);
+
+            // Left open overnight, and looked at again in the morning
+            await context.clock.setSystemTime('2026-12-24T07:00:00-06:00');
+            await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+            await expect(feast(page)).toHaveText(next);
+            expect(await places()).toEqual(before);
         });
     });
-    await page.goto('/');
-    await expect(cards(page)).toHaveCount(5);
-    const places = () => page.evaluate(() => [...document.querySelectorAll('h1, .prayer-card, .version-indicator')].map((e) => Math.round(e.getBoundingClientRect().top)));
-    await expect(page.locator('.version-indicator')).toBeVisible();
-    const before = await places();
-    answer();
-    await expect(feast(page)).toHaveText('Saints Basil the Great and Gregory');
-    expect(await places()).toEqual(before);
+}
 
-    // The same day without a connection: it is still known. The next day it is not.
-    await context.unroute(/\/api\//);
-    await onApiCall(context, block);
-    await page.reload();
-    await expect(feast(page)).toHaveText('Saints Basil the Great and Gregory');
-    await context.clock.setSystemTime('2026-12-24T09:00:00-06:00');
-    await page.reload();
-    await expect(page.locator('.liturgical-date-simple')).toHaveText('Thursday, December 24');
-    await expect(feast(page)).toHaveText('');
-});
-
-test('Home asks for the day once, not again for Settings, and for no text at all', async ({ page, context }) => {
+test('Home asks the server for nothing: not for the day, and for no text', async ({ page, context }) => {
     const calls = await onApiCall(context, (route) => route.fallback());
     await page.goto('/');
-    await expect(feast(page)).toHaveText('Test weekday');
+    await expect(feast(page)).toHaveText('Wednesday of the Fourth Week of Advent');
     await page.getByRole('button', { name: 'Settings', exact: true }).click();
     await settingsWindow(page).getByRole('button', { name: 'Close' }).click();
     await expect(page.locator('.settings-modal-v2')).toHaveCount(0);
-    expect(calls).toEqual(['/api/liturgy']);
+    expect(calls).toEqual([]);
 });
 
 test('a card that was begun today still shows how far it is', async ({ page, context }) => {

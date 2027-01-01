@@ -125,6 +125,10 @@ export const loadReadings = (date: string, language: Language): Promise<DayOfRea
 export const passagesOf = async (date: string, language: Language): Promise<string[]> =>
     (await citationsOf(date).catch(() => [])).filter(([kind]) => kind !== 'psalm').map(([, citation]) => written(citation, language));
 
+/** All passages of a day for a short look: of the psalm only its number, as "Psalm 67". */
+export const passagesAtAGlance = async (date: string, language: Language): Promise<string[]> =>
+    (await citationsOf(date).catch(() => [])).map(([kind, citation]) => written(kind === 'psalm' ? citation.replace(/:.*/, '') : citation, language));
+
 /** Puts the books of the next days on the device, for someone who reads Daily Readings, and not with their mobile data. */
 export async function keepWeekOfReadings(language: Language): Promise<void> {
     if (savesData() || usesMobileData()) return;

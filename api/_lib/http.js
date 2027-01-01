@@ -61,6 +61,13 @@ export async function fetchFrom(url, options) {
     return response;
 }
 
+/** A file of the app, from the same address as the route. A test address asks for a sign-in, so the one of the person goes along. */
+export async function ownFile(path, request) {
+    const cookie = request.headers.get('cookie');
+    const response = await fetchFrom(new URL(path, request.url), { headers: cookie ? { cookie } : {}, redirect: 'manual' });
+    return response.json();
+}
+
 const GOOD_ANSWER = 'public, s-maxage=3600, stale-while-revalidate=86400, stale-if-error=604800';
 
 /** `cache` is for good and complete answers only. It may also be a rule of its own. An error is never kept. */

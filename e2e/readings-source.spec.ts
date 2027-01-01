@@ -64,13 +64,14 @@ for (const language of ['en', 'es'] as const) {
             expect(said).not.toMatch(/other reading|third reading|Copyright/);
         });
 
-        test('the title of the day', async ({ page, context }) => {
-            const celebration = { title: 'Test feast', colour: 'white', rank: 'FEAST', rank_num: 2 };
-            await context.route(/\/api\/liturgy/, (route) => route.fulfill({ json: { season: 'christmas', celebrations: [celebration] }, headers: CORS }));
-            const title = page.locator('main, .readings-screen-wrapper').first();
+        test('the title is the name of the day, and not what the source calls it', async ({ page, context }) => {
+            const title = page.locator('.readings-day-title');
             await open(page, dayWith('Domingo de prueba', 'USCCB', 'https://bible.usccb.org/'));
-            await expect(title).toContainText('Domingo de prueba');
-            await expect(title).not.toContainText(/(Feast of|Fiesta de) Domingo/);
+            await expect(title).toHaveText(language === 'es' ? 'Miércoles de la cuarta semana de Adviento' : 'Wednesday of the Fourth Week of Advent');
+            // In a year without a calendar the source knows it
+            await context.clock.setSystemTime('2029-01-07T09:00:00-06:00');
+            await page.reload();
+            await expect(title).toHaveText('Domingo de prueba');
         });
     });
 }
@@ -87,6 +88,7 @@ for (const language of ['en', 'es'] as const) {
             ['one reading', '/#/daily-readings', /^Listen: First/, /Invented first/, ['First Reading', 'Acts, 6, verses 8 to 10, and chapter 7, verses 54 to 59', 'Invented first reading.']],
             ['quick play on Home', '/', 'Play All Daily Readings', /Invented gospel/, ['First Reading', 'Acts, 6, verses 8 to 10, and chapter 7, verses 54 to 59', 'Invented first reading.', 'Gospel', 'Luke, 1, verses 39 to 45', 'Invented gospel.']],
         ];
+        const dayName = language === 'es' ? 'Miércoles de la cuarta semana de Adviento' : 'Wednesday of the Fourth Week of Advent';
         for (const [name, address, button, last, expected] of PLAYS) {
             test(`${name}: the book, the chapter and the verses are said before the text`, async ({ page }) => {
                 await startWithData(page.context(), { rosary_settings: JSON.stringify({ language }) }); // Nothing of the day is read yet
@@ -99,7 +101,7 @@ for (const language of ['en', 'es'] as const) {
                 await page.getByRole('button', { name: button, exact: true }).first().click();
                 await expect.poll(() => voice.now()).toBeTruthy();
                 await voice.finishUntil(last);
-                expect((await voice.said()).filter((words) => words !== 'Test day')).toEqual(expected);
+                expect((await voice.said()).filter((words) => words !== dayName)).toEqual(expected);
             });
         }
     });

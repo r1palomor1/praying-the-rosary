@@ -7,9 +7,9 @@ import { useApp } from '../context/AppContext';
 import { dayOfPlan } from '../utils/biblePlans';
 import { chaptersOf, isWhole, loadBibleDay, progressOfDay, type BibleReading } from '../utils/bibleReadings';
 import { localISODate } from '../utils/dates';
-import { getLiturgicalColorHex } from '../utils/liturgicalCalendar';
+import { VESTMENT_HEX } from '../utils/vestmentColours';
 import { useBibleProgress } from './useBibleProgress';
-import { useLiturgicalDay } from './useLiturgicalDay';
+import { useChurchDay } from './useChurchDay';
 import { useTextOnDemand } from './useTextOnDemand';
 
 const NO_READINGS: BibleReading[] = [];
@@ -32,7 +32,7 @@ export function useBiblePlayback(currentDay: number) {
     const { language } = useApp();
     const { plan, isChapterComplete, isDayComplete, isDayStarted, getChapterChunkProgress } = useBibleProgress();
     const { status, line } = useBiblePlayer();
-    const liturgicalColor = getLiturgicalColorHex(useLiturgicalDay(localISODate(), language).celebrations[0].colour);
+    const liturgicalColor = VESTMENT_HEX[useChurchDay(localISODate(), language).colour];
 
     // The text itself. Home shows how far a day is once it was begun, and that takes the text; otherwise it waits for a tap.
     const dayData = dayOfPlan(plan, currentDay);

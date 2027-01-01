@@ -12,10 +12,6 @@ import translate from '../translate.js';
 import vatican from '../vatican-reflection.js';
 import { forgetFailures } from './chain.js';
 
-const calendar = vi.hoisted(() => ({ generateCalendar: vi.fn() }));
-vi.mock('romcal', () => ({ Romcal: class { generateCalendar = calendar.generateCalendar; } }));
-vi.mock('@romcal/calendar.general-roman/esm/en.js', () => ({ GeneralRoman_En: {} }));
-vi.mock('@romcal/calendar.general-roman/esm/es.js', () => ({ GeneralRoman_Es: {} }));
 const ai = vi.hoisted(() => ({ chatCompletion: vi.fn(), translation: vi.fn() }));
 vi.mock('@huggingface/inference', () => ({ HfInference: class { chatCompletion = ai.chatCompletion; translation = ai.translation; } }));
 
@@ -53,7 +49,6 @@ beforeEach(() => {
     vi.stubEnv('HUGGINGFACE_API_KEY', 'hf_invented');
     for (const level of ['log', 'warn', 'error']) vi.spyOn(console, level).mockImplementation(() => {});
     source(() => { throw new Error(SECRET); });
-    calendar.generateCalendar.mockReset();
     ai.chatCompletion.mockReset();
     ai.translation.mockReset();
     forgetHealth();
@@ -73,7 +68,7 @@ describe('a failure says only a code', () => {
     it.each([
         ['readings', () => node(readings, { query: { date: '122326' } }), 'readings_unavailable'],
         ['vatican-reflection', () => get(vatican, { date: '2026-12-23' }), 'reflection_unavailable'],
-        ['liturgy', () => { calendar.generateCalendar.mockRejectedValue(new Error(SECRET)); return node(liturgy, { query: { date: '2026-12-23' } }); }, 'calendar_unavailable'],
+        ['liturgy', () => get(liturgy, { date: '2026-12-23' }), 'calendar_unavailable'],
         ['ai-chat', () => { ai.chatCompletion.mockRejectedValue(new Error(SECRET)); return post(chat, { userPrompt: 'Invented' }); }, 'ai_unavailable'],
         ['sermon', () => { ai.chatCompletion.mockRejectedValue(new Error(SECRET)); return post(sermon, { sourceText: 'Invented' }); }, 'ai_unavailable'],
         ['translate', () => { ai.translation.mockRejectedValue(new Error(SECRET)); return post(translate, { text: 'Invented', from: 'en', to: 'es' }); }, 'translation_unavailable'],
@@ -115,8 +110,8 @@ describe('a wrong question is refused before a source is asked', () => {
         for (const query of [{}, { date: '023026' }, { date: '122326', lang: 'fr' }, { date: ['2026-12-23', '2026-12-24'] }]) {
             expect(await node(readings, { query })).toMatchObject({ status: 400, body: { error: 'bad_request' } });
         }
-        expect(await node(liturgy, { query: { date: '2026-02-30' } })).toMatchObject({ status: 400 });
-        expect(await node(liturgy, { query: { date: '2026-12-23', locale: 'fr' } })).toMatchObject({ status: 400 });
+        expect(await get(liturgy, { date: '2026-02-30' })).toMatchObject({ status: 400 });
+        expect(await get(liturgy, { date: '2026-12-23', locale: 'fr' })).toMatchObject({ status: 400 });
         expect(await post(sermon, {})).toMatchObject({ status: 400 });
         expect(await post(translate, { text: 'x', from: 'en', to: 'fr' })).toMatchObject({ status: 400 });
         expect(await post(translate, undefined)).toMatchObject({ status: 400 });
@@ -179,6 +174,37 @@ describe('the Bible, for versions of the app that still ask for it here', () => 
     });
 });
 
+/** Versions of the app before January 2027 ask for the day. Their answer has the same form as always. */
+describe('the day of the Church, out of the files of the app', () => {
+    const ownFiles = (url) => new Response(readFileSync(`public${new URL(url).pathname}`, 'utf8'));
+
+    it.each([
+        [{ date: '2027-01-03', locale: 'es' }, { date: '2027-01-03', season: 'Tiempo de Navidad', season_week: 0, weekday: 'domingo', celebrations: [{ title: 'La Epifanía del Señor', colour: 'white', rank: 'solemnity', rank_num: 1 }] }],
+        [{ date: '2026-06-09' }, { date: '2026-06-09', season: 'Ordinary Time', season_week: 10, weekday: 'Tuesday', celebrations: [
+            { title: 'Tuesday of the Tenth Week in Ordinary Time', colour: 'green', rank: 'weekday', rank_num: 1 }, { title: 'Saint Ephrem', colour: 'white', rank: 'optional', rank_num: 2 },
+        ] }],
+    ])('%o', async (query, body) => {
+        source(ownFiles);
+        expect(await get(liturgy, query)).toEqual({ status: 200, cache: GOOD, body });
+    });
+
+    it('the weekday is right on seven days in a row', async () => {
+        source(ownFiles);
+        const days = await Promise.all([4, 5, 6, 7, 8, 9, 10].map(async (day) => (await get(liturgy, { date: `2027-10-${String(day).padStart(2, '0')}` })).body.weekday));
+        expect(days).toEqual(['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']);
+    });
+
+    it('a year without a file has the season and the colour, and no name', async () => {
+        expect(await get(liturgy, { date: '2031-04-13', locale: 'es' })).toMatchObject({ status: 200, body: { season: 'Tiempo Pascual', weekday: 'domingo', celebrations: [{ title: '', colour: 'white' }] } });
+        expect(fetch).not.toHaveBeenCalled();
+    });
+
+    it('without a date it is today, and that answer is not kept', async () => {
+        source(ownFiles);
+        expect(await get(liturgy, {})).toMatchObject({ cache: 'no-store', body: { date: SUNDAY, celebrations: [{ title: 'The Holy Family of Jesus, Mary and Joseph' }] } });
+    });
+});
+
 describe('only a good answer is kept', () => {
     it('readings', async () => {
         source(() => new Response(saved('usccb-en.rss')));
@@ -206,12 +232,6 @@ describe('only a good answer is kept', () => {
         expect(await get(vatican, { date: '2026-12-23' })).toMatchObject({ status: 200, cache: GOOD, body: { readings: [{ text: 'Invented gospel.' }], reflection: { content: 'Invented reflection.' } } });
         source(() => new Response('<h2>Menu</h2><p>Nothing</p>'));
         expect(await get(vatican, { date: '2026-12-23' })).toEqual({ status: 200, cache: 'no-store', body: { readings: [], reflection: null } });
-    });
-
-    it('the calendar', async () => {
-        calendar.generateCalendar.mockResolvedValue({ '2026-12-23': [{ name: 'Test weekday', colorNames: ['Violet'], seasonNames: ['Advent'], rank: 'WEEKDAY', precedence: 13 }] });
-        expect(await node(liturgy, { query: { date: '2026-12-23' } })).toMatchObject({ status: 200, cache: GOOD, body: { season: 'Advent', celebrations: [{ title: 'Test weekday', colour: 'violet' }] } });
-        expect(await node(liturgy, { query: { date: '2026-12-24' } })).toMatchObject({ status: 200, cache: 'no-store' });
     });
 
     it('an answer of the AI is never kept', async () => {

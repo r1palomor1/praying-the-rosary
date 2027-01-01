@@ -7,10 +7,12 @@ const CORS = { 'access-control-allow-origin': '*' };
 const WORDS = {
     en: { slow: /^The source is slow to answer\./, missing: /^The readings could not be loaded/, ours: /^The official text could not be loaded/, popes: 'The words of the Popes could not be loaded.', copy: /^The source does not answer\. This is the copy saved today, \d+:\d\d/, again: 'Try again', usccb: 'Open at USCCB',
         page: 'https://bible.usccb.org/bible/readings/122326.cfm', yesterday: /^Yesterday, Tuesday, December 22, read$/, today: /^Today, Wednesday, December 23$/, tomorrow: /^Tomorrow, Thursday, December 24$/, back: 'Back to today', gospel: /^Only the Gospel · 1 min$/,
-        listen: /^Listen · \d+ min$/, goOn: /^Go on · \d+ min$/, pause: 'Pause', close: 'Close', next: 'Read, on to Gospel', read: 'Mark as Read', quick: 'Play All Daily Readings', stop: 'Stop Daily Readings', home: 'Back', done: 'Completed', toToday: 'On to today’s readings', stopBar: 'Stop and close' },
+        listen: /^Listen · \d+ min$/, goOn: /^Go on · \d+ min$/, pause: 'Pause', close: 'Close', next: 'Read, on to Gospel', read: 'Mark as Read', quick: 'Play All Daily Readings', stop: 'Stop Daily Readings', home: 'Back', done: 'Completed', toToday: 'On to today’s readings', stopBar: 'Stop and close',
+        names: ['Tuesday of the Fourth Week of Advent', 'Wednesday of the Fourth Week of Advent', 'Thursday of the Fourth Week of Advent', 'All Souls’ Day'] },
     es: { slow: /^La fuente tarda en responder\./, missing: /^Las lecturas no se pudieron cargar/, ours: /^El texto oficial no se pudo cargar/, popes: 'Las palabras de los Papas no se pudieron cargar.', copy: /^La fuente no responde\. Esta es la copia guardada hoy, \d+:\d\d/, again: 'Intentar de nuevo', usccb: 'Abrir en USCCB',
         page: 'https://bible.usccb.org/es/bible/lecturas/122326.cfm', yesterday: /^Ayer, martes, 22 de diciembre, leído$/, today: /^Hoy, miércoles, 23 de diciembre$/, tomorrow: /^Mañana, jueves, 24 de diciembre$/, back: 'Volver a hoy', gospel: /^Solo el Evangelio · 1 min$/,
-        listen: /^Escuchar · \d+ min$/, goOn: /^Seguir · \d+ min$/, pause: 'Pausar', close: 'Cerrar', next: 'Leído, seguir con Evangelio', read: 'Marcar como leído', quick: 'Escuchar las Lecturas Diarias', stop: 'Detener las Lecturas Diarias', home: 'Volver', done: 'Completado', toToday: 'Ir a las lecturas de hoy', stopBar: 'Detener y cerrar' },
+        listen: /^Escuchar · \d+ min$/, goOn: /^Seguir · \d+ min$/, pause: 'Pausar', close: 'Cerrar', next: 'Leído, seguir con Evangelio', read: 'Marcar como leído', quick: 'Escuchar las Lecturas Diarias', stop: 'Detener las Lecturas Diarias', home: 'Volver', done: 'Completado', toToday: 'Ir a las lecturas de hoy', stopBar: 'Detener y cerrar',
+        names: ['Martes de la cuarta semana de Adviento', 'Miércoles de la cuarta semana de Adviento', 'Jueves de la cuarta semana de Adviento', 'Todos los Fieles Difuntos'] },
 };
 const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name, exact: true });
 const title = (page: Page) => page.locator('.readings-day-title');
@@ -72,7 +74,7 @@ for (const language of ['en', 'es'] as const) {
             await page.reload();
             await expect(page.getByText(t.copy)).toBeVisible();
             await expect(readingParts(page)).toHaveCount(3);
-            await expect(title(page)).toHaveText('Test day 122326');
+            await expect(title(page)).toHaveText(t.names[1]);
             await page.locator('.readings-part-open').first().click();
             await expect(readingsReader(page).getByText(/^Invented first 1\./)).toBeVisible();
             await readingsReader(page).getByRole('button', { name: t.close, exact: true }).click();
@@ -89,10 +91,10 @@ for (const language of ['en', 'es'] as const) {
             await page.goto('/#/daily-readings');
             await expect.poll(() => late.length).toBeGreaterThan(0);
             await button(page, t.tomorrow).click();
-            await expect(title(page)).toHaveText('Test day 122426');
+            await expect(title(page)).toHaveText(t.names[2]);
             for (const route of late) await route.fallback().catch(() => {}); // The app does not wait for it any more
             await page.waitForTimeout(400);
-            await expect(title(page)).toHaveText('Test day 122426');
+            await expect(title(page)).toHaveText(t.names[2]);
         });
 
         test('a server that is slow: the play button on Home begins, and the words of the Popes follow', async ({ page, context }) => {
@@ -130,7 +132,7 @@ for (const language of ['en', 'es'] as const) {
             await page.waitForTimeout(600);
             expect(await readingsReader(page).locator('.part-reader-text').innerText()).toBe(words);
             await readingsReader(page).getByRole('button', { name: t.close, exact: true }).click();
-            await expect(title(page)).toHaveText('Test day 122326');
+            await expect(title(page)).toHaveText(t.names[1]);
             await expect(readingParts(page)).toHaveCount(3);
             await expect(page.getByText(t.slow)).toHaveCount(0);
         });
@@ -139,19 +141,19 @@ for (const language of ['en', 'es'] as const) {
             await open(page);
             await expect(button(page, t.today)).toHaveAttribute('aria-current', 'date');
             await button(page, t.yesterday).click();
-            await expect(title(page)).toHaveText('Test day 122226');
+            await expect(title(page)).toHaveText(t.names[0]);
             await expect(page.getByText(t.done, { exact: true })).toBeVisible();
             await button(page, t.toToday).click();
-            await expect(title(page)).toHaveText('Test day 122326');
+            await expect(title(page)).toHaveText(t.names[1]);
             await button(page, t.tomorrow).click();
-            await expect(title(page)).toHaveText('Test day 122426');
+            await expect(title(page)).toHaveText(t.names[2]);
             const picker = page.locator('.date-strip input');
             await expect(picker).toHaveAttribute('max', '2027-01-20');
             await picker.fill('2026-11-02');
-            await expect(title(page)).toHaveText('Test day 110226');
+            await expect(title(page)).toHaveText(t.names[3]);
             await expect(page.locator('.date-strip-day[aria-current]')).toHaveText(/2$/);
             await button(page, t.back).click();
-            await expect(title(page)).toHaveText('Test day 122326');
+            await expect(title(page)).toHaveText(t.names[1]);
             for (const box of await page.locator('.date-strip-day').evaluateAll((days) => days.map((day) => day.getBoundingClientRect().height))) expect(box).toBeGreaterThanOrEqual(44);
         });
 
@@ -284,7 +286,7 @@ for (const language of ['en', 'es'] as const) {
             await expect.poll(() => voice.now()).toBeTruthy();
             await page.evaluate(() => { window.location.hash = '#/bible-in-year'; });
             await listenToBible(page).click();
-            await expect.poll(async () => (await voice.now()) ?? '').not.toContain('Test day');
+            await expect.poll(async () => (await voice.now()) ?? '').not.toContain(t.names[1]);
             expect(await voice.atOnce()).toBe(0);
             await page.evaluate(() => { window.location.hash = '#/daily-readings'; });
             await expect(listenToReadings(page)).toHaveText(t.goOn);

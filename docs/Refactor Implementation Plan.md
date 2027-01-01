@@ -1171,15 +1171,22 @@ Fixes B-07, B-08 and the screen half of B-12. If Phase 6.1 is not finished, do t
 
 ## Phase 4.5 — The liturgical calendar
 
-**Next phase, agreed with the owner.** State of the code on January 1, 2027, to know before building:
+**Built on January 1, 2027, on the test branch.** The owner approved the design in pictures, the texts of the seasons and colours, and the one download (`@romcal/calendar.united-states` 3.0.0-dev.119). How the calendar is made, what is corrected in it and how to add a year: `scripts/liturgy/README.md`.
 
-- The name of the day comes only from the server (`api/liturgy.js`). Without internet, Home shows the saved answer of that day, or else only the season and its colour (`seasonOf` in `liturgicalCalendar.ts`). "Third Week in Ordinary Time" is gone already, and step 5 of T4.5.1 lacks only the week.
-- The weekday of the server is wrong ("Monday" on Friday, January 1, 2027), but nobody sees it: `LiturgicalCard.tsx` takes it from the date. Not serious.
-- `romcal` and `@romcal/calendar.general-roman` are both 3.0.0-dev.119. A newer version and the calendar of the United States are downloads: tell the owner name, source and size first, and wait for the yes.
-- In 2027 the United States keep Epiphany on Sunday, January 3, and the General Roman Calendar on January 6. Good days to compare the two calendars.
-- Daily Readings has its own list of passages inside the app (T4.3.5). The title of the day there and on Home must agree.
-- The two short texts for each season need the owner's approval, in both languages, before they are built in.
-- Lessons of Phase 2.5: the design in pictures comes first. Never two nearly equal numbers on a screen, and a time span always shows its dates.
+What is different from the tasks below:
+
+- The page is `src/components/church/TodayInChurch.tsx`, and it is opened by a button under the name of the day on Home: a small vestment, the colour in words, "Today in the Church".
+- `liturgicalCalendar.ts` and `useLiturgicalDay.ts` are gone. The files are read by `src/services/churchCalendar.ts`, and the calculation from Easter is `src/utils/churchYear.js`, one for the app, the server and the generator. The key of the saved answer stays registered and is not used any more.
+- The app does not ask `/api/liturgy` at all. The route stays for versions that are still open on a phone.
+- The title in Daily Readings is the name of the calendar, so that it agrees with Home. The name of the source is only shown for a year without a file.
+- In the month, the saints are shown only when they are asked for.
+
+To know:
+
+- **Before November 2028:** add the year 2029 (README). Without it the season and the colour are still right, and the name of the day is missing.
+- The Thursday of the Ascension (May 6, 2027) has the readings of the Ascension in our list, although most dioceses keep it on the Sunday. Minor, and only when the official text cannot be loaded, or in "At Mass" of that day. Belongs to the list of 2028 (`scripts/readings/README.md`).
+- The violet of January 22 and the free memorials of June 5, 2027 follow the rules of the Church and were not compared with the calendar of the bishops, whose page refuses automatic questions.
+- Lessons of Phase 2.5, still good: the design in pictures comes first. Never two nearly equal numbers on a screen, and a time span always shows its dates.
 
 #### T4.5.1 — Calendar data inside the app [Change]
 
@@ -2088,9 +2095,9 @@ Tick a task only when its "Done when" is met. Tick a phase only when its exit ch
 
 ### Phase 4.5 — The liturgical calendar
 
-- [ ] **T4.5.1** Calendar data inside the app · Change
-- [ ] **T4.5.2** Correct weekday and names · Fix
-- [ ] **T4.5.3** Today in the Church · Enhance
+- [ ] **T4.5.1** Calendar data inside the app · Change — *built and on the test branch since January 1, 2027; waits for the owner's check on the phone*
+- [ ] **T4.5.2** Correct weekday and names · Fix — *built and on the test branch since January 1, 2027; waits for the owner's check on the phone*
+- [ ] **T4.5.3** Today in the Church · Enhance — *built and on the test branch since January 1, 2027; waits for the owner's check on the phone*
 - [ ] **Phase 4.5 exit check passed and confirmed by the owner**
 
 ### Phase 4.6 — Better voices outside the Rosary
