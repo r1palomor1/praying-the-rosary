@@ -1308,7 +1308,7 @@ Fixes B-13. Needs O-2, O-3 and O-4.
 - "The companion is resting", "Let us pause for a few minutes" with the time, and "Shown in the original language". They are quiet, no longer red. After the last of the 60 questions of a day the first sentence of the pause is left out, and "tomorrow" stands before the time.
 - A long answer is shown from its first line on. Before, the talk jumped to its end.
 
-**First real answers (January 1, 2027, evening).** The accounts exist, and the three keys are in Vercel for Production and for Preview. b491940 is the first test version with them; the live app gets them only with its next version. The owner tried the talk in the test app: John 3:16 word for word from our Bible, the next question understood, "nobody knows" for the birth of Saint Joseph, and no invented words of Saint Augustine. All four were right. **Not tried yet:** the voice with a real answer, an inspiration, a translation, and the reserve (Groq) alone.
+**First real answers (January 1, 2027, evening).** The accounts exist, and the three keys are in Vercel for Production and for Preview. b491940 is the first test version with them; the live app gets them only with its next version. The owner tried the talk in the test app: John 3:16 word for word from our Bible, the next question understood, "nobody knows" for the birth of Saint Joseph, and no invented words of Saint Augustine. All four were right. An inspiration was good too, and so was the voice that read it. **Not tried yet:** a translation, and the reserve (Groq) alone.
 
 **What is left, in this order:**
 
