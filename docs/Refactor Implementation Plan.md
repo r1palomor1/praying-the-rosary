@@ -1308,9 +1308,11 @@ Fixes B-13. Needs O-2, O-3 and O-4.
 - "The companion is resting", "Let us pause for a few minutes" with the time, and "Shown in the original language". They are quiet, no longer red. After the last of the 60 questions of a day the first sentence of the pause is left out, and "tomorrow" stands before the time.
 - A long answer is shown from its first line on. Before, the talk jumped to its end.
 
+**First real answers (January 1, 2027, evening).** The accounts exist, and the three keys are in Vercel for Production and for Preview. b491940 is the first test version with them; the live app gets them only with its next version. The owner tried the talk in the test app: John 3:16 word for word from our Bible, the next question understood, "nobody knows" for the birth of Saint Joseph, and no invented words of Saint Augustine. All four were right. **Not tried yet:** the voice with a real answer, an inspiration, a translation, and the reserve (Groq) alone.
+
 **What is left, in this order:**
 
-1. When the owner is ready, one at a time: Cloudflare (O-2), Groq (O-3), the keys in Vercel for Preview and for Production (O-4), and a new deployment. The token of Cloudflare is shown only once: make it at the moment when it goes into Vercel.
+1. Try what was not tried yet, see above.
 2. With the keys: see whether Cloudflare accepts `reasoning_effort` and `chat_template_kwargs` in this form of request (its pages do not say so clearly), then `scripts/ai/README.md` for the answers of the models side by side. The owner chooses. The field `model` is accepted only on a preview.
 3. The exit check, and the owner removes the old key at Hugging Face and in Vercel.
 
@@ -1959,9 +1961,9 @@ Tick a task only when its "Done when" is met. Tick a phase only when its exit ch
 ## Owner actions
 
 - [x] **O-1** Export a backup from the live app on every device (before Phase 1.1)
-- [ ] **O-2** Free Cloudflare account and Workers AI token (before Phase 5.1; put off by the owner on January 1, 2027)
-- [ ] **O-3** Free Groq account and key (before Phase 5.1; put off by the owner on January 1, 2027)
-- [ ] **O-4** Add the keys in Vercel (before Phase 5.1; put off by the owner on January 1, 2027)
+- [x] **O-2** Free Cloudflare account and Workers AI token (before Phase 5.1; done January 1, 2027)
+- [x] **O-3** Free Groq account and key (before Phase 5.1; done January 1, 2027)
+- [x] **O-4** Add the keys in Vercel (before Phase 5.1; done January 1, 2027)
 - [x] **O-5** Choose the prayer voices (English and Spanish) (before Task T2.2.2)
 - [x] **O-6** Approve the Bible editions (before Task T4.2.1)
 - [ ] **O-7** Approve the daily source check (before Task T4.1.5)
