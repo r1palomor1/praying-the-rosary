@@ -212,6 +212,30 @@ describe('a translation', () => {
         expect(words()).toContain('Juan 14:6');
     });
 
+    it.each([
+        ['in quotation marks', 'Jesus says: "Be merciful, even as your Father is also merciful" (Luke 6:36).', 'Jesús dice: "Be merciful, even as your Father is also merciful" (Lucas 6:36).'],
+        ['as a paragraph of its own', 'Be merciful, even as your Father is also merciful, and do not judge.\n\nWe are his children.', 'Be merciful, even as your Father is also merciful, and do not judge.\n\nSomos sus hijos, y él es el Padre de todos los que lo buscan en la vida.'],
+    ])('a verse that stayed in the other language, %s: the other service is asked', async (_, text, half) => {
+        const whole = half.replace(/Be merciful[^"\n]*?merciful(, and do not judge\.)?/, 'Sean misericordiosos, como también su Padre es misericordioso$1').replace(', and do not judge.', ', y no juzguen.');
+        models((__, host) => `[[1]]\n${host.includes('groq') ? whole : half}`);
+        const { body } = await post(translate, { text, from: 'en', to: 'es' });
+        expect(body.translated).not.toMatch(/Be merciful/);
+        expect(body.translated).toMatch(/misericordioso/);
+        expect(asked).toHaveLength(2);
+    });
+
+    it('when every model leaves the verse, the rest of the translation is still shown', async () => {
+        models(() => '[[1]]\nJesús nos dice a todos: Be merciful, even as your Father is also merciful. Y esa es la alegría de la vida.');
+        expect((await post(translate, { text: 'Jesus tells us all: Be merciful, even as your Father is also merciful. And that is the joy of life.', from: 'en', to: 'es' })).body.translated).toMatch(/alegría de la vida/);
+    });
+
+    it('a prayer in Latin may stay', async () => {
+        models(() => '[[1]]\nCantamos "Gloria in excelsis Deo et in terra pax hominibus" con los ángeles y con toda la Iglesia en el cielo.');
+        expect(await post(translate, { text: 'We sing "Gloria in excelsis Deo et in terra pax hominibus" with the angels and with the whole Church in heaven.', from: 'en', to: 'es' }))
+            .toMatchObject({ body: { translated: 'Cantamos "Gloria in excelsis Deo et in terra pax hominibus" con los ángeles y con toda la Iglesia en el cielo.' } });
+        expect(asked).toHaveLength(1);
+    });
+
     it('has its limits', async () => {
         for (const wrong of [{ text: 'x', from: 'en', to: 'fr' }, { text: 'x', from: 'en', to: 'en' }, { from: 'en', to: 'es' }, { text: '', from: 'en', to: 'es' }, { texts: ['x', 3], from: 'en', to: 'es' }, { texts: Array(7).fill('x'), from: 'en', to: 'es' }, { text: 'x'.repeat(12_001), from: 'en', to: 'es' }]) {
             expect(await post(translate, wrong), JSON.stringify(wrong).slice(0, 60)).toMatchObject({ status: 400 });

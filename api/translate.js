@@ -1,4 +1,4 @@
-import { withTrueQuotes } from './_lib/ai/answer.js';
+import { leftSomething, withTrueQuotes } from './_lib/ai/answer.js';
 import { askAI } from './_lib/ai/client.js';
 import { aiRoute, oneOf, textOf } from './_lib/ai/route.js';
 import { mentionsIn, openPassages } from './_lib/ai/scripture.js';
@@ -37,6 +37,14 @@ export default aiRoute(
         const originals = texts.filter((text) => text.trim()).map((text) => text.trim());
         // A verse is not translated. It is taken from our Bible in the other language
         const passages = await openPassages(mentionsIn(originals.join('\n')), language, request);
+        // Kept for the case that every model leaves something: most of it is translated, and that is better than nothing
+        let almost;
+        const isGood = (text) => {
+            if (!partsOf(text, originals)) return false;
+            if (!leftSomething(text, originals, language)) return true;
+            almost ??= text;
+            return false;
+        };
         const { text: answer, source, tried } = await askAI([
             { role: 'system', content: translatorPrompt(language) },
             { role: 'user', content: together(bibleBlock(passages), originals.map((text, index) => `[[${index + 1}]]\n${text}`).join('\n')) },
@@ -45,7 +53,10 @@ export default aiRoute(
             maxTokens: Math.min(4_000, Math.ceil(originals.join('').length / 2.5) + 200),
             temperature: 0.2,
             models,
-            isGood: (text) => partsOf(text, originals) !== undefined,
+            isGood,
+        }).catch((error) => {
+            if (!almost) throw error;
+            return { text: almost, source: 'almost', tried: error.tried };
         });
 
         const parts = partsOf(answer, originals).map((part) => withTrueQuotes(part, passages, originals));

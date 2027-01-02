@@ -27,6 +27,7 @@ import { LONGEST_THEME } from '../utils/aiConversation';
 import { ORIGINAL, pauseText, RESTING } from '../utils/aiTexts';
 import { dangerIn } from '../utils/inDanger';
 import { localISODate } from '../utils/dates';
+import { sourceTitle, STARTERS, styleLine } from '../utils/inspirationWords';
 import { useApp } from '../context/AppContext';
 import { subscribeToData } from '../data-safety/dataEvents';
 import { speakerFor } from '../audio/audioOwner';
@@ -52,33 +53,6 @@ function sanitizeInspirationDisplay(text: string): string {
     .trim();
 }
 
-/* ─── Static suggestion data ─── */
-const STARTERS_EN = [
-  { id: 's1',  icon: '🕊️', title: 'What does mercy really mean?',         sub: 'Exploring forgiveness in the Gospels' },
-  { id: 's2',  icon: '✝️', title: 'The meaning of suffering',              sub: 'A Christian reflection on pain and grace' },
-  { id: 's3',  icon: '🙏', title: 'Pray without ceasing',                  sub: 'What perseverance in prayer looks like' },
-  { id: 's4',  icon: '📖', title: 'The Beatitudes and daily life',          sub: 'How the 8 Beatitudes shape how we live' },
-  { id: 's5',  icon: '❤️', title: 'Love your enemy',                       sub: 'The radical call of Christ\'s teaching' },
-  { id: 's6',  icon: '🌿', title: 'Forgiveness and reconciliation',         sub: 'Healing in the Sacrament of Confession' },
-  { id: 's7',  icon: '⭐', title: 'The virtue of hope',                    sub: 'What the Church teaches about Christian hope' },
-  { id: 's8',  icon: '🕯️', title: 'Advent: waiting and longing',           sub: 'Themes of preparation and expectation' },
-  { id: 's9',  icon: '🌊', title: 'Baptism and new life',                  sub: 'What it means to die and rise with Christ' },
-  { id: 's10', icon: '✨', title: 'The Resurrection today',                sub: 'What the Risen Christ means for us now' },
-];
-
-const STARTERS_ES = [
-  { id: 's1',  icon: '🕊️', title: '¿Qué significa realmente la misericordia?', sub: 'Explorando el perdón en los Evangelios' },
-  { id: 's2',  icon: '✝️', title: 'El significado del sufrimiento',             sub: 'Reflexión cristiana sobre el dolor y la gracia' },
-  { id: 's3',  icon: '🙏', title: 'Orad sin cesar',                             sub: 'Cómo es la perseverancia en la oración' },
-  { id: 's4',  icon: '📖', title: 'Las Bienaventuranzas y la vida diaria',       sub: 'Cómo moldean nuestra vida' },
-  { id: 's5',  icon: '❤️', title: 'Ama a tus enemigos',                        sub: 'La llamada radical de la enseñanza de Cristo' },
-  { id: 's6',  icon: '🌿', title: 'El perdón y la reconciliación',              sub: 'Sanación en el Sacramento de la Confesión' },
-  { id: 's7',  icon: '⭐', title: 'La virtud de la esperanza',                  sub: 'Lo que la Iglesia enseña sobre la esperanza cristiana' },
-  { id: 's8',  icon: '🕯️', title: 'Adviento: espera y anhelo',                 sub: 'Temas de preparación y expectativa' },
-  { id: 's9',  icon: '🌊', title: 'El Bautismo y la vida nueva',               sub: 'Lo que significa morir y resucitar con Cristo' },
-  { id: 's10', icon: '✨', title: 'La Resurrección hoy',                       sub: 'Lo que el Cristo Resucitado significa para nosotros' },
-];
-
 /* ─── Types ─── */
 type InputMode   = 'readings' | 'suggestions' | 'custom';
 type InspirationMode  = 'standard' | 'abstract';
@@ -89,7 +63,7 @@ interface ReadingOption { label: string; citation: string; }
 
 export default function InspirationAIScreen({ onBack, initialDate }: { onBack: () => void; initialDate?: Date }) {
   const { language } = useApp();
-  const starters = language === 'es' ? STARTERS_ES : STARTERS_EN;
+  const starters = STARTERS[language];
 
   /* Tabs State */
   const [activeTab, setActiveTab] = useState<'build' | 'saved'>('build');
@@ -325,6 +299,8 @@ export default function InspirationAIScreen({ onBack, initialDate }: { onBack: (
     return customText.trim();
   };
 
+  // The readings of today may be others than those of the last inspiration
+  const aboutLast = activeInspirationRecord ? sourceTitle(activeInspirationRecord, language) : getPromptValue();
   const canGenerate = getPromptValue().length > 0 && !isGenerating;
 
   /* ── Action Handlers ── */
@@ -616,9 +592,9 @@ export default function InspirationAIScreen({ onBack, initialDate }: { onBack: (
       <div key={item.id} className={`inspiration-saved-card ${isExpanded ? 'expanded' : ''}`} onClick={toggleExpand}>
         <div className="inspiration-saved-card-header">
           <div className="inspiration-saved-card-title-area">
-            <div className="inspiration-saved-card-title">{item.sourceText}</div>
+            <div className="inspiration-saved-card-title">{sourceTitle(item, language)}</div>
             <div className="inspiration-saved-card-meta">
-              {item.mode === 'standard' ? (language === 'es' ? 'Estándar' : 'Standard') : (language === 'es' ? 'Abstracto' : 'Abstract')} • {item.duration} • {item.tone}
+              {styleLine(item, language)}
             </div>
             <div className="inspiration-saved-card-actions" onClick={(e) => e.stopPropagation()}>
               <button className={`inspiration-icon-btn ${isPlayingThis ? 'playing' : ''}`} onClick={(e) => { e.stopPropagation(); handlePlaySaved(item); }}>
@@ -907,7 +883,7 @@ export default function InspirationAIScreen({ onBack, initialDate }: { onBack: (
           <div className="inspiration-style-summary" onClick={() => setShowStyleOptions(!showStyleOptions)}>
             <div className="inspiration-style-summary-content">
               <span className="inspiration-style-summary-values">
-                {inspirationMode === 'standard' ? (language === 'es' ? 'Estándar' : 'Standard') : (language === 'es' ? 'Abstracto' : 'Abstract')} • {inspirationLength === 'short' ? 'Short' : inspirationLength === 'medium' ? 'Medium' : 'Long'} • {inspirationTone.charAt(0).toUpperCase() + inspirationTone.slice(1)}
+                {styleLine({ mode: inspirationMode, duration: inspirationLength, tone: inspirationTone }, language)}
               </span>
             </div>
             <ChevronDown size={18} className={`inspiration-style-expand-icon${showStyleOptions ? ' expanded' : ''}`} />
@@ -1000,7 +976,7 @@ export default function InspirationAIScreen({ onBack, initialDate }: { onBack: (
                     <h3 className="inspiration-result-title">{t.yourSermon}</h3>
                   </div>
                   <div className="inspiration-result-meta" style={{ fontSize: '0.75rem', color: 'var(--inspiration-text-dim)', letterSpacing: '0.02em' }}>
-                    {getPromptValue().split(' — ')[1] || getPromptValue()} • {inspirationMode === 'standard' ? 'Standard' : 'Abstract'} • {inspirationLength} • {inspirationTone}
+                    {aboutLast.split(' — ')[1] || aboutLast} • {styleLine({ mode: inspirationMode, duration: inspirationLength, tone: inspirationTone }, language)}
                   </div>
                 </div>
 

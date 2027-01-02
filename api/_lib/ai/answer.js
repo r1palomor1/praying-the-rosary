@@ -76,6 +76,26 @@ function ourWordsFor(quote, text) {
     return best.from < 0 ? undefined : text.slice(best.from, best.to).replace(/\s*\[\d+\]\s*/g, ' ').replace(/[“”"«»]/g, '').replace(/\s+/g, ' ').trim();
 }
 
+/** So many words in a row are the same in the text and in its translation. Fewer can be a name. */
+const A_ROW = 5;
+
+/**
+ * Whether a translation left something as it was, most often a verse. Latin may stay: it has none of the small words.
+ * @param {string} text
+ * @param {readonly string[]} originals
+ * @param {'en' | 'es'} language Of the translation
+ */
+export function leftSomething(text, originals, language) {
+    const lines = originals.map((original) => asLine(tokensOf(original)));
+    const tokens = tokensOf(text);
+    const small = (row, code) => new Set(row.map(({ word }) => word).filter((word) => COMMON[code].has(word))).size;
+    return tokens.some((_, at) => {
+        const row = tokens.slice(at, at + A_ROW);
+        const others = small(row, language === 'es' ? 'en' : 'es');
+        return row.length === A_ROW && others >= 2 && others > small(row, language) && lines.some((line) => line.includes(asLine(row)));
+    });
+}
+
 const QUOTED = /“([^“”\n]+)”|«([^«»\n]+)»|"([^"\n]+)"/g;
 /** So few words are a term and not a quotation. */
 const A_TERM = 3;

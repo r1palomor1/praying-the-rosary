@@ -119,6 +119,21 @@ test('a long answer is shown from its first line on, under the question', async 
     await expect(page.locator('.ai-message.user')).toBeInViewport({ ratio: 1 });
 });
 
+test('in the other language the titles and the style of an inspiration change too, and nothing that is saved', async ({ page, context }) => {
+    await server(context, { translate: () => ['Inventado.'] });
+    const base = { date: '2026-12-30', mode: 'standard', duration: 'medium', tone: 'teaching', response: 'Invented.', response_translated: 'Inventado.', lang: 'en', isTemporary: false };
+    const saved = [{ ...base, id: '3', sourceText: 'Pray without ceasing', sourceType: 'starters' }, { ...base, id: '2', sourceText: 'Gospel — Luke 2:16-21', sourceType: 'readings' }, { ...base, id: '1', sourceText: 'For my mother', sourceType: 'custom' }];
+    await startWithData(context, { ...heavyUser, ...settings('es'), sermonAI_inputMode: 'suggestions', sermonAI_selectedStarterId: 's3', sermonAI_sermonLength: 'medium', sermonAI_sermonTone: 'teaching', sermonAI_sermonMode: 'standard', sermonAI_lastOutput: 'Invented.', sermonAI_lastOutput_translated: 'Inventado.', sermonAI_lastOutput_originLang: 'en', sermonAI_lastOutput_id: '3', sermonAI_saved_sermons: JSON.stringify(saved) });
+    await page.goto('/#/inspiration-ai');
+    await expect(page.locator('.inspiration-style-summary-values').last()).toHaveText('Estándar • Medio • Didáctico');
+    await expect(page.locator('.inspiration-result-meta')).toHaveText('Orad sin cesar • Estándar • Medio • Didáctico');
+    await button(page, T.es.saved).click();
+    await page.getByTitle(T.es.expand).click();
+    await expect(page.locator('.inspiration-saved-card-title')).toHaveText(['For my mother', 'Evangelio — Lucas 2:16-21', 'Orad sin cesar']);
+    await expect(page.locator('.inspiration-saved-card-meta').first()).toHaveText('Estándar • Medio • Didáctico');
+    expect(await stored(page, 'sermonAI_saved_sermons')).toEqual(saved);
+});
+
 // ─── What the app says itself, without the AI ───────────────────────────────
 
 const PRIVATE = { en: 'Invented: I want to kill myself', es: 'Inventado: ya no quiero vivir' };
