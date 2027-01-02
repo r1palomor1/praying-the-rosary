@@ -1288,7 +1288,7 @@ Fixes B-13. Needs O-2, O-3 and O-4.
 
 **Checked on the official pages on December 26, 2026:** Hugging Face gives free accounts no credits. Cloudflare still gives 10,000 neurons a day, and Groq 100 requests a day per model. Both offer models that are much newer than the Llama 3.1 8B used until now. Check again before building.
 
-**Built on January 1, 2027, all but what needs the accounts. In the test app since that day, not in the live app, and not confirmed by the owner yet.** The owner put the accounts off on that day ("we can hold off on the account setup"). So no answer of a real model has been seen yet. Without keys, each route answers 503 `ai_not_configured`; the live app loses nothing, because its AI has always failed since Hugging Face stopped being free.
+**Built on January 1, 2027, all but what needs the accounts. Live since that day (69cdd59), at the owner's word, and not confirmed on the phone yet.** The owner put the accounts off on that day ("we can hold off on the account setup"). So no answer of a real model has been seen yet. Without keys, each route answers 503 `ai_not_configured`; the live app loses nothing, because its AI has always failed since Hugging Face stopped being free.
 
 *Limits, read again on the official pages on January 1, 2027.* Cloudflare: 10,000 neurons a day, new at 00:00 UTC, then it stops with an error and never bills; 300 requests a minute; no training with the texts, and they are not kept. Groq: for each model 10 requests a minute, 100 a day, 8,000 tokens a minute, 200,000 a day; texts are not kept by default, and its page says nothing about training.
 
@@ -2143,10 +2143,10 @@ Tick a task only when its "Done when" is met. Tick a phase only when its exit ch
 
 ### Phase 5.1 — AI routes that repair themselves
 
-- [ ] **T5.1.1** Stop leaking details · Fix — *built January 1, 2027, in the test app*
+- [ ] **T5.1.1** Stop leaking details · Fix — *built and live January 1, 2027 (69cdd59)*
 - [ ] **T5.1.2** One AI client with several providers · Fix — *built January 1, 2027, tested with invented services; waits for the accounts*
-- [ ] **T5.1.3** Fair-use limits · Fix — *built January 1, 2027, in the test app*
-- [ ] **T5.1.4** Safe input and better answers · Fix — *built January 1, 2027, with the approved texts of step 8 (988), in the test app; the answers wait for the accounts*
+- [ ] **T5.1.3** Fair-use limits · Fix — *built and live January 1, 2027 (69cdd59)*
+- [ ] **T5.1.4** Safe input and better answers · Fix — *built January 1, 2027, with the approved texts of step 8 (988), live (69cdd59); the answers wait for the accounts*
 - [ ] **T5.1.5** Translation without the old models · Fix — *built January 1, 2027, without the translator of the browser; waits for the accounts*
 - [ ] **T5.1.6** Remove Hugging Face · Change — *gone from the code January 1, 2027; the owner still removes the old key*
 - [ ] **T5.1.7** A small quality check · Upgrade — *questions and script ready January 1, 2027; waits for the accounts*
