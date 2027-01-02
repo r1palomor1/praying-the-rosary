@@ -1314,6 +1314,8 @@ Fixes B-13. Needs O-2, O-3 and O-4.
 
 **Confirmed by the owner (January 1, 2027, evening, dfde7e0):** both languages are right in both directions. In an inspiration they saw the signs `<<<BIBLE` and `BIBLE>>>`, which stand around the verses only for the model. Corrected: the server takes them out of every answer, together with the numbers of the verses, the rules for the models forbid them, and the app shows, reads and copies older texts without them (`src/utils/aiSigns.js`); what is saved stays as it was saved. To look at when the model is chosen: the same inspiration said that "the apostle Paul" wrote the Letter to the Hebrews. Its author is not known.
 
+**Live since January 1, 2027, late evening: 295bef9**, with the owner's OK. The AI answers in the live app, in both languages. `/api/health` shows: Groq answers, Cloudflare does not. Its request fails after 3 ms, before anything is sent. That happens only when the key has a sign in it that no key may have, such as a line break or the dots of a hidden key: it has to be made anew in Cloudflare and entered in Vercel once more. So every answer until now came from Groq (`gpt-oss-120b`), also those that the owner tried, and the reserve has proven itself. Not critical: without Cloudflare only the free answers of Groq are there.
+
 **What is left, in this order:**
 
 1. Try what was not tried yet, see above.
