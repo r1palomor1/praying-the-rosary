@@ -43,7 +43,7 @@ const SERVICES = {
 };
 
 /** They take turns: when one service fails, the next question goes to the other one. */
-const DEFAULT_MODELS = ['cloudflare:@cf/google/gemma-4-26b-a4b-it', 'groq:openai/gpt-oss-120b', 'cloudflare:@cf/qwen/qwen3-30b-a3b-fp8', 'groq:qwen/qwen3.8-27b'];
+const DEFAULT_MODELS = ['cloudflare:@cf/google/gemma-4-26b-a4b-it', 'groq:openai/gpt-oss-120b', 'cloudflare:@cf/openai/gpt-oss-120b', 'groq:qwen/qwen3.8-27b'];
 
 const readModels = (names) => names.map((name) => name.trim()).flatMap((id) => {
     const [, service, model] = /^(cloudflare|groq):(\S+)$/.exec(id) ?? [];

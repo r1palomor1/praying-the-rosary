@@ -19,7 +19,7 @@ const requestOf = ({ headers }) => ({
 });
 
 /** Models that may be compared, and only on a test address. */
-const TO_COMPARE = ['cloudflare:@cf/google/gemma-4-26b-a4b-it', 'cloudflare:@cf/openai/gpt-oss-120b', 'cloudflare:@cf/qwen/qwen3-30b-a3b-fp8', 'groq:openai/gpt-oss-120b', 'groq:qwen/qwen3.8-27b'];
+const TO_COMPARE = ['cloudflare:@cf/google/gemma-4-26b-a4b-it', 'cloudflare:@cf/openai/gpt-oss-120b', 'groq:openai/gpt-oss-120b', 'groq:qwen/qwen3.8-27b'];
 
 function oneModel(id) {
     if (process.env.VERCEL_ENV !== 'preview' || !TO_COMPARE.includes(id)) throw new RequestError();

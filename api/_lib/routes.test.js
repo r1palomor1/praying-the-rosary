@@ -220,7 +220,7 @@ describe('health', () => {
         const lang = /lecturas|lang=SP|\/es\//.test(url) ? 'es' : 'en';
         if (url.endsWith('.rss')) return new Response(saved(`usccb-${lang}.rss`));
         if (url.includes('evangelizo')) return new Response(saved(url.includes('type=all') ? `evangelizo-${lang}.txt` : 'evangelizo-gospel.txt'));
-        if (url.includes('cloudflare')) return Response.json({ result: ['@cf/google/gemma-4-26b-a4b-it', '@cf/qwen/qwen3-30b-a3b-fp8'].map((name) => ({ name })) });
+        if (url.includes('cloudflare')) return Response.json({ result: ['@cf/google/gemma-4-26b-a4b-it', '@cf/openai/gpt-oss-120b'].map((name) => ({ name })) });
         if (url.includes('groq')) return Response.json({ data: [{ id: 'openai/gpt-oss-120b' }, { id: 'qwen/qwen3.8-27b' }] });
         return new Response(saved(`vatican-${lang}.html`));
     };

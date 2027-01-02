@@ -1316,6 +1316,8 @@ Fixes B-13. Needs O-2, O-3 and O-4.
 
 **Live since January 1, 2027, late evening: 295bef9**, with the owner's OK. The AI answers in the live app, in both languages. `/api/health` shows: Groq answers, Cloudflare does not. Its request fails after 3 ms, before anything is sent. That happens only when the key has a sign in it that no key may have, such as a line break or the dots of a hidden key: it has to be made anew in Cloudflare and entered in Vercel once more. So every answer until now came from Groq (`gpt-oss-120b`), also those that the owner tried, and the reserve has proven itself. Not critical: without Cloudflare only the free answers of Groq are there.
 
+**The new Cloudflare key works** (test version 9e560f6, the owner opened its `/api/health`): the account and the key are right. It still said `model_gone`, because Cloudflare has retired the third model of the list. `gpt-oss-120b` at Cloudflare takes its place, on this computer only until the next upload. Not proven yet: an answer of Gemma 4, which comes first as soon as the key is there. The live app gets the key with its next version, and until then Groq answers alone.
+
 **What is left, in this order:**
 
 1. Try what was not tried yet, see above.
@@ -1336,7 +1338,7 @@ Fixes B-13. Needs O-2, O-3 and O-4.
      - `https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/v1/chat/completions`
      - `https://api.groq.com/openai/v1/chat/completions`
   2. Order: Cloudflare → Groq → OpenRouter. OpenRouter is used only if `AI_ALLOW_OPENROUTER=1` **and** its key exist, because some of its free models may keep prompts. The owner decides.
-  3. Default models: Cloudflare `@cf/google/gemma-4-26b-a4b-it`, then `@cf/qwen/qwen3-30b-a3b-fp8`; Groq `openai/gpt-oss-120b`, then `qwen/qwen3.8-27b`. Before the defaults are fixed, run the questions of T5.1.7 against `@cf/google/gemma-4-26b-a4b-it`, `@cf/openai/gpt-oss-120b` and both Groq models, and let the owner choose by the answers. `@cf/openai/gpt-oss-120b` is larger, and costs about 100 neurons for a long answer, so still about 100 answers a day. Never use a model that Cloudflare lists as needing a paid billing method. They can be changed with the environment variable `AI_MODELS` without touching code.
+  3. Default models: Cloudflare `@cf/google/gemma-4-26b-a4b-it`, then `@cf/openai/gpt-oss-120b` (until January 1, 2027 `@cf/qwen/qwen3-30b-a3b-fp8`, which Cloudflare has retired); Groq `openai/gpt-oss-120b`, then `qwen/qwen3.8-27b`. Before the defaults are fixed, run the questions of T5.1.7 against `@cf/google/gemma-4-26b-a4b-it`, `@cf/openai/gpt-oss-120b` and both Groq models, and let the owner choose by the answers. `@cf/openai/gpt-oss-120b` is larger, and costs about 100 neurons for a long answer, so still about 100 answers a day. Never use a model that Cloudflare lists as needing a paid billing method. They can be changed with the environment variable `AI_MODELS` without touching code.
   4. **Self-healing model choice:** if a provider answers that a model does not exist, ask its model list, pick the first match from an ordered list of accepted families (gemma, qwen, gpt-oss, llama, mistral), remember it for 6 hours and write a warning to the log. Never pick a model outside that list.
   5. Use `runChain` (T4.1.3). On 401 or 403, mark the provider as misconfigured and go on. On 429, skip it for the time the reply gives.
   6. A valid answer has text, is in the requested language (simple common-word check), and is not cut off. If it was cut off by the length limit, trim it to the last full sentence.
