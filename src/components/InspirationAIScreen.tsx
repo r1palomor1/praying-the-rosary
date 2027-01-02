@@ -24,6 +24,7 @@ import { loadDay } from '../readings/loadDay';
 import { ApiError, apiPost } from '../services/apiClient';
 import { translateTexts } from '../services/translate';
 import { LONGEST_THEME } from '../utils/aiConversation';
+import { withoutSigns } from '../utils/aiSigns';
 import { ORIGINAL, pauseText, RESTING } from '../utils/aiTexts';
 import { dangerIn } from '../utils/inDanger';
 import { localISODate } from '../utils/dates';
@@ -265,6 +266,9 @@ export default function InspirationAIScreen({ onBack, initialDate }: { onBack: (
   /* ── Translation: only for someone who reads it in the other language, and only once ── */
   const activeInspirationRecord = savedItems.find(r => r.id === activeInspirationId);
   const lastTranslation = translatedOutput || activeInspirationRecord?.response_translated || '';
+  /* As it is shown, read aloud and copied. What was saved with the signs of the server in it stays so, and is shown without them */
+  const lastText = withoutSigns(originLang !== language && lastTranslation ? lastTranslation : output);
+  const textOf = (item: SavedInspiration) => withoutSigns((item.lang || 'en') !== language && item.response_translated ? item.response_translated : item.response);
   const [notTranslated, setNotTranslated] = useState<ReadonlySet<string>>(new Set());
   useEffect(() => {
     // What is on the screen: the last inspiration, or the saved ones that are open
@@ -418,8 +422,7 @@ export default function InspirationAIScreen({ onBack, initialDate }: { onBack: (
     setIsPlaying(false);
     setPlayingSavedId(item.id);
     
-    const originLang = item.lang || 'en';
-    const textToSpeak = (originLang !== language && item.response_translated) ? item.response_translated : item.response;
+    const textToSpeak = textOf(item);
     const spokenText = sanitizeAIResponseForSpeech(textToSpeak, language);
     const chunks = spokenText.match(/[^.!?\n]+[.!?\n]+|[^.!?\n]+$/g) ?? [spokenText];
     
@@ -509,7 +512,7 @@ export default function InspirationAIScreen({ onBack, initialDate }: { onBack: (
     }
 
     
-    const textToSpeak = (originLang !== language && lastTranslation) ? lastTranslation : output;
+    const textToSpeak = lastText;
     const spokenText = sanitizeAIResponseForSpeech(textToSpeak, language);
     const chunks = spokenText.match(/[^.!?\n]+[.!?\n]+|[^.!?\n]+$/g) ?? [spokenText];
     
@@ -553,7 +556,7 @@ export default function InspirationAIScreen({ onBack, initialDate }: { onBack: (
 
   const handleCopy = async () => {
     if (!output) return;
-    const textToCopy = (originLang !== language && lastTranslation) ? lastTranslation : output;
+    const textToCopy = lastText;
     try { await navigator.clipboard.writeText(textToCopy); }
     catch { 
       const t = document.createElement('textarea'); 
@@ -579,7 +582,7 @@ export default function InspirationAIScreen({ onBack, initialDate }: { onBack: (
 
   const renderSavedCard = (item: SavedInspiration) => {
     const originLang = item.lang || 'en';
-    const responseDisplay = (originLang !== language && item.response_translated) ? item.response_translated : item.response;
+    const responseDisplay = textOf(item);
     const isExpanded = expandedCards.has(item.id);
     const isPlayingThis = playingSavedId === item.id;
     const toggleExpand = () => setExpandedCards(prev => { 
@@ -982,7 +985,7 @@ export default function InspirationAIScreen({ onBack, initialDate }: { onBack: (
 
                 <div className={`inspiration-result-body${!isExpanded ? ' inspiration-text-collapsed' : ''}`}>
                   {originLang !== language && !lastTranslation && notTranslated.has(activeInspirationId ?? 'last') && <span className="inspiration-original">{ORIGINAL[language]}</span>}
-                  {(originLang !== language && lastTranslation) ? lastTranslation : output}
+                  {lastText}
                   {(originLang !== language && !lastTranslation && isTranslating) && (
                     <span className="ai-translating-indicator" style={{fontStyle: 'italic', opacity: 0.7}}> {language === 'es' ? '(traduciendo...)' : '(translating...)'}</span>
                   )}

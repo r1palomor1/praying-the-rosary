@@ -187,6 +187,8 @@ describe('a clean answer', () => {
         ['Let me see.</think>Mary said yes.', 'Mary said yes.'],
         ['## Mary\n\n**Mary** said *yes* to `God`.\n\n* One\n* Two\n\n---\n\nShe __trusted__.', 'Mary\n\nMary said yes to God.\n\n- One\n- Two\n\nShe trusted.'],
         ['One.\r\n\r\n\r\n\r\nTwo.', 'One.\n\nTwo.'],
+        ['<<<BIBLE\n"[1] Now faith is assurance." (Hebrews 11:1)\nBIBLE>>> We listen.', '"Now faith is assurance." (Hebrews 11:1)\n\nWe listen.'],
+        ['[[1]]\nThe numbers of a translation stay', '[[1]]\nThe numbers of a translation stay'],
         ['2 * 3 * 4 is a sum, and _one_ word', '2 * 3 * 4 is a sum, and one word'],
     ])('%#', (text, clean) => expect(cleanAnswer(text)).toBe(clean));
 

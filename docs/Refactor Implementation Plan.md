@@ -1312,6 +1312,8 @@ Fixes B-13. Needs O-2, O-3 and O-4.
 
 **Corrected after that:** the title of a suggestion or of a reading, and the style below it, are now shown in the language of the app, in both directions; what is saved stays as it was saved, and what the person wrote is never changed (`src/utils/inspirationWords.ts`). The server takes a translation no longer when five words in a row stayed in the other language, such as a verse, and asks the next model (`leftSomething` in `api/_lib/ai/answer.js`). A translation that was saved before this stays as it is. Seen on the way, minor and older than this phase: with the largest text on a phone, the date of a saved inspiration stands a little over the edge of its card (Phase 6.4).
 
+**Confirmed by the owner (January 1, 2027, evening, dfde7e0):** both languages are right in both directions. In an inspiration they saw the signs `<<<BIBLE` and `BIBLE>>>`, which stand around the verses only for the model. Corrected: the server takes them out of every answer, together with the numbers of the verses, the rules for the models forbid them, and the app shows, reads and copies older texts without them (`src/utils/aiSigns.js`); what is saved stays as it was saved. To look at when the model is chosen: the same inspiration said that "the apostle Paul" wrote the Letter to the Hebrews. Its author is not known.
+
 **What is left, in this order:**
 
 1. Try what was not tried yet, see above.

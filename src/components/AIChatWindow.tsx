@@ -4,6 +4,7 @@ import { useAI } from '../context/AIContext';
 import { translateTexts } from '../services/translate';
 import { requestAudio, stopAudioOf } from '../audio/audioOwner';
 import { lastTurns, LONGEST_QUESTION, spokenParagraphs, type ChatMessage } from '../utils/aiConversation';
+import { withoutSigns } from '../utils/aiSigns';
 import { helpText, ORIGINAL, pauseText, RESTING, spokenHelp } from '../utils/aiTexts';
 import { dangerIn } from '../utils/inDanger';
 import { localISODate } from '../utils/dates';
@@ -252,7 +253,7 @@ export function AIChatWindow({ contextStr = '', topicName, source = 'Daily Readi
     setPlayingMsgId(key);
     // Use translated content if available and current lang differs from origin
     const originLang = item.lang || 'en';
-    speak((originLang !== language && item.response_translated) ? item.response_translated : item.response);
+    speak(withoutSigns((originLang !== language && item.response_translated) ? item.response_translated : item.response));
   };
 
 
@@ -392,7 +393,7 @@ export function AIChatWindow({ contextStr = '', topicName, source = 'Daily Readi
           <div className="ai-saved-card-v2-content" onClick={e => e.stopPropagation()}>
             <div className="ai-saved-card-v2-response">
               {originLang !== language && !item.response_translated && isNotTranslated && <span className="ai-original">{ORIGINAL[lang]}</span>}
-              {(originLang !== language && item.response_translated) ? item.response_translated : item.response}
+              {withoutSigns((originLang !== language && item.response_translated) ? item.response_translated : item.response)}
               {(originLang !== language && !item.response_translated && translating) && (
                 <span className="ai-translating-indicator"> {language === 'es' ? '(traduciendo...)' : '(translating...)'}</span>
               )}

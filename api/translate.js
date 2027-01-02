@@ -4,6 +4,7 @@ import { aiRoute, oneOf, textOf } from './_lib/ai/route.js';
 import { mentionsIn, openPassages } from './_lib/ai/scripture.js';
 import { RequestError } from './_lib/http.js';
 import { bibleBlock, together, translatorPrompt } from './_lib/prompts.js';
+import { withoutSigns } from '../src/utils/aiSigns.js';
 
 const MOST_LETTERS = 12_000;
 const MOST_TEXTS = 6;
@@ -15,7 +16,7 @@ const read = ({ text, texts, from, to }) => {
     if (!all.some((one) => one?.trim()) || all.join('').length > MOST_LETTERS) throw new RequestError();
     const language = oneOf(to, ['en', 'es']);
     oneOf(from, [language === 'es' ? 'en' : 'es']);
-    return { texts: all.map((one) => one ?? ''), isList: texts !== undefined, language };
+    return { texts: all.map((one) => withoutSigns(one ?? '')), isList: texts !== undefined, language };
 };
 
 const paragraphs = (text) => text.trim().split(/\n\s*\n/).length;

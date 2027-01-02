@@ -134,6 +134,29 @@ test('in the other language the titles and the style of an inspiration change to
     expect(await stored(page, 'sermonAI_saved_sermons')).toEqual(saved);
 });
 
+test('the signs that stand around the Bible for the AI are never shown, also in what was saved with them', async ({ page, context }) => {
+    await server(context, {});
+    const response = 'Brothers,\n\n<<<BIBLE\n“Now faith is assurance.”\nBIBLE>>> This invites us.';
+    const clean = 'Brothers,\n\n“Now faith is assurance.”\n\nThis invites us.';
+    const saved = [{ id: '3', date: '2026-12-30', mode: 'standard', duration: 'medium', tone: 'teaching', sourceText: 'Pray without ceasing', sourceType: 'starters', response, lang: 'en', isTemporary: false }];
+    const reflection = { ...JSON.parse(heavyUser.ai_saved_reflections)[0], lang: 'en', response, isTemporary: false };
+    await startWithData(context, { ...heavyUser, ...settings('en'), sermonAI_inputMode: 'suggestions', sermonAI_selectedStarterId: 's3', sermonAI_lastOutput: response, sermonAI_lastOutput_translated: '', sermonAI_lastOutput_originLang: 'en', sermonAI_lastOutput_id: '3', sermonAI_saved_sermons: JSON.stringify(saved), ai_saved_reflections: JSON.stringify([reflection]) });
+    await page.goto('/#/inspiration-ai');
+    await expect.poll(() => page.locator('.inspiration-result-body').innerText()).toBe(clean);
+    await button(page, T.en.saved).click();
+    await page.getByTitle(T.en.expand).click();
+    await page.locator('.inspiration-saved-card').click();
+    await expect.poll(() => page.locator('.inspiration-saved-card').innerText()).toContain(clean);
+    expect(await stored(page, 'sermonAI_saved_sermons')).toEqual(saved);
+
+    await page.goto('/#/prayer-selection');
+    await button(page, T.en.companion).first().click();
+    await button(page, T.en.saved).first().click();
+    await page.getByTitle(T.en.expand).click();
+    await page.locator('.ai-saved-card-v2').first().click();
+    await expect.poll(() => page.locator('.ai-saved-card-v2-response').first().innerText()).toContain(clean);
+});
+
 // ─── What the app says itself, without the AI ───────────────────────────────
 
 const PRIVATE = { en: 'Invented: I want to kill myself', es: 'Inventado: ya no quiero vivir' };

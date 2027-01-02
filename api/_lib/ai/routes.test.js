@@ -229,6 +229,12 @@ describe('a translation', () => {
         expect((await post(translate, { text: 'Jesus tells us all: Be merciful, even as your Father is also merciful. And that is the joy of life.', from: 'en', to: 'es' })).body.translated).toMatch(/alegría de la vida/);
     });
 
+    it('an inspiration from before, with the signs of the Bible in it, is translated without them', async () => {
+        models(() => '[[1]]\nHermanos:\n\nLa fe es la certeza.\n\nEsto nos invita.');
+        expect(await post(translate, { text: 'Brothers:\n\n<<<BIBLE\nFaith is assurance.\nBIBLE>>> This invites us.', from: 'en', to: 'es' })).toMatchObject({ body: { translated: 'Hermanos:\n\nLa fe es la certeza.\n\nEsto nos invita.' } });
+        expect(words()).not.toMatch(/<<<BIBLE\nFaith/);
+    });
+
     it('a prayer in Latin may stay', async () => {
         models(() => '[[1]]\nCantamos "Gloria in excelsis Deo et in terra pax hominibus" con los ángeles y con toda la Iglesia en el cielo.');
         expect(await post(translate, { text: 'We sing "Gloria in excelsis Deo et in terra pax hominibus" with the angels and with the whole Church in heaven.', from: 'en', to: 'es' }))

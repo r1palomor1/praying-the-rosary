@@ -1,4 +1,5 @@
 /** What a model wrote, made ready for the app: only the answer, only plain text, and only true quotations. */
+import { withoutSigns } from '../../../src/utils/aiSigns.js';
 import { mentionsIn } from './scripture.js';
 
 /** Some models write down how they think before they answer. */
@@ -9,8 +10,9 @@ const withoutThinking = (text) => text
     .replace(/<\|[^|>]*\|>/g, '');
 
 /** The app shows plain text, and the voices read every sign. So the signs of Markdown go, and the lines and lists stay. */
-export const cleanAnswer = (text) => withoutThinking(text)
-    .replace(/\r\n?/g, '\n')
+export const cleanAnswer = (text) => withoutSigns(withoutThinking(text).replace(/\r\n?/g, '\n'))
+    // The numbers of the verses, as they stand in the passages. Not the [[1]] of a translation
+    .replace(/(?<!\[)\[\d{1,3}\](?!\])[ \t]*/g, '')
     .replace(/^[ \t]*([-*_])(?:[ \t]*\1){2,}[ \t]*$/gm, '')
     .replace(/^[ \t]*#{1,6}[ \t]+/gm, '')
     .replace(/^[ \t]*[*•+][ \t]+/gm, '- ')
